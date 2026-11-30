@@ -253,6 +253,7 @@ function wireEconomy(){
   // houses grow by themselves now (owner, 2026-11-30); towns and watchtowers also need wood and stone from the store
   {const u0=canUpgrade;canUpgrade=function(h,kind,o){if(kind==='house')return'Houses grow by themselves: keep them fed and watered, with wood in the store';
     const w=u0.apply(this,arguments);if(w)return w;return matWhy(upTown(kind,o),upMat(kind,o))}}
+  {const hh0=hurtHuman;hurtHuman=function(h,d){if(h&&h===S.you&&townView&&d>0){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('You are hurt! Back to your hero.')}return hh0.apply(this,arguments)}}
   {const g0=upgrade;upgrade=function(h,kind,o){const m=kind==='house'?null:upMat(kind,o),t=m&&upTown(kind,o),ok=g0.apply(this,arguments);if(ok&&m&&t)for(const k in m)spendStock(t,k,m[k]);return ok}}
   // outcrops in the 3D view: a cluster of pale boulders each
   {const b0=g3Build;g3Build=function(){b0();if(!S.quarries||!G3.scene)return;const n=S.quarries.length*6,m=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),n);let i=0;

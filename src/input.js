@@ -12,6 +12,7 @@ addEventListener('keydown',e=>{if(e.code==='F11'||e.ctrlKey||e.metaKey||e.altKey
   if(S.fly){if(!e.repeat)flyPress();e.preventDefault();return}
   if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat){openPause();e.preventDefault();return}
   if(e.code==='KeyC'&&!e.repeat)camReset();
+  if(e.code==='KeyU'&&!e.repeat&&S.you){toggleTownView();e.preventDefault();return}
   if(e.code==='KeyB'&&!e.repeat&&S.you){openArmy();e.preventDefault();return}
   if(e.code==='KeyR'&&!e.repeat&&S.you&&!S.you.dead){toggleRide(S.you);e.preventDefault();return}
   if(e.code==='KeyT'&&!e.repeat&&S.you){openTalents();e.preventDefault();return}
@@ -31,7 +32,8 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden){releaseAll
 function takePresses(){return presses.splice(0)}
 function stickInput(ax,ay,dead){const m=Math.hypot(ax,ay);if(m<=dead)return[0,0];const k=Math.min(1,(m-dead)/(1-dead))/m;return[ax*k,ay*k]}
 let padVec={x:0,y:0},padZoom=0,padCam={x:0,y:0};const padHeld=new Set();
-function readMove(){let x=0,y=0;
+function readMove(){if(townView)return{x:0,y:0};return rawMove()}
+function rawMove(){let x=0,y=0;
   if(keys.has('KeyA')||keys.has('ArrowLeft'))x-=1;if(keys.has('KeyD')||keys.has('ArrowRight'))x+=1;
   if(keys.has('KeyW')||keys.has('ArrowUp'))y-=1;if(keys.has('KeyS')||keys.has('ArrowDown'))y+=1;
   const l=Math.hypot(x,y);if(l>1){x/=l;y/=l}
@@ -47,7 +49,7 @@ function pollPad(){const pads=navigator.getGamepads?navigator.getGamepads():[];l
   for(const i of now){if(padHeld.has(i)||padLatch.has(i))continue;unlockAudio();
     if(menu){const m={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'}[i];if(m)menuKey(m)}
     else if(S&&S.fly)flyPress();
-    else if(S&&!S.over){if(i===9||i===8)openPause();else if(i===11)camReset();else if(S.you&&i===10)toggleRide(S.you);else if(S.you&&i>=12&&i<=15)useSkill(S.you,{12:'cry',15:'whirl',13:'mend',14:'spear'}[i]);else{const s={0:'A',1:'B',2:'X',3:'Y',4:'D',5:'D'}[i];if(s)presses.push(s)}}}
+    else if(S&&!S.over){if(i===8&&S.you)toggleTownView();else if(i===9||i===8)openPause();else if(i===11)camReset();else if(S.you&&i===10)toggleRide(S.you);else if(S.you&&i>=12&&i<=15)useSkill(S.you,{12:'cry',15:'whirl',13:'mend',14:'spear'}[i]);else{const s={0:'A',1:'B',2:'X',3:'Y',4:'D',5:'D'}[i];if(s)presses.push(s)}}}
   for(const i of padLatch)if(!now.has(i))padLatch.delete(i);
   padHeld.clear();for(const i of now)padHeld.add(i)}
 function latchHeld(){for(const i of padHeld)padLatch.add(i);keys.clear();presses.length=0;chargeCancel()}
@@ -78,8 +80,16 @@ cv.addEventListener('pointerup',e=>{ptrEnd(e);const td=tapDown;tapDown=null;if(S
   const w=screenToWorld(sx,sy);
   if(S.role==='giant'){S.g.tx=w.x;S.g.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:1,r:70,col:'#ffcf6a'})}
   else if(S.you&&!S.you.dead&&!S.you.job){S.you.tx=w.x;S.you.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:.6,r:18,col:'#ffffff'})}});
-function zoomBy(k){if(!S)return;S.cam.zoom=clamp(S.cam.zoom*k,.5,2.4)}
-function camReset(){if(S)S.cam.zoom=1;cam.yaw=0;cam.pitch=.12}
+function zoomBy(k){if(!S)return;S.cam.zoom=clamp(S.cam.zoom*k,townView?.28:.5,townView?.9:2.4)}
+function camReset(){if(S)S.cam.zoom=1;cam.yaw=0;cam.pitch=.12;townView=null}
+// the town view, as Pharaoh's overhead city: the camera rises over your town and the move keys or stick pan it while the
+// hero stands where they are; the town keeps running. U (or the pad's Back button) goes in and out; a hit on the hero ends it
+let townView=null;
+function toggleTownView(){if(!S||!S.you||S.role!=='human'||S.over)return;
+  if(townView){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('Back to your hero.');return}
+  if(S.you.mode!=='ground'){toast('Climb down first to look over your town.');return}
+  const t=nearestOwn(S.you.town,S.you.x,S.you.y)||firstTown(S.you.town);if(!t){toast('You have no town to look over.');return}
+  townView={x:t.x,y:t.y,pitch:cam.pitch};S.cam.zoom=.5;cam.pitch=1;toast('Town view: move to pan, U to go back to your hero.')}
 
 // action buttons
 const padEl=document.getElementById('pad'),SLOTS=['A','B','X','Y'];

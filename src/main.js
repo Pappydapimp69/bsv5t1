@@ -24,7 +24,9 @@ function frameWork(now){{const f=!!S&&S.t<OPENING.len;if(f!==FILM){FILM=f;docume
     // (well under the ~60 deg/s where views start to sicken people); any manual turn holds it off for 3 s
     else if(S.role==='giant'&&!S.introCam&&S.g.awake&&!(S.g.fallen>0)&&S.g.v>3&&S.t-(cam.manualT??-99)>3){const x=S.g.ang+Math.PI/2-cam.yaw,d=Math.atan2(Math.sin(x),Math.cos(x)),a=Math.abs(d);
       if(a>.21)cam.yaw=(cam.yaw+Math.sign(d)*Math.min((a-.21)*.8,.52)*dt)%(Math.PI*2)}if(z)zoomBy(Math.exp(z*dt*1.2));S.cam.czoom+=(S.cam.zoom-S.cam.czoom)*Math.min(1,dt*8);
-    const focus=fl?fl:S.role==='giant'?S.g:(S.you.mode==='climb'?S.g.feet[S.you.leg]:S.you);if(fl){S.cam.zoom=1-.3*fl.k}S.cam.x+=(focus.x-S.cam.x)*Math.min(1,dt*5);S.cam.y+=(focus.y-S.cam.y)*Math.min(1,dt*5)}
+    if(townView&&(S.you.dead||S.you.mode!=='ground'))townView=null;
+    if(townView){const m=rawMove(),sp=1100*dt;townView.x+=(m.x*view.R.x-m.y*view.F.x)*sp;townView.y+=(m.x*view.R.y-m.y*view.F.y)*sp;S.cam.zoom=Math.min(S.cam.zoom,.9)}
+    const focus=fl?fl:townView?townView:S.role==='giant'?S.g:(S.you.mode==='climb'?S.g.feet[S.you.leg]:S.you);if(fl){S.cam.zoom=1-.3*fl.k}S.cam.x+=(focus.x-S.cam.x)*Math.min(1,dt*5);S.cam.y+=(focus.y-S.cam.y)*Math.min(1,dt*5)}
   shakeA*=Math.pow(.02,dt);if(shakeA<.3)shakeA=0;
   atmosFrame(dt);
   seFrame();render();paintHud();paintButtons()}

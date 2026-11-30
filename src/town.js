@@ -75,18 +75,18 @@ function upgrade(h,kind,o,bank=h){const near=bank===h&&h.you?storeNear(h):null,h
   sayTo(h,{town:promote?o.name+' is now a town.':o.name+' is raised to level '+o.lvl+': stronger walls, a wider build area, and its shop sells level '+o.lvl+' gear.',house:'House raised to level '+o.lvl+'. It now earns '+HOUSE_RENT*o.lvl+' gold every '+RENT_INTERVAL+' s.',tower:'Watchtower raised to level '+o.lvl+(o.spec?': '+o.spec:': it hits harder')+'.',cannon:'Cannon raised to level '+o.lvl+': faster and heavier shot.',brace:'Brace raised to level '+o.lvl+': the giant walks faster.',ladder:'Ladder lengthened: it reaches further down.'}[kind]);return true}
 // the nearest of your own things to upgrade: a house or tower beside you, or the town you stand in
 function upgradeTarget(h){const b0=buildNear(h),b=b0&&b0.k==='house'?null:b0,t=townAt(h);// houses grow by themselves (owner, 2026-11-30)
-  if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':null):canUpgrade(h,b.k,b);
+  if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':matWhy(settleOf(b),upMat('tower',b))):canUpgrade(h,b.k,b);
     return{label:(tower?'tower':'house')+(upCost(b.k,b)!=null?' ('+upCost(b.k,b)+')':''),why,act:()=>tower&&!b.spec&&h.you&&!S.autoplay?(openTowerMenu(h,b),true):upgrade(h,b.k,b)}}
   if(t&&t.i===h.town)return{label:(t.outpost?'outpost to town':'to '+nextAge(t)+' age')+' ('+(upCost('town',t)!=null?upCost('town',t)+' crystals'+(upMat('town',t)?', '+matTxt(upMat('town',t)):''):'max')+')',why:canUpgrade(h,'town',t),act:()=>upgrade(h,'town',t)};
   return null}
 // a tower's first raise chooses what it becomes
 const TOWER_SPECS={sharpen:'More damage on every shot',ballista:'Long range, heavy bolts, slow',volley:'Hits up to three targets at once',watchfire:'Heals your people nearby and lights raiders early'};
 function openTowerMenu(h,b){openMenu({title:'Raise this watchtower',body:`<p class="dim">${h.crystals} crystals stored. Its first raise decides what it becomes; later raises add damage.</p>`,
-  items:[...Object.keys(TOWER_SPECS).map(k=>({label:k[0].toUpperCase()+k.slice(1)+' \u2013 '+C.UP.tower[0]+' crystals',sub:TOWER_SPECS[k],why:h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':null,act:()=>{if(upgrade(h,'tower',b)){if(k!=='sharpen')b.spec=k}closeMenu()}})),{label:'Leave it',act:closeMenu}],grid:true,back:closeMenu})}
+  items:[...Object.keys(TOWER_SPECS).map(k=>({label:k[0].toUpperCase()+k.slice(1)+' \u2013 '+C.UP.tower[0]+' crystals, '+matTxt(upMat('tower',b)),sub:TOWER_SPECS[k],why:h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':matWhy(settleOf(b),upMat('tower',b)),act:()=>{if(upgrade(h,'tower',b)){if(k!=='sharpen')b.spec=k}closeMenu()}})),{label:'Leave it',act:closeMenu}],grid:true,back:closeMenu})}
 // what you could raise right now, seen from twice the reach of the Upgrade action (the person: it should show
 // you have the material before you walk up to it): your houses and towers within 180 (the action's reach is 90),
 // your town from twice its radius, and on the giant your cannons and braces within two cells
-function readyToRaise(h,b){if(b.k==='tower'&&lv(b)===1&&!b.spec)return h.crystals>=C.UP.tower[0];return!canUpgrade(h,b.k,b)}
+function readyToRaise(h,b){if(b.k==='tower'&&lv(b)===1&&!b.spec)return h.crystals>=C.UP.tower[0]&&!matWhy(settleOf(b),upMat('tower',b));return!canUpgrade(h,b.k,b)}
 function barracksFlags(){const h=S&&S.you;if(!h||S.role!=='human'||townView)return;for(const b of S.builds){if(b.k!=='barracks'||Math.hypot(b.x-h.x,b.y-h.y)>1800)continue;
   const k=playerBuilt(b)?(b.order&&b.order.k):b.way,ti=b.order&&b.order.ti,t=k==='town'?'Defending':k==='giant'?'Guarding the giant':k==='tend'?'Tending the giant':k==='hunt'?'Hunting the giant':k==='attack'?'Attacking '+TOWNS[ti].name:'At the barracks';
   const q=p3(b.x,b.y,150);if(q)lbl((playerBuilt(b)?'Your barracks: ':TOWNS[b.town].name+': ')+t,q.x,q.y,11,TOWNS[b.town].col)}}

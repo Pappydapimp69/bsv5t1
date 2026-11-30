@@ -41,7 +41,7 @@ const FIRST_DAY=[
   {id:'barracks',ch:2,start:true,name:'Build a barracks',hint:'Press Build and choose Barracks (60 gold): soldiers fight for you.',cost:()=>C.COST.barracks,
    target(h){const t=S.towns[h.town];return{x:t.x-t.r-150,y:t.y+40}},check(h){return!!tutBarracks(h)}},
   {id:'horse',ch:2,start:true,name:'Buy a horse and ride',hint:'The shop in town sells horses (80 gold). Press R to ride.',cost:()=>C.HORSE_COST,target:h=>h.horse?null:S.towns[h.town],check(h){return!!h.rodeOnce}},
-  {id:'raise',ch:2,appear:h=>S.builds.some(b=>b.owner===h.id&&b.k==='house'),name:'See your house grow',hint:'Houses grow by themselves: a well and a bazaar keep them fed and watered, and the builders take 30 wood from the store.',
+  {id:'raise',ch:2,appear:h=>S.builds.some(b=>b.owner===h.id&&b.k==='house'),name:'See your house grow',hint:'Houses grow by themselves: a well waters them, and a granary and a bazaar bring food from your farms; then the builders take 20 wood from the store.',
    target(h){return S.builds.find(b=>b.owner===h.id&&b.k==='house')},check(h){return S.builds.some(b=>b.owner===h.id&&b.k==='house'&&lv(b)>1)}},
   {id:'soldier',ch:2,appear:h=>!!tutBarracks(h),name:'Train a soldier',hint:'Beside your barracks, press Barracks, then Train a soldier (30 gold and 40 food from the town\u2019s stockpile).',cost:()=>ARMY.SOLDIER,
    setup(h){tutBase(h,'trained',h.trained||0)},target:h=>tutBarracks(h),check(h){const b=tutBarracks(h);return(h.trained||0)>tutBase(h,'trained',0)&&!!b&&b.sol.length>0}},

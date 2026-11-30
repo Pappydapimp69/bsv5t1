@@ -72,7 +72,7 @@ const poolOf=t=>linked(t).reduce((n,u)=>n+(u.crystals||0),0);
 function spendPool(t,c){for(const u of linked(t)){const d=Math.min(c,u.crystals||0);u.crystals-=d;c-=d;if(c<=0)break}}
 // the settlement whose store the player can draw on: one of their own whose build area they stand in
 function storeNear(h){if(!h||h.mode==='climb')return null;let best=null;for(const t of aliveTowns())if(t.i===h.town&&withinLimits(t,h.x,h.y)&&(!best||dist(t,h)<dist(best,h)))best=t;return best}
-function folkRaiseTown(h,t){const c=upCost('town',t);if(c==null||poolOf(t)<c)return false;spendPool(t,c);const promote=t.outpost;t.lvl=lv(t)+1;t.max+=600;t.hp+=600;t.r+=20;if(promote)t.outpost=false;else startCaravan(t);
+function folkRaiseTown(h,t){const c=upCost('town',t);if(c==null||poolOf(t)<c)return false;if(lv(t)>=2&&!t.outpost&&!(civicIn(t,'well')&&civicIn(t,'market')))return false;const m=upMat('town',t);if(matWhy(t,m))return false;if(m)for(const k in m)spendStock(t,k,m[k]);spendPool(t,c);const promote=t.outpost;t.lvl=lv(t)+1;t.max+=600;t.hp+=600;t.r+=20;if(promote)t.outpost=false;else startCaravan(t);
   if(S.you&&S.role==='human'&&S.you.town===t.i)toast(t.name+'\u2019s foragers raised it to level '+t.lvl+' with the town\u2019s crystals'+(promote?': it is now a town.':'.'));return true}
 function folkBuildHouse(h,t){if(!t.heroHouse||(t.houses||0)>=houseCap(t)||h.gold<C.COST.house+15||resWhy(t,'house'))return false;
   for(let k=0;k<12;k++){const a=rr(0,6.28),d=t.r+rr(50,170),x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;

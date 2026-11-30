@@ -69,7 +69,8 @@ they come up.
     bazaar trader have both served in the last 90 s, kept at least half stocked with food and water for 20 s, grows a
     level, and its builders take the materials from the town store (hut to cottage: 20 wood; cottage to villa: 20 wood
     and 40 stone, and it needs furniture). It still falls back a level when food or water runs out for long; a villa
-    also falls back to a cottage when its furniture runs out for 30 s. (`tests/economy.js`: houseNoCrystalRaise,
+    also falls back to a cottage when its furniture runs out for 30 s. A house that fell back waits 90 s before it can grow
+    again, so it does not flip between levels. (`tests/economy.js`: houseNoCrystalRaise,
     houseGrowsServed20s, noGrowthUnserved, growthNeedsHalfStockAndWood, villaNeedsFurnitureAndStone, villaNeedsStone,
     villaFallsWithoutFurniture, cottageFallsWhenHungry, growAndFallFx, growsWithRealCarriers, textSaysHousesGrow;
     `tests/firstday.js` plays the day without the old paid raise)
@@ -78,10 +79,12 @@ they come up.
     plus 3 and then 5 crystals. (`tests/economy.js`: townAgeCosts, towerRaiseCosts)
 23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 3; 30 gold, 30 wood, 10 stone)
     turns 10 wood into 10 furniture every 20 s with a full crew, slower when short-handed. Bazaar traders take up to 20
-    furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly. (`tests/economy.js`:
+    furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly (a full villa
+    of 9 empties 10 furniture in about 3 minutes). (`tests/economy.js`:
     carpenterCost, carpenterFullCrew20s, carpenterShortHanded, carpenterNeedsWood, carpenterNeedsCrew,
     tradersCarryFurniture, villaFallsWithoutFurniture, furnitureInResBar; farm yield 150: farmYield150)
-24. The town bot also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
+24. The town bot builds a well once it has two houses, raises its age past Village only once a well and a bazaar
+    stand, and also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
     plus one), a farm for every three houses ahead of hunger, a second woodcutter when the store has under 60 wood, a
     carpenter once a house is a cottage, a second bazaar when 80 food sits in store while 2 houses go hungry, and a
     quarry early when stone is under 60. (`tests/economy.js`: botFarmWhenStoreLow, botFarmCapHalfPlusOne, botFarmPerThreeHouses,

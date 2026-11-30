@@ -253,7 +253,7 @@ function stepFires(){for(const b of S.builds){if(!burnable(b))continue;const cov
       if(b.hp<=0){b.fire=null;if(S.you&&b.town===S.you.town)toast('The '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' burned down.');continue}
       b.douse=(b.douse||0)+(cov?1:0)+(you?1:0);if(b.douse>=3){b.fire=null;b.douse=0;b.risk=0;if(S.you&&b.town===S.you.town)toast('The fire at the '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' is out.')}continue}
     if(cov){b.risk=0;continue}b.risk=(b.risk||0)+1;
-    if(b.risk>C.FIRE_SAFE&&rnd()<C.FIRE_P){b.fire=S.t;b.douse=0;if(S.you&&S.role==='human'&&b.town===S.you.town)sfx('bell',true);if(S.you&&S.role==='human'&&b.town===S.you.town)announce('Fire at a '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' in '+(settleOf(b)||{name:'your town'}).name+'! Stand beside it to beat it out; a staffed fire station within 700 paces keeps fires away.')}}}
+    if(b.risk>C.FIRE_SAFE&&rnd()<C.FIRE_P){b.fire=S.t||.001;b.douse=0;if(S.you&&S.role==='human'&&b.town===S.you.town)sfx('bell',true);if(S.you&&S.role==='human'&&b.town===S.you.town)announce('Fire at a '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' in '+(settleOf(b)||{name:'your town'}).name+'! Stand beside it to beat it out; a staffed fire station within 700 paces keeps fires away.')}}}
 
 // ---- hooks into the existing sim, set up once every file is loaded (called from wire.js)
 function wireEconomy(){
@@ -264,6 +264,10 @@ function wireEconomy(){
   // houses grow by themselves now (owner, 2026-11-30); towns and watchtowers also need wood and stone from the store
   {const u0=canUpgrade;canUpgrade=function(h,kind,o){if(kind==='house')return'Houses grow by themselves: keep them fed and watered, with wood in the store';
     const w=u0.apply(this,arguments);if(w)return w;return matWhy(upTown(kind,o),upMat(kind,o))}}
+  // in the town view the action buttons look and build instead of fighting (keys, pad and touch alike)
+  {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(townView&&h===S.you&&c&&!h.job))return c;
+    return{...c,A:{l:'Look',why:null,sub:'The building in the middle of the view'},X:{l:'Build here',why:null,sub:'In the middle of the view'}}}}
+  {const ha0=humanAct;humanAct=function(h,slot){if(townView&&h===S.you&&!h.job){if(slot==='A'){inspectAt(townView);return true}if(slot==='X'){openBuild();return true}}return ha0.apply(this,arguments)}}
   {const hh0=hurtHuman;hurtHuman=function(h,d){if(h&&h===S.you&&townView&&d>0){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('You are hurt! Back to your hero.')}return hh0.apply(this,arguments)}}
   // building from the town view (Pharaoh places from above): the build menu is for the spot in the middle of the view; a
   // choice sends the hero there to build it, and the gold and materials are paid when the work starts

@@ -130,7 +130,7 @@ function botHeroShop(h,t){
   if(t.i!==h.town)return;
   if(!h.horse&&h.gold>=C.HORSE_COST+20&&!wallsDown(t)){h.gold-=C.HORSE_COST;h.horse={hp:C.HORSE_HP,max:C.HORSE_HP}}
   // grow the town: farms when houses go hungry, then a well, market, smithy and stable, built on a free spot near the hall
-  if(S.t>=120&&!t.outpost&&!h.job&&!h.horn&&h.crystals<C.HORN_CRYSTALS&&!wallsDown(t)){const want=botWant(t);
+  if(S.t>=120&&!t.outpost&&!h.job&&(S.g.awake||!h.horn&&h.crystals<C.HORN_CRYSTALS)&&!wallsDown(t)){const want=botWant(t);/* once the giant is awake the horn is spent: a hero holding one still builds its town */
     if(want&&h.gold>=C.COST[want]+40)for(let k=0;k<12;k++){const p=botSite(t,want);if(!p)break;const x=p.x+(k?rr(-40,40):0),y=p.y+(k?rr(-40,40):0),hx=h.x,hy=h.y;h.x=x;h.y=y;const why=canBuild(h,want);h.x=hx;h.y=hy;
       if(!why&&!inSolid(x,y,30)){h.gold-=C.COST[want];payRes(payerFor(h,want,x,y),want);startJob(h,{kind:'ground',k:want,x,y});break}}}
   if(wallsDown(t)){const repair=repairWalls(h,t);if(!repair.why){h.gold-=repair.need;t.hp=t.max}}

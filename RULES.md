@@ -55,3 +55,8 @@ they come up.
     (`tests/labour.js`: uniqueDesigns, granaryShowsFill, houseShowsNeeds, rangeNotes)
 19. During the guided first day rival cannons hold their fire on your town and people. (`tests/labour.js`:
     firstDayNoShelling)
+
+## Barracks (owner, 2026-11-30)
+
+20. Each barracks employs 4 settlers (was 6), so a City's four barracks take 16 jobs, not 24. (test pending: a fresh
+    session writes it)

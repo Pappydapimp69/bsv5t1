@@ -17,7 +17,7 @@ C.RES_COST={house:{wood:40},tower:{stone:40},barracks:{wood:50,stone:20},farm:{w
 Object.assign(C.COST,{house:30,farm:25,tower:45,barracks:45,market:40,smithy:55,stable:45,well:20,woodcutter:25,quarry:25,granary:35,firehouse:35});
 C.START_RES={food:200,wood:200,stone:100};C.VILLAGE_RES={food:60,wood:60,stone:0};
 // workplaces, how many settlers each employs (owner: different for each), and the order the labour goes in
-C.JOBS={firehouse:4,well:2,farm:6,granary:5,market:4,woodcutter:3,quarry:8,tower:2,barracks:6,smithy:5,stable:3};
+C.JOBS={firehouse:4,well:2,farm:6,granary:5,market:4,woodcutter:3,quarry:8,tower:2,barracks:4,smithy:5,stable:3};
 C.LABOUR_ORDER=Object.keys(C.JOBS);
 C.HOUSE_CAP=[5,7,9];C.HALL_POP=6;C.OUTPOST_POP=3;C.SETTLER_EVERY=4;C.FOOD_CAP=250;C.GRANARY_CAP=500;
 C.HOUSE_STORE=30;C.CARRY_WATER=100;C.CARRY_FOOD=100;C.CARRY_GRAIN=80;C.SERVE_R=120;C.WELL_R=650;C.BAZAAR_R=700;C.BAZAAR_MAX=300;C.GRAIN_R=2400;
@@ -158,8 +158,11 @@ function botWant(t){const has=k=>civicIn(t,k),n=S.builds.filter(b=>b.settlementI
   if(!has('granary'))return'granary';if(!has('market'))return'market';if(!has('well'))return'well';
   if(room<3&&(t.houses||0)<houseCap(t))return'house';if(!has('firehouse')&&n>=5)return'firehouse';
   if(hs.filter(b=>b.water<=0).length>2&&has('well')<4)return'well';
+  // hungry houses get a farm before the labour gate: hunger drives settlers out, which keeps jobs ahead of people and
+  // the gate shut, so with the farm after it the bot never built a second farm (owner, 2026-11-30; z2 828f046a)
+  if(hs.filter(b=>b.food<=0).length>1&&has('farm')<Math.floor(hs.length/3)+1&&botSite(t,'farm',()=>.5))return'farm';
   if((t.jobs||0)-(t.pop||0)>4)return null;
-  if(!has('quarry')&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';if(hs.filter(b=>b.food<=0).length>1&&has('farm')<Math.floor(hs.length/3)+1&&botSite(t,'farm',()=>.5))return'farm';
+  if(!has('quarry')&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';
   return['smithy','stable'].find(k=>!has(k)&&(!CIVIC[k].lvl||lv(t)>=CIVIC[k].lvl))}
 // a spot the placement rule accepts (GPTBS fc6a998c): by water for a farm, flat for a well, beside the outcrop for a quarry
 function botSite(t,k,R=rnd){if(k==='quarry'){const q=S.quarries.filter(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!q)return null;const a=Math.atan2(t.y-q.y,t.x-q.x);return{x:q.x+Math.cos(a)*120,y:q.y+Math.sin(a)*120}}

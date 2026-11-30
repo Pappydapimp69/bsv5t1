@@ -65,9 +65,17 @@ they come up.
 
 ## The town plays like Pharaoh (owner, 2026-11-30)
 
-21. Houses grow by themselves, as in Pharaoh: nobody pays crystals to raise a house. A house kept at least half stocked
-    with food and water for 20 s grows a level, and its builders take the materials from the town store (hut to
-    cottage: 30 wood). It still falls back a level when food or water runs out for long. (test pending)
+21. Houses grow by themselves, as in Pharaoh: nobody pays crystals to raise a house. A house that a well carrier and a
+    bazaar trader have both served in the last 90 s, kept at least half stocked with food and water for 20 s, grows a
+    level, and its builders take the materials from the town store (hut to cottage: 30 wood; cottage to villa: 20 wood
+    and 40 stone, and it needs furniture). It still falls back a level when food or water runs out for long; a villa
+    also falls back to a cottage when its furniture runs out for 30 s. (test pending)
 22. Wood and stone pay for upgrades: a town age costs 60 wood and 30 stone (Village), 120 and 80 (Town), 200 and 150
     (City), plus half the crystals it used to (4, 8, 14); a watchtower raise costs 40 stone, then 20 wood and 60 stone,
     plus 3 and then 5 crystals. (test pending)
+23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 3; 30 gold, 30 wood, 10 stone)
+    turns 10 wood into 10 furniture every 20 s with a full crew, slower when short-handed. Bazaar traders take up to 20
+    furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly. (test pending)
+24. The town bot also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
+    plus one), a second woodcutter when the store has under 60 wood, and a carpenter once a house is a cottage.
+    (test pending)

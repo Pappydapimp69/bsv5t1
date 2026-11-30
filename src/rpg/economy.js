@@ -34,8 +34,13 @@ const AGES=['Hamlet','Village','Town','City'];
 // houses grow on their own, as in Pharaoh (owner, 2026-11-30: the town plays like Pharaoh; wood and stone pay for upgrades):
 // a house kept at least half stocked with food and water for EVOLVE_T seconds grows a level, and the builders take the
 // materials from the town store; nobody pays crystals for a house any more. Level 3 waits for goods (furniture).
-C.EVOLVE_T=20;C.EVOLVE_MAX=2;C.EVOLVE_COST=[null,{wood:30},{wood:20,stone:40}];
+C.EVOLVE_T=20;C.EVOLVE_MAX=3;C.EVOLVE_COST=[null,{wood:30},{wood:20,stone:40}];
 const HOUSE_NAMES=['hut','cottage','villa'];
+// furniture: the town's first goods, as Pharaoh's pottery (owner: new items for villagers to use). A carpenter turns 10 wood
+// into 10 furniture every 20 s with a full crew (slower when short-handed); bazaar traders carry it to houses with the
+// food; a villa needs it to grow and to stay a villa, and its people wear it out slowly.
+C.JOBS.carpenter=3;C.COST.carpenter=30;C.RES_COST.carpenter={wood:30,stone:10};C.CARPENTER_T=20;C.CARPENTER_BATCH=10;
+C.LABOUR_ORDER.push('carpenter');C.CARRY_FURN=20;C.FURN_KEEP=10;C.FURN_USE=.05;RES_ICON.furniture='\u{1FA91}';
 // town ages and watchtower raises cost wood and stone from the town store, and half the crystals they used to
 Object.assign(C.UP,{town:[4,8,14],tower:[3,5],house:[]});
 C.UP_MAT={town:[{wood:60,stone:30},{wood:120,stone:80},{wood:200,stone:150}],tower:[{stone:40},{wood:20,stone:60}]};
@@ -48,6 +53,7 @@ const nextAge=t=>t.outpost?'Town':AGES[Math.min(AGES.length-1,lv(t))];
 Object.assign(CIVIC,{woodcutter:{n:'Woodcutter',sub:'Employs 3; anywhere in town',col:'#7a5a36'},quarry:{n:'Quarry',sub:'Employs 8; beside a stone outcrop',col:'#9c978c'},
   granary:{n:'Granary',sub:'Employs 5; takes in the harvest, carts 80 food at a time to bazaars',max:2,col:'#c8a85a'},firehouse:{n:'Fire station',sub:'Employs 4; puts out fires within 700 paces',col:'#b84a32'}});
 Object.assign(CIVIC.market,{n:'Bazaar',sub:'Employs 4; its traders carry food from the granary to houses; rent +25%; sells surplus',lvl:0});
+CIVIC.carpenter={n:'Carpenter',sub:'Employs 3; turns wood into furniture, which bazaar traders take to houses; villas need it',col:'#8a5a2e'};
 Object.assign(CIVIC.farm,{sub:'Employs 6; beside a river or lake; grows 60 s, harvests 10 s'});
 Object.assign(CIVIC.well,{sub:'Employs 2; its carriers bring water to houses; not on high ground',max:4});
 const occCap=b=>C.HOUSE_CAP[Math.min(C.HOUSE_CAP.length,lv(b))-1];
@@ -98,7 +104,9 @@ function footfall(w){if(!S.land||!S.land.road)return;const c=landCell(w.x,w.y);i
   S.land.road[c]=1;(S.roadNew=S.roadNew||[]).push(c);S.worn=(S.worn||0)+1}
 // a carrier of water or food tops up every house of its town it passes within range, then makes for the next in need
 function serve(w,res){for(const b of S.builds){if(w.load<=0)break;if(b.k!=='house'||b.hp===0||b.town!==w.town)continue;houseInit(b);const room=houseMax(b)-b[res];if(room<=.5)continue;
-    if(Math.hypot(b.x-w.x,b.y-w.y)>C.SERVE_R)continue;const g=Math.min(room,w.load);b[res]+=g;w.load-=g;w.served=(w.served||0)+g}}
+    if(Math.hypot(b.x-w.x,b.y-w.y)>C.SERVE_R)continue;const g=Math.min(room,w.load);b[res]+=g;w.load-=g;w.served=(w.served||0)+g;b[res==='water'?'wateredT':'fedT']=S.t}
+  if(res==='food'&&w.furn>0)for(const b of S.builds){if(w.furn<=0)break;if(b.k!=='house'||b.hp===0||b.town!==w.town||lv(b)<2||Math.hypot(b.x-w.x,b.y-w.y)>C.SERVE_R)continue;
+    const room=C.FURN_KEEP-(b.furn||0);if(room<=.5)continue;const g=Math.min(room,w.furn);b.furn=(b.furn||0)+g;w.furn-=g}}
 function nextNeedy(w,res,R){const src=w.src;let best=null,bd=1e9;for(const b of S.builds){if(b.k!=='house'||b.hp===0||b.town!==w.town||(w.seen||[]).includes(b))continue;houseInit(b);
     if(b[res]>houseMax(b)*.7||Math.hypot(b.x-src.x,b.y-src.y)>R)continue;const d=Math.hypot(b.x-w.x,b.y-w.y);if(d<bd){bd=d;best=b}}return best}
 function walkerArrive(w,t){const res=w.k==='water'?'water':'food';
@@ -110,7 +118,7 @@ function walkerArrive(w,t){const res=w.k==='water'?'water':'food';
   if(w.k==='grain'){const z=w.to;if(z&&S.builds.includes(z)){z.store=(z.store||0)+w.load;w.load=0}return goBack(w)}
   // water and food: on to the next house that needs it, or home when the load is spent
   if(w.load>0){const nb=nextNeedy(w,res,w.k==='water'?C.WELL_R:C.BAZAAR_R);if(nb){(w.seen=w.seen||[]).push(nb);w.tx=nb.x;w.ty=nb.y;return false}}
-  if(w.k==='food'&&w.src&&w.load>0){w.src.store=(w.src.store||0)+w.load;w.load=0}return goBack(w)}
+  if(w.k==='food'&&w.src&&w.load>0){w.src.store=(w.src.store||0)+w.load;w.load=0}if(w.furn>0&&t){giveStock(t,'furniture',w.furn);w.furn=0}return goBack(w)}
 function goBack(w,gone){if(gone){if(w.src&&w.src.out===w){w.src.out=null;w.src.next=S.t+reloadGap(w.src)}return true}w.back=true;w.tx=w.home.x;w.ty=w.home.y;return false}
 function stepWalkers(dt){const ws=S.walkers||[];for(let i=ws.length-1;i>=0;i--){const w=ws[i],t=S.towns[w.tid];if(!t||!t.alive||w.src&&!S.builds.includes(w.src)&&w.k!=='harvest'){ws.splice(i,1);continue}
     if(w.wait>0){w.wait-=dt;continue}if(w.k==='water'||w.k==='food')serve(w,w.k==='water'?'water':'food');
@@ -123,7 +131,8 @@ function dispatch(){for(const b of S.builds){if(b.hp===0||b.fire||b.out||!staffe
     const gap=0;
     if(b.k==='well'||b.k==='market'){const res=b.k==='well'?'water':'food',load=b.k==='well'?C.CARRY_WATER:Math.min(C.CARRY_FOOD,b.store||0);if(load<5)continue;
       const probe={x:b.x,y:b.y,town:b.town,src:b},first=nextNeedy(probe,res,b.k==='well'?C.WELL_R:C.BAZAAR_R);if(!first){b.next=S.t+3;continue}
-      if(b.k==='market')b.store-=load;b.out=newWalker(t,res==='water'?'water':'food',b,first,{src:b,load,seen:[first]});b.next=S.t+gap}
+      if(b.k==='market')b.store-=load;const furn=b.k==='market'?Math.min(C.CARRY_FURN,Math.floor(stockOf(t,'furniture'))):0;if(furn>0)spendStock(t,'furniture',furn);
+      b.out=newWalker(t,res==='water'?'water':'food',b,first,{src:b,load,seen:[first],furn});b.next=S.t+gap}
     else if(b.k==='granary'){const z=S.builds.filter(m=>m.k==='market'&&m.hp!==0&&m.town===b.town&&(m.store||0)<C.BAZAAR_MAX-40&&Math.hypot(m.x-b.x,m.y-b.y)<C.GRAIN_R).sort((a,c)=>(a.store||0)-(c.store||0))[0];
       const load=Math.min(C.CARRY_GRAIN,Math.floor(stockOf(t,'food')));if(!z||load<10){b.next=S.t+3;continue}spendStock(t,'food',load);b.out=newWalker(t,'grain',b,z,{src:b,load,to:z});b.next=S.t+gap}}}
 // farms: 60 s of growing, 10 s of harvest, only while someone works them; the yield follows the crew; a carrier takes it to the granary
@@ -142,7 +151,11 @@ function stepHouses(){for(const b of S.builds){if(b.k!=='house'||b.hp===0)contin
     // a house that fell a level and holds too many: the extra people are homeless and look for places elsewhere
     if(b.occ>occCap(b)){const n=b.occ-occCap(b);b.occ=occCap(b);rehouse(b,n)}}}
 // a house grows a level once it has been well supplied for EVOLVE_T seconds and the town store holds the materials
-function houseGrow(b,t){const L=lv(b),well=b.occ>0&&b.food>=houseMax(b)*.5&&b.water>=houseMax(b)*.5;
+// it must really be served: a well carrier and a bazaar trader have both reached it in the last 90 s (a new house's
+// starting stock is not enough, or it grows and falls back with no services at all)
+function houseGrow(b,t){const L=lv(b),served=S.t-(b.fedT??-1e9)<90&&S.t-(b.wateredT??-1e9)<90,well=served&&b.occ>0&&b.food>=houseMax(b)*.5&&b.water>=houseMax(b)*.5&&(L<2||(b.furn||0)>=C.FURN_KEEP*.5);
+  if(L>=3){b.furn=Math.max(0,(b.furn||0)-b.occ*C.FURN_USE*10);if(b.furn<=0){b.flack=(b.flack||0)+10;if(b.flack>=C.LACK_GRACE){b.flack=0;b.lvl=2;b.good=0;houseFx(b,false);
+    if(S.you&&S.role==='human'&&b.town===S.you.town)toast('A villa in '+(t?t.name:'your town')+' fell back to a cottage: it ran out of furniture. Build a carpenter.')}}else b.flack=0}
   if(!well||L>=C.EVOLVE_MAX||!t){b.good=0;return}b.good=(b.good||0)+10;if(b.good<C.EVOLVE_T)return;
   const m=C.EVOLVE_COST[L];if(matWhy(t,m)){b.growWhy=matWhy(t,m);return}
   for(const k in m)spendStock(t,k,m[k]);b.lvl=L+1;b.good=0;b.growWhy=null;b.food=Math.min(b.food,houseMax(b));b.water=Math.min(b.water,houseMax(b));houseFx(b,true);
@@ -153,6 +166,12 @@ function houseFx(b,up){const near=!!(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<
   S.fx.push({k:'ring',x:b.x,y:b.y,r:up?50:40,t:0,life:.8,col:up?'#ffe08a':'#9a8a7a'});
   if(near)S.fx.push({k:'txt',x:b.x,y:b.y,z:80,text:up?'Now a '+HOUSE_NAMES[lv(b)-1]:'Fell to a '+HOUSE_NAMES[lv(b)-1],t:0,life:1.6,col:up?'#ffe08a':'#e0b0a0'});
   sfx(up?'evolve':'devolve',near)}
+// carpenters: a batch of furniture every CARPENTER_T seconds of full-crew work, while the store has the wood
+function stepCarpenters(dt){for(const b of S.builds){if(b.k!=='carpenter'||b.hp===0||b.fire)continue;const t=settleOf(b);if(!t)continue;
+    if(stockOf(t,'wood')<C.CARPENTER_BATCH){b.idle='No wood in the store';b.sawing=false;continue}b.idle=null;
+    const k=staffK(b)*(overseen(b)?C.OVERSEE:1);b.sawing=k>0;b.cw=(b.cw||0)+k*dt;
+    if(b.cw>=C.CARPENTER_T){b.cw-=C.CARPENTER_T;spendStock(t,'wood',C.CARPENTER_BATCH);giveStock(t,'furniture',C.CARPENTER_BATCH);b.made=(b.made||0)+C.CARPENTER_BATCH;
+      if(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<900){S.fx.push({k:'txt',x:b.x,y:b.y,z:70,text:'+'+C.CARPENTER_BATCH+' furniture',t:0,life:1.2,col:'#e8c08a'});sfx('saw',true)}}}}
 function stepEconomy(dt){const tick=p=>Math.floor(S.t/p)!==Math.floor((S.t-dt)/p);
   for(const t of aliveTowns()){for(const r of MATS)if(t[r]==null)t[r]=0;if(t.hall==null)t.hall=t.outpost?C.OUTPOST_POP:C.HALL_POP}
   if(tick(1))stepQuests();
@@ -168,6 +187,7 @@ function stepEconomy(dt){const tick=p=>Math.floor(S.t/p)!==Math.floor((S.t-dt)/p
   if(tick(10))for(const t of aliveTowns()){giveStock(t,'wood',2);giveStock(t,'stone',1)}
   // woodcutters and quarries work by how well they are staffed (nothing at all without workers)
   for(const b of S.builds)if(C.PROD[b.k]&&b.hp!==0&&!b.fire){b.work=(b.work||0)+staffK(b)*(overseen(b)?C.OVERSEE:1)*dt;b.workT=(b.workT||0)+dt}
+  stepCarpenters(dt);
   if(tick(RENT_INTERVAL)){for(const b of S.builds){const P=C.PROD[b.k];if(!P||b.hp===0||b.fire)continue;const t=settleOf(b),k=(b.work||0)/Math.max(1e-6,b.workT||RENT_INTERVAL);b.work=0;b.workT=0;if(!t)continue;if(b.k==='quarry'&&!outcropNear(b.x,b.y))continue;
       for(const r in P){giveStock(t,r,P[r]*k);b.made=P[r]*k}}
     for(const t of aliveTowns())t.food=Math.min(t.food,foodCap(t))}}
@@ -182,10 +202,15 @@ function botWant(t){const has=k=>civicIn(t,k),n=S.builds.filter(b=>b.settlementI
   if(!hs.length)return'house';if(!has('woodcutter'))return'woodcutter';if(!has('farm')&&botSite(t,'farm',()=>.5))return'farm';
   if(!has('granary'))return'granary';if(!has('market'))return'market';if(!has('well'))return'well';
   if(room<3&&(t.houses||0)<houseCap(t))return'house';if(!has('firehouse')&&n>=5)return'firehouse';
+  if(!has('carpenter')&&hs.some(b=>lv(b)>=2))return'carpenter';
   if(hs.filter(b=>b.water<=0).length>2&&has('well')<4)return'well';
   // hungry houses get a farm before the labour gate: hunger drives settlers out, which keeps jobs ahead of people and
   // the gate shut, so with the farm after it the bot never built a second farm (owner, 2026-11-30; z2 828f046a)
   if(hs.filter(b=>b.food<=0).length>1&&has('farm')<Math.floor(hs.length/3)+1&&botSite(t,'farm',()=>.5))return'farm';
+  // growing houses eat more and the carpenter burns wood: a hungry town with an empty store gets another farm, up to one
+  // per two houses, and a town short of wood gets a second woodcutter (owner, 2026-11-30: the town plays like Pharaoh)
+  if(stockOf(t,'food')<40&&hs.some(b=>b.food<=0)&&has('farm')<Math.floor(hs.length/2)+1&&botSite(t,'farm',()=>.5))return'farm';
+  if(stockOf(t,'wood')<60&&has('woodcutter')<2&&hs.length>=4)return'woodcutter';
   if((t.jobs||0)-(t.pop||0)>4)return null;
   if(!has('quarry')&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';
   return['smithy','stable'].find(k=>!has(k)&&(!CIVIC[k].lvl||lv(t)>=CIVIC[k].lvl))}
@@ -227,7 +252,7 @@ function wireEconomy(){
 }
 
 // ---- the resource bar (top left): your nearest settlement's stockpile, your purse and crystals, its settlers and work
-function resRow(t){if(!t)return'';return MATS.map(k=>`<span class="rs" title="${k[0].toUpperCase()+k.slice(1)}">${RES_ICON[k]}<b>${Math.floor(stockOf(t,k))}</b></span>`).join('')}
+function resRow(t){if(!t)return'';const ks=MATS.concat(stockOf(t,'furniture')>0||civicIn(t,'carpenter')?['furniture']:[]);return ks.map(k=>`<span class="rs" title="${k[0].toUpperCase()+k.slice(1)}">${RES_ICON[k]}<b>${Math.floor(stockOf(t,k))}</b></span>`).join('')}
 const resEl=document.getElementById('res');let resSig='';
 function resTown(h){return h?storeNear(h)||nearestOwn(h.town,h.x,h.y):null}
 function paintRes(){const h=S&&S.you;if(!h||S.role!=='human'||FILM){if(resSig){resSig='';resEl.innerHTML='';resEl.hidden=true}return}
@@ -320,7 +345,16 @@ function drawBarracks(b,z,B,RF,col){const x=b.x,y=b.y;for(const[dx,dy,w,d]of[[0,
 function drawEconBuild(b,z,B,RF,col,t){const k=b.k;
   if(k==='house')drawHouse(b,z,B,RF,col);else if(k==='granary')drawGranary(b,z,B,RF,col);else if(k==='market')drawBazaar(b,z,B,RF,col);else if(k==='well')drawWell(b,z,B,RF,col,t||0);
   else if(k==='woodcutter')drawWoodcutter(b,z,B,RF,col);else if(k==='quarry')drawQuarry(b,z,B,RF,col);else if(k==='firehouse')drawFirehouse(b,z,B,RF,col);else if(k==='tower')drawTower(b,z,B,RF,col);
-  else if(k==='barracks')drawBarracks(b,z,B,RF,col);else return false;return true}
+  else if(k==='barracks')drawBarracks(b,z,B,RF,col);else if(k==='carpenter')drawCarpenter(b,z,B,RF,col,t||0);else return false;return true}
+// the carpenter: an open workshop under a lean-to, a sawhorse with a saw that moves while someone works, plank stacks
+// that follow the town's wood, and finished chairs and a chest waiting by the door
+function drawCarpenter(b,z,B,RF,col,t){const x=b.x,y=b.y,st=settleOf(b),wood=st?stockOf(st,'wood'):0,furn=st?stockOf(st,'furniture'):0;
+  B(x-14,y-10,z+15,44,30,30,'#a8835a');B(x-14,y-10,z+32,50,3,36,ROOFC);for(const[dx,dy]of[[-36,6],[8,6]])B(x+dx,y+dy,z+14,3,28,3,'#6b5034');B(x-14,y+8,z+28,50,2,8,'#c9a47a');
+  B(x+24,y+18,z+8,24,2,4,'#7a5a3a');for(const dx of[-10,10])B(x+24+dx,y+18,z+4,2,8,8,'#6b5034');
+  const sw=b.sawing?Math.sin(t*9+b.x)*6:0;B(x+24+sw,y+18,z+13,14,6,1,'#c0c4cc');
+  const n=Math.min(5,Math.floor(wood/40));for(let i=0;i<n;i++)B(x+40,y-14,z+2+i*4,28,3,10,i%2?'#b8895a':'#a87a4a');
+  const f=Math.min(3,Math.ceil(furn/10));for(let i=0;i<f;i++){const fx=x-34+i*14;B(fx,y+24,z+5,8,10,8,'#8a5a2e');B(fx,y+20,z+12,8,8,2,'#7a4a24')}
+  B(x-14,y-28,z+40,6,6,6,col)}
 // roads the settlers wore in are painted onto the ground as they appear, in either view
 function paintRoads(){if(!S||!ground||!S.roadNew||!S.roadNew.length)return;const g=ground.getContext('2d'),r=LAND.CS/RES*.62;g.fillStyle='rgba(176,150,104,.92)';
   for(const c of S.roadNew){g.beginPath();g.arc((c%LAND.N)*LAND.CS/RES,Math.floor(c/LAND.N)*LAND.CS/RES,r,0,7);g.fill()}S.roadNew.length=0;G3.groundDirty=true;groundV++}

@@ -58,5 +58,7 @@ they come up.
 
 ## Barracks (owner, 2026-11-30)
 
-20. Each barracks employs 4 settlers (was 6), so a City's four barracks take 16 jobs, not 24. (test pending: a fresh
-    session writes it)
+20. Each barracks employs 4 settlers (was 6), so a City's four barracks take 16 jobs, not 24. (`tests/labour.js`:
+    barracksEmployFour) The town bot builds another farm when more than one house has no food (up to one per three
+    houses, plus one), even while jobs outnumber settlers. (`tests/economy.js`: hungryHousesGetFarm, farmCapThirdPlusOne,
+    oneHungryNoFarm)

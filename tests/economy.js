@@ -53,6 +53,19 @@ const {chromium} = require('playwright');
           for (const k of ['farm', 'well', 'quarry', 'woodcutter', 'granary', 'market']) { const p = botSite(t, k, () => .37); if (!p) { if (k !== 'quarry') bad.push(seed + ' ' + t.name + ' ' + k + ' no site'); continue; }
             const hx = hero.x, hy = hero.y, g = hero.gold; hero.x = p.x; hero.y = p.y; hero.gold = 999; hero.job = null; const why = canBuild(hero, k); hero.x = hx; hero.y = hy; hero.gold = g; if (why) bad.push(seed + ' ' + t.name + ' ' + k + ': ' + why); } } }
         out.botSiteFails = bad.join('; '); out.botSitesPass = !bad.length; S = __col.newGame('human', 3); h = S.you; home = S.towns[h.town]; S.monsters = []; S.events = []; }
+      // the town bot: more than one house with no food gets another farm (up to one per three houses, plus one) even when
+      // jobs outnumber settlers; before the fix the jobs gate came first and the towns ran on one farm and starved (2026-11-30)
+      { const G = __col.newGame('human', 5), bt = G.towns[G.you.town]; G.monsters = []; G.events = []; bt.hall = 0;
+        const put = (k, p) => { const b = {k, x: p.x, y: p.y, town: bt.i, settlementId: bt.id, cd: 0}; G.builds.push(b); return b; };
+        const farmAt = () => put('farm', botSite(bt, 'farm', () => .5)); farmAt();
+        for (const [k, dx, dy] of [['woodcutter', 300, 0], ['granary', -300, 0], ['market', 0, 300], ['well', 0, -300], ['firehouse', 300, 300], ['barracks', -300, 300], ['barracks', 300, -300]]) put(k, {x: bt.x + dx, y: bt.y + dy});
+        const hs = []; for (let i = 0; i < 6; i++) { const b = put('house', {x: bt.x + Math.cos(i) * 200, y: bt.y + Math.sin(i) * 200}); houseInit(b); b.occ = 3; hs.push(b); }
+        hs[0].food = 0; hs[1].food = 0; allocate(bt); const gateShut = bt.jobs - bt.pop > 4; const want1 = botWant(bt);
+        out.hungryHousesGetFarm = gateShut && want1 === 'farm';
+        farmAt(); allocate(bt); const want2 = botWant(bt); farmAt(); allocate(bt); const want3 = botWant(bt);
+        out.farmCapThirdPlusOne = want2 === 'farm' && want3 !== 'farm';
+        hs[1].food = 30; out.oneHungryNoFarm = botWant(bt) !== 'farm';
+        out.botFarmWants = [gateShut, bt.jobs, bt.pop, want1, want2, want3].join(); S = __col.newGame('human', 3); h = S.you; home = S.towns[h.town]; S.monsters = []; S.events = []; }
       // a farm grows 60 s, harvests 10 s, only with workers; the harvest is carried to the granary (owner)
       const fp = botSite(home, 'farm', () => .5), farm = {k: 'farm', x: fp.x, y: fp.y, town: h.town, settlementId: home.id, cd: 0, staff: 6};
       const gran = {k: 'granary', x: home.x + 60, y: home.y + 60, town: h.town, settlementId: home.id, cd: 0, staff: 5}; S.builds.push(farm, gran);

@@ -43,6 +43,9 @@ const {chromium} = require('playwright');
       fresh(37); const hC = house(0, 0, 1); const farW = mk('woodcutter', 1500, 0); allocate(t); const was = crewAt(farW).length === 1;
       const nearW2 = mk('woodcutter', 300, 0); S.t = 20.5; allocate(t); out.movesCloser = was && crewAt(nearW2).length === 1 && crewAt(farW).length === 0;
       fresh(38); house(0, 0, 1); const farF = mk('farm', 1500, 0); allocate(t); mk('woodcutter', 300, 0); S.t = 30.5; allocate(t); out.noMoveDown = crewAt(farF).length === 1;
+      // owner rule 20 (2026-11-30): each barracks employs 4, so four barracks take 16 jobs; 20 settlers leave 4 idle
+      fresh(45); for (const dx of [300, -300]) for (const dy of [200, -200]) house(dx, dy, 5); const bks = [[500, 0], [-500, 0], [0, 500], [0, -500]].map(([dx, dy]) => mk('barracks', dx, dy)); allocate(t);
+      out.barracksEmployFour = bks.every(b => b.staff === 4) && t.jobs === 16 && t.idle === 4; out.barracksStaff = bks.map(b => b.staff).join() + ' jobs ' + t.jobs;
       // a building shows only the workers present, minus one out carrying
       out.drawnMatchesPresent = workerSpots({...farm, present: 1}, 1).length === 1 && workerSpots({k: 'well', x: 0, y: 0, present: 2, out: {}}, 1).length === 1;
       // less, not slower: a half-crewed farm keeps its 60 s + 10 s and harvests half

@@ -218,7 +218,9 @@ function placeWhy(h,k){if(k==='quarry'){const t=nearestOwn(h.town,h.x,h.y);if(!t
   if(k==='well'&&onMountain(h.x,h.y))return'Not on high ground: wells go on the flat';return undefined}
 // houses first when the settlers have no room left; then the food and water chain; then wood, stone and fire
 function botWant(t){const has=k=>civicIn(t,k),n=S.builds.filter(b=>b.settlementId===t.id&&b.hp!==0).length,room=popCap(t)-popOf(t),hs=housesOf(t);
-  if(!hs.length)return'house';if(!has('woodcutter'))return'woodcutter';if(!has('farm')&&botSite(t,'farm',()=>.5))return'farm';
+  if(!hs.length)return'house';if(!has('woodcutter'))return'woodcutter';
+  // houses grow only once a well and a bazaar serve them (RULE 21), so the cheap well comes early
+  if(!has('well')&&hs.length>=2)return'well';if(!has('farm')&&botSite(t,'farm',()=>.5))return'farm';
   if(!has('granary'))return'granary';if(!has('market'))return'market';if(!has('well'))return'well';
   if(room<3&&(t.houses||0)<houseCap(t))return'house';if(!has('firehouse')&&n>=5)return'firehouse';
   if(!has('carpenter')&&hs.some(b=>lv(b)>=2))return'carpenter';

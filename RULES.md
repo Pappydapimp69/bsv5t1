@@ -83,7 +83,8 @@ they come up.
     of 9 empties 10 furniture in about 3 minutes). (`tests/economy.js`:
     carpenterCost, carpenterFullCrew20s, carpenterShortHanded, carpenterNeedsWood, carpenterNeedsCrew,
     tradersCarryFurniture, villaFallsWithoutFurniture, furnitureInResBar; farm yield 150: farmYield150)
-24. The town bot also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
+24. The town bot builds a well once it has two houses, raises its age past Village only once a well and a bazaar
+    stand, and also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
     plus one), a farm for every three houses ahead of hunger, a second woodcutter when the store has under 60 wood, a
     carpenter once a house is a cottage, a second bazaar when 80 food sits in store while 2 houses go hungry, and a
     quarry early when stone is under 60. (`tests/economy.js`: botFarmWhenStoreLow, botFarmCapHalfPlusOne, botFarmPerThreeHouses,

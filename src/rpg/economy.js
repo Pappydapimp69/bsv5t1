@@ -130,7 +130,7 @@ function stepWalkers(dt){const ws=S.walkers||[];for(let i=ws.length-1;i>=0;i--){
 const reloadGap=b=>C.RELOAD*C.JOBS[b.k]/Math.max(1,crewOf(b)||0)/(overseen(b)?C.OVERSEE:1);
 function dispatch(){for(const b of S.builds){if(b.hp===0||b.fire||b.out||!staffed(b)||S.t<(b.next||0))continue;const t=settleOf(b);if(!t)continue;
     const gap=0;
-    if(b.k==='well'||b.k==='market'){const res=b.k==='well'?'water':'food',load=b.k==='well'?C.CARRY_WATER:Math.min(C.CARRY_FOOD,b.store||0);if(load<5)continue;
+    if(b.k==='well'||b.k==='market'){const res=b.k==='well'?'water':'food',load=b.k==='well'?C.CARRY_WATER:Math.min(C.CARRY_FOOD,b.store||0);if(load<5&&!(b.k==='market'&&stockOf(t,'furniture')>=5))continue;// a trader goes out with furniture alone when the stalls have no food
       const probe={x:b.x,y:b.y,town:b.town,src:b},first=nextNeedy(probe,res,b.k==='well'?C.WELL_R:C.BAZAAR_R);if(!first){b.next=S.t+3;continue}
       if(b.k==='market')b.store-=load;const furn=b.k==='market'?Math.min(C.CARRY_FURN,Math.floor(stockOf(t,'furniture'))):0;if(furn>0)spendStock(t,'furniture',furn);
       b.out=newWalker(t,res==='water'?'water':'food',b,first,{src:b,load,seen:[first],furn});b.next=S.t+gap}
@@ -180,7 +180,7 @@ function overseer(){const h=S.you;if(!h||S.role!=='human'||S.autoplay)return;con
   const noFood=hs.filter(b=>b.food<=0).length,noWater=hs.filter(b=>b.water<=0).length,villas=hs.filter(b=>lv(b)>=3),noFurn=villas.filter(b=>(b.furn||0)<=0).length;
   if(noWater>=2&&say('water',noWater+' houses in '+t.name+' have no water. Build wells near them (not on high ground).'))return;
   if(noFood>=2&&say('food',noFood+' houses in '+t.name+' are hungry. '+(civicIn(t,'farm')<Math.ceil(hs.length/2)?'Build more farms beside water':'Keep the granary and bazaar staffed')+', and a bazaar near the houses.'))return;
-  if(noFurn>=1&&say('furn','Villas in '+t.name+' are out of furniture. '+(civicIn(t,'carpenter')?'Your carpenter needs wood in the store.':'Build a carpenter.')))return;
+  if(noFurn>=1&&say('furn','Villas in '+t.name+' are out of furniture. '+(!civicIn(t,'carpenter')?'Build a carpenter.':stockOf(t,'furniture')>=5?'There is furniture in the store: a bazaar near the villas carries it to them.':stockOf(t,'wood')<C.CARPENTER_BATCH?'Your carpenter needs wood in the store.':'Your carpenter needs workers.')))return;
   if(stockOf(t,'wood')<20&&hs.some(b=>b.growWhy)&&say('wood','Houses in '+t.name+' are ready to grow but the builders have no wood. Build another woodcutter.'))return}
 // the hero walking to a site chosen in the town view builds it on arrival
 function stepOrder(){const h=S.you;if(!h||!h.order)return;const o=h.order;if(h.dead||h.mode!=='ground'){h.order=null;return}if(h.job)return;

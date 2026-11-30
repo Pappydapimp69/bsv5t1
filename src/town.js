@@ -74,7 +74,7 @@ function upgrade(h,kind,o,bank=h){const near=bank===h&&h.you?storeNear(h):null,h
   if(kind==='house'){const t=S.towns[o.settlementId];if(t?.alive){t.max+=C.HOUSE_HP;t.hp+=C.HOUSE_HP}}
   sayTo(h,{town:promote?o.name+' is now a town.':o.name+' is raised to level '+o.lvl+': stronger walls, a wider build area, and its shop sells level '+o.lvl+' gear.',house:'House raised to level '+o.lvl+'. It now earns '+HOUSE_RENT*o.lvl+' gold every '+RENT_INTERVAL+' s.',tower:'Watchtower raised to level '+o.lvl+(o.spec?': '+o.spec:': it hits harder')+'.',cannon:'Cannon raised to level '+o.lvl+': faster and heavier shot.',brace:'Brace raised to level '+o.lvl+': the giant walks faster.',ladder:'Ladder lengthened: it reaches further down.'}[kind]);return true}
 // the nearest of your own things to upgrade: a house or tower beside you, or the town you stand in
-function upgradeTarget(h){const b=buildNear(h),t=townAt(h);
+function upgradeTarget(h){const b0=buildNear(h),b=b0&&b0.k==='house'?null:b0,t=townAt(h);// houses grow by themselves (owner, 2026-11-30)
   if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':null):canUpgrade(h,b.k,b);
     return{label:(tower?'tower':'house')+(upCost(b.k,b)!=null?' ('+upCost(b.k,b)+')':''),why,act:()=>tower&&!b.spec&&h.you&&!S.autoplay?(openTowerMenu(h,b),true):upgrade(h,b.k,b)}}
   if(t&&t.i===h.town)return{label:(t.outpost?'outpost to town':'to '+nextAge(t)+' age')+' ('+(upCost('town',t)!=null?upCost('town',t)+' crystals'+(upMat('town',t)?', '+matTxt(upMat('town',t)):''):'max')+')',why:canUpgrade(h,'town',t),act:()=>upgrade(h,'town',t)};

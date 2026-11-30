@@ -411,6 +411,14 @@ const {chromium} = require('playwright');
       out.townViewOrderRules = bad && had && !h.order; out.tvRules = [bad, had, !h.order].join(); townView = null;
       // outside the town view, building is at the hero's feet as before
       h.order = null; h.gold = 500; h.x = site2.x; h.y = site2.y; const direct = build(h, 'woodcutter'); out.buildOutsideUnchanged = direct && !h.order && !!h.job;
+      // a bot hero holding the horn builds its town once the giant is awake, not before (2026-11-30, bots.js)
+      { const B = __col.newGame('human', 29); B.monsters = []; B.events = []; B.t = 200; const bt = B.towns[1], bh = B.humans.find(x => x.hero && x.town === 1);
+        const tryShop = awake => { B.g.awake = awake; bh.job = null; bh.horse = {hp: 1, max: 1}; bh.horn = true; bh.gold = 500; bh.x = bt.x; bh.y = bt.y; for (const u of linked(bt)) { u.wood = 500; u.stone = 500; u.food = 500; } botHeroShop(bh, bt); return !!bh.job; };
+        const asleep = tryShop(false), awake = tryShop(true); out.hornHolderBuildsWhenAwake = !asleep && awake; out.hornBuild = [asleep, awake, botWant(bt)].join(); }
+      // in the town view the A and X buttons look and build (touch matches keys); outside they are unchanged
+      { [G, h, t] = fresh(30); h.mode = 'ground'; h.x = t.x; h.y = t.y; h.job = null; const outA = humanCtx(h).A.l; put('woodcutter', 20, 0, {present: 3}); townView = {x: t.x, y: t.y}; const c = humanCtx(h);
+        closeMenu(); humanAct(h, 'A'); const lookMenu = menu && menu.title; closeMenu(); humanAct(h, 'X'); const buildMenu = menu && menu.title; closeMenu(); townView = null; const backA = humanCtx(h).A.l;
+        out.townViewButtons = c.A.l === 'Look' && c.X.l === 'Build here' && lookMenu === 'Woodcutter' && buildMenu === 'Build in the middle of the view' && outA !== 'Look' && backA === outA; out.tvBtn = [outA, c.A.l, c.X.l, lookMenu, buildMenu].join(); }
       announce = an0; sfx = sfx0; G.headless = true; return out;
     });
     for (const [k, v] of Object.entries(r2)) if (typeof v === 'boolean') assert.ok(v, k + ' ' + JSON.stringify(Object.fromEntries(Object.entries(r2).filter(([, x]) => typeof x !== 'boolean'))));

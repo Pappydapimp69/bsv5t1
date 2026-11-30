@@ -37,27 +37,41 @@ game is your call, because that push uses Actions minutes.
 A fresh session that didn't write the code tested it:
 - It wrote 33 new checks for the new rules (RULES.md 21–25), then broke the code on purpose 34 ways; every break
   failed its check.
-- All 12 suites passed. Four old checks changed because the rules changed on purpose, for example the old "raise a
+- Every suite passed. Four old checks changed because the rules changed on purpose, for example the old "raise a
   house by hand" check.
-- It found bugs, and all are fixed:
+- It found bugs, and these are fixed and retested:
   - bot towns raised their age with crystals only;
   - the watchtower menu ignored its stone cost;
   - furniture ran out in 22 s;
   - houses flipped between levels (a house that falls back now waits 90 s before it can grow again);
   - villas looked like cottages (they're stone now);
   - the first-day hint gave the wrong cost.
-- **I broke the branch once.** A comment I added swallowed a line of code, and the game didn't load for about 40
+- **I broke the branch once.** A comment I added swallowed a line of code, and the game didn't load for about 25–30
   minutes, until the tester caught it. It's fixed, and it was never on the live page. I now check every file parses
   before each commit.
 
-FINAL_PLACEHOLDER
+**Second round** (every suite passes, 34 more new checks, and 35 deliberate breaks all caught). These are
+bot-played matches as Ashville at minute 20, across 6 seeds:
+- Every match has cottages: 1–3 per match. Villas appeared in 2 of 6 matches: 3 in one, 1 in the other.
+- Houses flipping between levels fell from up to 7 a match to at most 2.
+- Food is still the limit. 1–2 houses were hungry in 4 of 6 matches, and one town lost its only farm.
 
-My own 3-match sweep at minute 20, with all towns run by bots: the player's town had 4–6 cottages and up to one villa,
-where before it had none past level 1, and a rival reached 2 villas. Food is still the limit in most towns. Rival
-towns are also short of gold, which slows their building.
+**Last fix, not yet checked by the tester.**
+- Rival towns built almost no farms, because their bot hero held the giant's wake horn and skipped all town
+  building. Now they build once the giant is awake. In my check, Brindle went from no farms to 2–4 in 3 of 4
+  matches.
+- The same commit makes the town view's buttons read Look and Build here instead of Attack, keeps a fire that
+  starts at time 0, and stops a crash when the town view is opened before the first frame.
+- An independent review run found every suite passing on it. The tester's own new checks and deliberate breaks
+  for it are still running.
+
+Still open: the town marker cube sits on top of the villa's roof. The tester thought the Hall's age button hid
+the wood and stone cost, but the reviewer checked in a browser and it shows, for example "Advance to the Village
+age – 4 crystals, 60 wood, 30 stone".
 
 ## Decisions for you
-- **Deploy?** Copy this batch to the live `colossus` page (one push, which uses Actions minutes).
+- **Deploy?** Copy this batch to the live `colossus` page (one push, which uses Actions minutes). You can wait for
+  the tester to finish the last fix, or push now, since every suite passes on it.
 - **Placement view.** The town view builds at the middle of the screen. A full Pharaoh-style ghost that follows the
   mouse would be the next step.
 - **More goods.** Pottery from clay, or beer from barley, would give villas a second need and the town a second

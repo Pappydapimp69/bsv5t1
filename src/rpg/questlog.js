@@ -19,7 +19,7 @@ const QUESTS={
       {t:'Build a farm beside a river or lake',p:h=>[builtOf(h,'farm'),1]},
       {t:'Build a granary (it takes in the harvest)',p:h=>[builtOf(h,'granary'),1]},
       {t:'Build a bazaar (it feeds the houses)',p:h=>[builtOf(h,'market'),1]},
-      {t:'Raise a house to level 2 (it needs food and water)',p:h=>[S.builds.some(b=>b.k==='house'&&b.town===h.town&&b.hp!==0&&lv(b)>=2)?1:0,1]},
+      {t:'Grow a house into a cottage (keep it fed and watered, with wood in store)',p:h=>[S.builds.some(b=>b.k==='house'&&b.town===h.town&&b.hp!==0&&lv(b)>=2)?1:0,1]},
       {t:'Advance to the Village age (Hall)',p:h=>[lv(myTown(h)||{}),2]}]},
   walls:{n:'Hold the walls',sub:'Barracks, soldiers and towers before the raids grow',reward:90,
     steps:[{t:'Build a barracks',p:h=>[barracksOf(h.town).length,1]},

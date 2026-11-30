@@ -77,7 +77,7 @@ function upgrade(h,kind,o,bank=h){const near=bank===h&&h.you?storeNear(h):null,h
 function upgradeTarget(h){const b=buildNear(h),t=townAt(h);
   if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':null):canUpgrade(h,b.k,b);
     return{label:(tower?'tower':'house')+(upCost(b.k,b)!=null?' ('+upCost(b.k,b)+')':''),why,act:()=>tower&&!b.spec&&h.you&&!S.autoplay?(openTowerMenu(h,b),true):upgrade(h,b.k,b)}}
-  if(t&&t.i===h.town)return{label:(t.outpost?'outpost to town':'to '+nextAge(t)+' age')+' ('+(upCost('town',t)??'max')+')',why:canUpgrade(h,'town',t),act:()=>upgrade(h,'town',t)};
+  if(t&&t.i===h.town)return{label:(t.outpost?'outpost to town':'to '+nextAge(t)+' age')+' ('+(upCost('town',t)!=null?upCost('town',t)+' crystals'+(upMat('town',t)?', '+matTxt(upMat('town',t)):''):'max')+')',why:canUpgrade(h,'town',t),act:()=>upgrade(h,'town',t)};
   return null}
 // a tower's first raise chooses what it becomes
 const TOWER_SPECS={sharpen:'More damage on every shot',ballista:'Long range, heavy bolts, slow',volley:'Hits up to three targets at once',watchfire:'Heals your people nearby and lights raiders early'};

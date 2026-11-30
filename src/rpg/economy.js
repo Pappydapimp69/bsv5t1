@@ -21,7 +21,7 @@ C.JOBS={firehouse:4,well:2,farm:6,granary:5,market:4,woodcutter:3,quarry:8,tower
 C.LABOUR_ORDER=Object.keys(C.JOBS);
 C.HOUSE_CAP=[5,7,9];C.HALL_POP=6;C.OUTPOST_POP=3;C.SETTLER_EVERY=4;C.FOOD_CAP=250;C.GRANARY_CAP=500;
 C.HOUSE_STORE=30;C.CARRY_WATER=100;C.CARRY_FOOD=100;C.CARRY_GRAIN=80;C.SERVE_R=120;C.WELL_R=650;C.BAZAAR_R=700;C.BAZAAR_MAX=300;C.GRAIN_R=2400;
-C.FARM_GROW=60;C.FARM_HARVEST=10;C.FARM_YIELD=100;C.LACK_GRACE=30;C.HUNGER_LEAVE=45;C.MOUNTAIN_H=120;C.WATER_R=260;
+C.FARM_GROW=60;C.FARM_HARVEST=10;C.FARM_YIELD=150;C.LACK_GRACE=30;C.HUNGER_LEAVE=45;C.MOUNTAIN_H=120;C.WATER_R=260;
 C.PROD={woodcutter:{wood:12},quarry:{stone:10}};C.OUTCROP_R=240;C.WORK_REACH=2400;
 C.RELOAD=10;C.OVERSEE=1.5;C.FIRE_R=700;C.FIRE_SAFE=420;C.FIRE_P=.003;C.ROAD_STEPS=6;C.WALK=55;
 // soldiers eat: food is spent on the army as on the town (official AoE2 guide, Lesson 3: basic units 'only cost Food, or a
@@ -31,6 +31,18 @@ const botFoodSpare=t=>!t||stockOf(t,'food')>=C.SOLDIER_FOOD+60;
 // the bazaar (the market building) also sells a surplus for coin
 C.SELL={food:15,wood:20,stone:25};const sellItems=(h,t,reopen)=>civicOn(t,'market')?MATS.map(k=>({label:'Sell 100 '+k+' – '+C.SELL[k]+' gold',sub:'At the bazaar; '+Math.floor(stockOf(t,k))+' in store',why:stockOf(t,k)<100?'Need 100 '+k:null,act:()=>{spendStock(t,k,100);h.gold+=C.SELL[k];sfx('coin');reopen()}})):[];
 const AGES=['Hamlet','Village','Town','City'];
+// houses grow on their own, as in Pharaoh (owner, 2026-11-30: the town plays like Pharaoh; wood and stone pay for upgrades):
+// a house kept at least half stocked with food and water for EVOLVE_T seconds grows a level, and the builders take the
+// materials from the town store; nobody pays crystals for a house any more. Level 3 waits for goods (furniture).
+C.EVOLVE_T=20;C.EVOLVE_MAX=2;C.EVOLVE_COST=[null,{wood:30},{wood:20,stone:40}];
+const HOUSE_NAMES=['hut','cottage','villa'];
+// town ages and watchtower raises cost wood and stone from the town store, and half the crystals they used to
+Object.assign(C.UP,{town:[4,8,14],tower:[3,5],house:[]});
+C.UP_MAT={town:[{wood:60,stone:30},{wood:120,stone:80},{wood:200,stone:150}],tower:[{stone:40},{wood:20,stone:60}]};
+const upMat=(kind,o)=>(C.UP_MAT[kind]||[])[lv(o)-1]||null;
+const upTown=(kind,o)=>kind==='town'?o:settleOf(o);
+const matWhy=(t,m)=>{if(!m)return null;if(!t)return'Not in a settlement';for(const k in m){const n=Math.floor(stockOf(t,k));if(n<m[k])return'Need '+(m[k]-n)+' more '+k}return null};
+const matTxt=m=>m?Object.keys(m).map(k=>m[k]+' '+k).join(', '):'';
 const ageOf=t=>t.outpost?'Outpost':AGES[Math.min(AGES.length,lv(t))-1];
 const nextAge=t=>t.outpost?'Town':AGES[Math.min(AGES.length-1,lv(t))];
 Object.assign(CIVIC,{woodcutter:{n:'Woodcutter',sub:'Employs 3; anywhere in town',col:'#7a5a36'},quarry:{n:'Quarry',sub:'Employs 8; beside a stone outcrop',col:'#9c978c'},
@@ -124,10 +136,23 @@ function stepFarms(dt){for(const b of S.builds){if(b.k!=='farm'||b.hp===0||b.fir
 function stepHouses(){for(const b of S.builds){if(b.k!=='house'||b.hp===0)continue;houseInit(b);const t=settleOf(b);
     b.food=Math.max(0,b.food-b.occ);b.water=Math.max(0,b.water-b.occ);
     if(b.occ&&(b.food<=0||b.water<=0))b.lack+=10;else b.lack=0;
-    if(b.lack>=C.LACK_GRACE&&lv(b)>1){b.lvl=lv(b)-1;b.lack=0;if(S.you&&S.role==='human'&&b.town===S.you.town)toast('A house in '+(t?t.name:'your town')+' fell back to level '+lv(b)+': it ran out of '+(b.water<=0?'water':'food')+'.')}
+    if(b.lack>=C.LACK_GRACE&&lv(b)>1){b.lvl=lv(b)-1;b.lack=0;b.good=0;houseFx(b,false);if(S.you&&S.role==='human'&&b.town===S.you.town)toast('A house in '+(t?t.name:'your town')+' fell back to level '+lv(b)+': it ran out of '+(b.water<=0?'water':'food')+'.')}
+    houseGrow(b,t);
     if(b.occ&&b.food<=0){b.hungry+=10;if(b.hungry>=C.HUNGER_LEAVE){b.hungry=0;b.occ--;if(t){const a=rnd()*6.283;newWalker(t,'leaver',b,{x:t.x+Math.cos(a)*1100,y:t.y+Math.sin(a)*1100})}}}else b.hungry=0;
     // a house that fell a level and holds too many: the extra people are homeless and look for places elsewhere
     if(b.occ>occCap(b)){const n=b.occ-occCap(b);b.occ=occCap(b);rehouse(b,n)}}}
+// a house grows a level once it has been well supplied for EVOLVE_T seconds and the town store holds the materials
+function houseGrow(b,t){const L=lv(b),well=b.occ>0&&b.food>=houseMax(b)*.5&&b.water>=houseMax(b)*.5;
+  if(!well||L>=C.EVOLVE_MAX||!t){b.good=0;return}b.good=(b.good||0)+10;if(b.good<C.EVOLVE_T)return;
+  const m=C.EVOLVE_COST[L];if(matWhy(t,m)){b.growWhy=matWhy(t,m);return}
+  for(const k in m)spendStock(t,k,m[k]);b.lvl=L+1;b.good=0;b.growWhy=null;b.food=Math.min(b.food,houseMax(b));b.water=Math.min(b.water,houseMax(b));houseFx(b,true);
+  if(S.you&&S.role==='human'&&b.town===S.you.town)toast('A '+HOUSE_NAMES[L-1]+' in '+t.name+' grew into a '+HOUSE_NAMES[L]+' ('+matTxt(m)+' from the store).')}
+// dust and a chime when a house grows; a crumble and a falling note when it falls back
+function houseFx(b,up){const near=!!(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<1400);
+  for(let k=0;k<6;k++)S.fx.push({k:'dust',x:b.x+Math.cos(k*1.047)*30,y:b.y+Math.sin(k*1.047)*30,t:0,life:up?1.1:1.4});
+  S.fx.push({k:'ring',x:b.x,y:b.y,r:up?50:40,t:0,life:.8,col:up?'#ffe08a':'#9a8a7a'});
+  if(near)S.fx.push({k:'txt',x:b.x,y:b.y,z:80,text:up?'Now a '+HOUSE_NAMES[lv(b)-1]:'Fell to a '+HOUSE_NAMES[lv(b)-1],t:0,life:1.6,col:up?'#ffe08a':'#e0b0a0'});
+  sfx(up?'evolve':'devolve',near)}
 function stepEconomy(dt){const tick=p=>Math.floor(S.t/p)!==Math.floor((S.t-dt)/p);
   for(const t of aliveTowns()){for(const r of MATS)if(t[r]==null)t[r]=0;if(t.hall==null)t.hall=t.outpost?C.OUTPOST_POP:C.HALL_POP}
   if(tick(1))stepQuests();
@@ -186,7 +211,10 @@ function wireEconomy(){
   {const f0=foundVillage;foundVillage=function(){const v=f0.apply(this,arguments);Object.assign(v,C.VILLAGE_RES);v.hall=C.OUTPOST_POP;v.pop=C.OUTPOST_POP;return v}}
   {const c0=civicWhy;civicWhy=function(h,k){const p=placeWhy(h,k);if(k==='quarry')return p;return c0(h,k)||p||null}}
   // a house levels up only with food and water in it (owner); the crystals are still paid as before
-  {const u0=canUpgrade;canUpgrade=function(h,kind,o){const w=u0.apply(this,arguments);if(w||kind!=='house')return w;houseInit(o);return o.food>0&&o.water>0?null:'Needs '+(o.water>0?'':'water from a well')+(o.water>0||o.food>0?'':' and ')+(o.food>0?'':'food from a bazaar')}}
+  // houses grow by themselves now (owner, 2026-11-30); towns and watchtowers also need wood and stone from the store
+  {const u0=canUpgrade;canUpgrade=function(h,kind,o){if(kind==='house')return'Houses grow by themselves: keep them fed and watered, with wood in the store';
+    const w=u0.apply(this,arguments);if(w)return w;return matWhy(upTown(kind,o),upMat(kind,o))}}
+  {const g0=upgrade;upgrade=function(h,kind,o){const m=kind==='house'?null:upMat(kind,o),t=m&&upTown(kind,o),ok=g0.apply(this,arguments);if(ok&&m&&t)for(const k in m)spendStock(t,k,m[k]);return ok}}
   // outcrops in the 3D view: a cluster of pale boulders each
   {const b0=g3Build;g3Build=function(){b0();if(!S.quarries||!G3.scene)return;const n=S.quarries.length*6,m=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),n);let i=0;
     for(const q of S.quarries){const R=mulberry32(q.seed);for(let k=0;k<6;k++){const a=R()*6.283,d=R()*q.r,x=q.x+Math.cos(a)*d,y=q.y+Math.sin(a)*d,r=12+R()*16;put(m,i,x,y,groundH(x,y)+r*.35,r*1.2,r*.9,r,R()*6);m.setColorAt(i++,_c.set(['#b9b4a8','#a8a398','#cfcabd'][k%3]))}}

@@ -62,3 +62,12 @@ they come up.
     barracksEmployFour) The town bot builds another farm when more than one house has no food (up to one per three
     houses, plus one), even while jobs outnumber settlers. (`tests/economy.js`: hungryHousesGetFarm, farmCapThirdPlusOne,
     oneHungryNoFarm)
+
+## The town plays like Pharaoh (owner, 2026-11-30)
+
+21. Houses grow by themselves, as in Pharaoh: nobody pays crystals to raise a house. A house kept at least half stocked
+    with food and water for 20 s grows a level, and its builders take the materials from the town store (hut to
+    cottage: 30 wood). It still falls back a level when food or water runs out for long. (test pending)
+22. Wood and stone pay for upgrades: a town age costs 60 wood and 30 stone (Village), 120 and 80 (Town), 200 and 150
+    (City), plus half the crystals it used to (4, 8, 14); a watchtower raise costs 40 stone, then 20 wood and 60 stone,
+    plus 3 and then 5 crystals. (test pending)

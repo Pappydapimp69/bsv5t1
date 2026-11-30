@@ -72,23 +72,26 @@ they come up.
     also falls back to a cottage when its furniture runs out for 30 s. A house that fell back waits 90 s before it can grow
     again, so it does not flip between levels. (`tests/economy.js`: houseNoCrystalRaise,
     houseGrowsServed20s, noGrowthUnserved, growthNeedsHalfStockAndWood, villaNeedsFurnitureAndStone, villaNeedsStone,
-    villaFallsWithoutFurniture, cottageFallsWhenHungry, growAndFallFx, growsWithRealCarriers, textSaysHousesGrow;
+    villaFallsWithoutFurniture, cottageFallsWhenHungry, growAndFallFx, growsWithRealCarriers, regrowWaits90s, textSaysHousesGrow,
+    firstDayHintNamesGranary;
     `tests/firstday.js` plays the day without the old paid raise)
 22. Wood and stone pay for upgrades: a town age costs 60 wood and 30 stone (Village), 120 and 80 (Town), 200 and 150
     (City), plus half the crystals it used to (4, 8, 14); a watchtower raise costs 40 stone, then 20 wood and 60 stone,
-    plus 3 and then 5 crystals. (`tests/economy.js`: townAgeCosts, towerRaiseCosts)
+    plus 3 and then 5 crystals. (`tests/economy.js`: townAgeCosts, towerRaiseCosts, foragerRaisePaysMaterials,
+    towerRaiseSaysStone)
 23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 3; 30 gold, 30 wood, 10 stone)
     turns 10 wood into 10 furniture every 20 s with a full crew, slower when short-handed. Bazaar traders take up to 20
     furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly (a full villa
     of 9 empties 10 furniture in about 3 minutes). (`tests/economy.js`:
     carpenterCost, carpenterFullCrew20s, carpenterShortHanded, carpenterNeedsWood, carpenterNeedsCrew,
-    tradersCarryFurniture, villaFallsWithoutFurniture, furnitureInResBar; farm yield 150: farmYield150)
+    tradersCarryFurniture, villaFallsWithoutFurniture, villaFurnitureAbout3Min, furnitureInResBar; farm yield 150: farmYield150)
 24. The town bot builds a well once it has two houses, raises its age past Village only once a well and a bazaar
     stand, and also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
     plus one), a farm for every three houses ahead of hunger, a second woodcutter when the store has under 60 wood, a
     carpenter once a house is a cottage, a second bazaar when 80 food sits in store while 2 houses go hungry, and a
     quarry early when stone is under 60. (`tests/economy.js`: botFarmWhenStoreLow, botFarmCapHalfPlusOne, botFarmPerThreeHouses,
-    botSecondWoodcutter, botCarpenterAtCottage, botSecondBazaar, botQuarryEarly)
+    botSecondWoodcutter, botCarpenterAtCottage, botSecondBazaar, botQuarryEarly, botWellAtTwoHouses,
+    foragerRaiseNeedsWellBazaar)
 25. A settlement may have up to 3 bazaars, as in Pharaoh: one trader carries 100 food a trip, so a big town needs more
     than one. A woodcutter makes 18 wood a cycle (was 12). (`tests/rpg.js`: marketsUpToThree;
     `tests/economy.js`: woodcutterMakes18)

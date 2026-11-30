@@ -100,9 +100,17 @@ const {chromium} = require('playwright');
         solo(); const hs40 = put('house', 500, 120, {lvl: 2}); houseInit(hs40); hs40.occ = 5; setStock({wood: 100, stone: 39}); for (let k = 0; k < 4; k++) { served(hs40); hs40.food = 60; hs40.water = 60; hs40.furn = 10; stepHouses(); }
         out.villaNeedsStone = lv(hs40) === 2 && stockOf(tt, 'stone') === 39 && stockOf(tt, 'wood') === 100;
         // a villa uses its furniture up and falls back to a cottage once it has had none for 30 s (not sooner)
-        solo(); const vf = put('house', 600, 0, {lvl: 3}); houseInit(vf); vf.occ = 5; vf.furn = 10; setStock({}); const fu = []; for (let k = 0; k < 8 && vf.furn > 0; k++) { served(vf); vf.food = 90; vf.water = 90; stepHouses(); fu.push(vf.furn); }
+        solo(); const vf = put('house', 600, 0, {lvl: 3}); houseInit(vf); vf.occ = 5; vf.furn = 10; setStock({}); const fu = []; for (let k = 0; k < 60 && vf.furn > 0; k++) { served(vf); vf.food = 90; vf.water = 90; stepHouses(); fu.push(vf.furn); }
         const usesUp = fu.length > 1 && fu[0] < 10 && vf.furn === 0; let ticks = 0; while (lv(vf) === 3 && ticks < 10) { served(vf); vf.food = 90; vf.water = 90; stepHouses(); ticks++; }
-        out.villaFallsWithoutFurniture = usesUp && lv(vf) === 2 && ticks >= 2 && ticks <= 3; // the tick it runs out counts as its first 10 s without out.villaFallTicks = ticks;
+        // the tick it runs out counts as its first 10 s without
+        out.villaFallsWithoutFurniture = usesUp && lv(vf) === 2 && ticks >= 2 && ticks <= 3; out.villaFallTicks = ticks;
+        // a full villa of 9 empties 10 furniture in about 3 minutes (RULES 23, 2026-11-30 fix: it was about 22 s)
+        solo(); const v9 = put('house', 600, 100, {lvl: 3}); houseInit(v9); v9.occ = 9; v9.furn = 10; let vt = 0; while (v9.furn > 0 && vt < 600) { served(v9); v9.food = 90; v9.water = 90; stepHouses(); vt += 10; }
+        out.villaFurnitureAbout3Min = vt >= 150 && vt <= 220; out.villaFurnSecs = vt;
+        // a house that fell back waits 90 s before it can grow again (RULES 21, 2026-11-30)
+        solo(); const hr = put('house', 650, 0, {lvl: 2}); houseInit(hr); hr.occ = 5; setStock({wood: 100}); while (lv(hr) === 2) { hr.food = 0; hr.water = 60; stepHouses(); G.t += 10; }
+        const fellAt = G.t; let regrew = null; while (G.t - fellAt < 150 && regrew == null) { served(hr); hr.food = 30; hr.water = 30; stepHouses(); if (lv(hr) === 2) regrew = G.t - fellAt; G.t += 10; }
+        out.regrowWaits90s = regrew != null && regrew >= 90 && regrew <= 120; out.regrowSecs = regrew;
         // food or water out for long: a cottage falls back to a hut
         solo(); const hd = put('house', 700, 0, {lvl: 2}); houseInit(hd); hd.occ = 5; let dt0 = 0; while (lv(hd) === 2 && dt0 < 10) { hd.food = 0; hd.water = 60; stepHouses(); dt0++; }
         out.cottageFallsWhenHungry = lv(hd) === 1 && dt0 >= 3;
@@ -118,6 +126,20 @@ const {chromium} = require('playwright');
           put('well', 150, 60, {staff: 2}); put('market', 150, -60, {staff: 4, store: 400}); let secs = 0;
           while (lv(hz) === 1 && secs < 180) { G.t += .1; secs += .1; stepWalkers(.1); if (Math.floor(G.t) !== Math.floor(G.t - .1)) dispatch(); if (Math.floor(G.t / 10) !== Math.floor((G.t - .1) / 10)) { stepHouses(); } }
           out.growsWithRealCarriers = lv(hz) === 2 && stockOf(tt, 'wood') === 100 - HUT_WOOD; out.realGrowSecs = Math.round(secs); }
+        // RULE 22 through the foragers (2026-11-30 fix): their raise pays the same wood and stone, and past Village waits
+        // for a well and a bazaar (RULES 24)
+        { [G, hh, tt] = fresh(19); const fh = foragersIn(tt)[0]; const pool = c => { for (const u of linked(tt)) u.crystals = 0; tt.crystals = c; };
+          pool(10); setStock({wood: 59, stone: 30}); const shortW = !folkRaiseTown(fh, tt) && lv(tt) === 1;
+          pool(10); setStock({wood: 70, stone: 40}); const v1 = folkRaiseTown(fh, tt) && lv(tt) === 2 && stockOf(tt, 'wood') === 10 && stockOf(tt, 'stone') === 10 && poolOf(tt) === 6;
+          pool(20); setStock({wood: 500, stone: 500}); const noWellBaz = !folkRaiseTown(fh, tt) && lv(tt) === 2; put('well', 100, 100); const wellOnly = !folkRaiseTown(fh, tt) && lv(tt) === 2;
+          put('market', -100, 100); const both = folkRaiseTown(fh, tt) && lv(tt) === 3 && stockOf(tt, 'wood') === 380 && stockOf(tt, 'stone') === 420;
+          out.foragerRaisePaysMaterials = shortW && v1; out.foragerRaiseNeedsWellBazaar = noWellBaz && wellOnly && both; out.folkRaise = [shortW, v1, noWellBaz, wellOnly, both].join();
+          // the bot builds a well once it has two houses
+          G.builds = G.builds.filter(b => b.town !== tt.i); put('woodcutter', 300, 0); const h1 = put('house', 200, 0); houseInit(h1); const oneH = botWant(tt) !== 'well'; const h2 = put('house', -200, 0); houseInit(h2);
+          out.botWellAtTwoHouses = oneH && botWant(tt) === 'well';
+          // the watchtower's first raise names the missing stone before the menu opens
+          hh.crystals = 10; const twr = put('tower', 150, 150, {owner: hh.id}); hh.x = twr.x + 20; hh.y = twr.y; setStock({stone: 10}); const ut = upgradeTarget(hh);
+          out.towerRaiseSaysStone = !!ut && /tower/.test(ut.label) && /Need 30 more stone/.test(ut.why || ''); out.towerWhy = ut && ut.why; }
         // RULE 22: town ages cost wood and stone plus half the old crystals; the materials are taken when the raise happens
         { [G, hh, tt] = fresh(9); hh.x = tt.x + 20000; hh.y = tt.y; const ages = [[60, 30, 4], [120, 80, 8], [200, 150, 14]]; const res = [];
           for (const [w, s, c] of ages) { const L = lv(tt);
@@ -188,6 +210,7 @@ const {chromium} = require('playwright');
           out.botQuarryEarly = qNear && qEarly && qLater; }
         // RULE 6 (stated intent): the first-day goal and the Board quest say houses grow on their own
         { const g = FIRST_DAY.find(x => x.id === 'raise'); const st = QUESTS.charter.steps.find(s => /house/i.test(s.t) && /grow/i.test(s.t));
+          out.firstDayHintNamesGranary = !!g && /granary/i.test(g.hint) && new RegExp(C.EVOLVE_COST[1].wood + ' wood').test(g.hint) && C.EVOLVE_COST[1].wood === 20;
           out.textSaysHousesGrow = !!g && /grow by themselves|grow on their own/i.test(g.hint + ' ' + g.name) && !/crystal/i.test(g.hint) && !!st && !/crystal|raise/i.test(st.t); }
         S = __col.newGame('human', 3); h = S.you; home = S.towns[h.town]; S.monsters = []; S.events = []; }
       // a farm grows 60 s, harvests 10 s, only with workers; the harvest is carried to the granary (owner)

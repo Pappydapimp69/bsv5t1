@@ -87,7 +87,7 @@ function openTowerMenu(h,b){openMenu({title:'Raise this watchtower',body:`<p cla
 // you have the material before you walk up to it): your houses and towers within 180 (the action's reach is 90),
 // your town from twice its radius, and on the giant your cannons and braces within two cells
 function readyToRaise(h,b){if(b.k==='tower'&&lv(b)===1&&!b.spec)return h.crystals>=C.UP.tower[0];return!canUpgrade(h,b.k,b)}
-function barracksFlags(){const h=S&&S.you;if(!h||S.role!=='human'||townView)return;// the town view stays clear of army labelsfor(const b of S.builds){if(b.k!=='barracks'||Math.hypot(b.x-h.x,b.y-h.y)>1800)continue;
+function barracksFlags(){const h=S&&S.you;if(!h||S.role!=='human'||townView)return;for(const b of S.builds){if(b.k!=='barracks'||Math.hypot(b.x-h.x,b.y-h.y)>1800)continue;
   const k=playerBuilt(b)?(b.order&&b.order.k):b.way,ti=b.order&&b.order.ti,t=k==='town'?'Defending':k==='giant'?'Guarding the giant':k==='tend'?'Tending the giant':k==='hunt'?'Hunting the giant':k==='attack'?'Attacking '+TOWNS[ti].name:'At the barracks';
   const q=p3(b.x,b.y,150);if(q)lbl((playerBuilt(b)?'Your barracks: ':TOWNS[b.town].name+': ')+t,q.x,q.y,11,TOWNS[b.town].col)}}
 function upgradeReady(){const h=S&&S.you;if(!h||h.dead||S.over||S.role!=='human')return;const pulse=.5+.5*Math.sin(S.t*5),out=[];

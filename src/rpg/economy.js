@@ -40,7 +40,7 @@ const HOUSE_NAMES=['hut','cottage','villa'];
 // into 10 furniture every 20 s with a full crew (slower when short-handed); bazaar traders carry it to houses with the
 // food; a villa needs it to grow and to stay a villa, and its people wear it out slowly.
 C.JOBS.carpenter=3;C.COST.carpenter=30;C.RES_COST.carpenter={wood:30,stone:10};C.CARPENTER_T=20;C.CARPENTER_BATCH=10;
-C.LABOUR_ORDER.push('carpenter');C.CARRY_FURN=20;C.FURN_KEEP=10;C.FURN_USE=.05;RES_ICON.furniture='\u{1FA91}';
+C.LABOUR_ORDER.push('carpenter');C.CARRY_FURN=20;C.FURN_KEEP=10;C.FURN_USE=.006;C.REGROW_WAIT=90;RES_ICON.furniture='\u{1FA91}';
 // town ages and watchtower raises cost wood and stone from the town store, and half the crystals they used to
 Object.assign(C.UP,{town:[4,8,14],tower:[3,5],house:[]});
 C.UP_MAT={town:[{wood:60,stone:30},{wood:120,stone:80},{wood:200,stone:150}],tower:[{stone:40},{wood:20,stone:60}]};
@@ -157,12 +157,12 @@ function stepHouses(){for(const b of S.builds){if(b.k!=='house'||b.hp===0)contin
 function houseGrow(b,t){const L=lv(b),served=S.t-(b.fedT??-1e9)<90&&S.t-(b.wateredT??-1e9)<90,well=served&&b.occ>0&&b.food>=houseMax(b)*.5&&b.water>=houseMax(b)*.5&&(L<2||(b.furn||0)>=C.FURN_KEEP*.5);
   if(L>=3){b.furn=Math.max(0,(b.furn||0)-b.occ*C.FURN_USE*10);if(b.furn<=0){b.flack=(b.flack||0)+10;if(b.flack>=C.LACK_GRACE){b.flack=0;b.lvl=2;b.good=0;houseFx(b,false);
     if(S.you&&S.role==='human'&&b.town===S.you.town)toast('A villa in '+(t?t.name:'your town')+' fell back to a cottage: it ran out of furniture. Build a carpenter.')}}else b.flack=0}
-  if(!well||L>=C.EVOLVE_MAX||!t){b.good=0;return}b.good=(b.good||0)+10;if(b.good<C.EVOLVE_T)return;
+  if(!well||L>=C.EVOLVE_MAX||!t||S.t-(b.fellT??-1e9)<C.REGROW_WAIT){b.good=0;return}b.good=(b.good||0)+10;if(b.good<C.EVOLVE_T)return;
   const m=C.EVOLVE_COST[L];if(matWhy(t,m)){b.growWhy=matWhy(t,m);return}
   for(const k in m)spendStock(t,k,m[k]);b.lvl=L+1;b.good=0;b.growWhy=null;b.food=Math.min(b.food,houseMax(b));b.water=Math.min(b.water,houseMax(b));houseFx(b,true);
   if(S.you&&S.role==='human'&&b.town===S.you.town)toast('A '+HOUSE_NAMES[L-1]+' in '+t.name+' grew into a '+HOUSE_NAMES[L]+' ('+matTxt(m)+' from the store).')}
 // dust and a chime when a house grows; a crumble and a falling note when it falls back
-function houseFx(b,up){const near=!!(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<1400);
+function houseFx(b,up){if(!up)b.fellT=S.t;const near=!!(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<1400);
   for(let k=0;k<6;k++)S.fx.push({k:'dust',x:b.x+Math.cos(k*1.047)*30,y:b.y+Math.sin(k*1.047)*30,t:0,life:up?1.1:1.4});
   S.fx.push({k:'ring',x:b.x,y:b.y,r:up?50:40,t:0,life:.8,col:up?'#ffe08a':'#9a8a7a'});
   if(near)S.fx.push({k:'txt',x:b.x,y:b.y,z:80,text:up?'Now a '+HOUSE_NAMES[lv(b)-1]:'Fell to a '+HOUSE_NAMES[lv(b)-1],t:0,life:1.6,col:up?'#ffe08a':'#e0b0a0'});
@@ -352,8 +352,10 @@ function drawHouse(b,z,B,RF,col){const L=lv(b),x=b.x,y=b.y;houseInit(b);
   if(L===1){B(x,y,z+9,32,18,26,MUD);B(x,y,z+19,34,3,28,ROOFC);B(x,y+13.5,z+6,8,12,2,DOOR)}
   else if(L===2){B(x,y,z+16,36,32,30,MUD);B(x,y,z+33,38,3,32,ROOFC);for(const[dx,dy,w,d]of[[0,-15,38,2],[0,15,38,2],[-18,0,2,30],[18,0,2,30]])B(x+dx,y+dy,z+37,w,5,d,MUD2);
     B(x,y+20,z+24,30,2,10,'#d9a34a');B(x,y+15.5,z+7,9,14,2,DOOR);B(x+22,y+4,z+10,6,20,6,MUD2)}
-  else{B(x-8,y,z+16,30,32,34,MUD);B(x+16,y+8,z+11,22,22,18,MUD2);B(x-8,y,z+33,32,3,36,ROOFC);B(x+16,y+8,z+23,24,3,20,ROOFC);B(x+10,y-16,z+6,26,12,3,MUD2);
-    XC(x+20,y-8,z+16,2,32,'#8a6a44');XD(x+20,y-8,z+32,11,7,'#4f7a3a');B(x-8,y+17.5,z+8,9,16,2,DOOR)}
+  else{// the villa is built of the stone it cost: pale dressed walls, a red-tiled roof, columns at the door and a walled garden
+    const ST='#e4ded0',ST2='#cfc6b2';B(x-8,y,z+18,32,36,36,ST);B(x+16,y+8,z+12,22,24,18,ST2);RF(x-8,y,z+42,24,14,'#b0563a');B(x+16,y+8,z+25,24,3,20,'#b0563a');
+    for(const dx of[-16,0])XC(x+dx,y+21,z+12,2.4,24,'#f2eee4');B(x-8,y+21,z+25,26,3,6,'#f2eee4');for(const[dx,dy,w,d]of[[10,-22,30,3],[26,-12,3,22]])B(x+dx,y+dy,z+5,w,10,d,ST2);
+    XC(x+20,y-8,z+16,2,32,'#8a6a44');XD(x+20,y-8,z+32,11,7,'#4f7a3a');B(x-8,y+18.5,z+8,9,16,2,DOOR)}
   B(x,y,z+(L===1?24:L===2?42:38),6,6,6,col);
   const sh=houseShows(b);for(let i=0;i<sh.jars;i++)XC(x-12+i*7,y+17,z+4,3,8,'#6f8ea8');if(sh.basket)XD(x+10,y+17,z,5,sh.basket,'#e0bc48')}
 // what a house shows by its door: water jars (two when over half full) and a grain basket sized by its food

@@ -231,6 +231,8 @@ function g3Update(){const g=S.g,t=S.t;
   let wa=0;for(const pd of S.prints){if(wa>=200)break;const f=Math.min(1,(t-pd.t)/4);if(f<=0)continue;put(G3.water,wa++,pd.x,pd.y,groundH(pd.x,pd.y)+3,C.FOOT_R*1.15*f,1,C.FOOT_R*.75*f,-pd.a)}G3.water.count=wa;G3.water.instanceMatrix.needsUpdate=true;
   // towns, what people built, ruins, caravans, cannons and braces on the giant, shots
   let bx=0,rf=0,dc=0,ba=0;econ3dStart();const B=(x,y,z,sx,sy,sz,col,ry)=>{if(bx<1800){put(G3.box,bx,x,y,z,sx,sy,sz,ry||0);G3.box.setColorAt(bx++,_c.set(col))}};
+    // bazaar traders carrying furniture wear a crate on their shoulders
+    for(const w of S.walkers||[])if(w.furn>0&&Math.hypot(w.x-S.cam.x,w.y-S.cam.y)<3000){const wz=groundH(w.x,w.y);B(w.x,w.y,wz+50,13,10,13,'#8a5a2e',w.fa||0);B(w.x,w.y,wz+55.5,14,1.5,14,'#6b4422',w.fa||0)}
   const RF=(x,y,z,r,h,col)=>{if(rf<600){put(G3.roof,rf,x,y,z,r,h,r,Math.PI/4);G3.roof.setColorAt(rf++,_c.set(col))}};
   for(const tw of S.towns){const z=groundH(tw.x,tw.y);if(dc<40){put(G3.disc,dc,tw.x,tw.y,z-2,tw.r,8,tw.r,0);G3.disc.setColorAt(dc++,_c.set(tw.alive?'#a58f69':'#4a423b'))}
     const r2=mulberry32(tw.id*97+11),n=tw.alive?(tw.outpost?7:14)+(tw.houses||0)*2:5;for(let i=0;i<n;i++){const a=r2()*6.28,dd=r2()*tw.r*.82,hx=tw.x+Math.cos(a)*dd,hy=tw.y+Math.sin(a)*dd,w=20+r2()*12,hh=tw.alive?16+r2()*14:5,roof=i%3?'#8a4a36':'#5a5f6b';

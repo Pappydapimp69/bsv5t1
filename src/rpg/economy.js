@@ -172,11 +172,25 @@ function stepCarpenters(dt){for(const b of S.builds){if(b.k!=='carpenter'||b.hp=
     const k=staffK(b)*(overseen(b)?C.OVERSEE:1);b.sawing=k>0;b.cw=(b.cw||0)+k*dt;
     if(b.cw>=C.CARPENTER_T){b.cw-=C.CARPENTER_T;spendStock(t,'wood',C.CARPENTER_BATCH);giveStock(t,'furniture',C.CARPENTER_BATCH);b.made=(b.made||0)+C.CARPENTER_BATCH;
       if(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<900){S.fx.push({k:'txt',x:b.x,y:b.y,z:70,text:'+'+C.CARPENTER_BATCH+' furniture',t:0,life:1.2,col:'#e8c08a'});sfx('saw',true)}}}}
+// the overseer, as Pharaoh's advisors: when your town lacks something its houses need, one line says what and what to build;
+// each warning waits 75 s before it repeats, and nothing is said while the guided first day runs its own lessons
+function overseer(){const h=S.you;if(!h||S.role!=='human'||S.autoplay)return;const t=firstTown(h.town);if(!t||!t.alive)return;if(S.tut&&!S.tut.done&&S.t<480)return;
+  const hs=housesOf(t).filter(b=>b.occ>0);if(hs.length<2)return;const say=(k,txt)=>{S.warned=S.warned||{};if(S.t-(S.warned[k]??-1e9)<75)return false;S.warned[k]=S.t;announce('Overseer: '+txt);sfx('warn',true);return true};
+  const noFood=hs.filter(b=>b.food<=0).length,noWater=hs.filter(b=>b.water<=0).length,villas=hs.filter(b=>lv(b)>=3),noFurn=villas.filter(b=>(b.furn||0)<=0).length;
+  if(noWater>=2&&say('water',noWater+' houses in '+t.name+' have no water. Build wells near them (not on high ground).'))return;
+  if(noFood>=2&&say('food',noFood+' houses in '+t.name+' are hungry. '+(civicIn(t,'farm')<Math.ceil(hs.length/2)?'Build more farms beside water':'Keep the granary and bazaar staffed')+', and a bazaar near the houses.'))return;
+  if(noFurn>=1&&say('furn','Villas in '+t.name+' are out of furniture. '+(civicIn(t,'carpenter')?'Your carpenter needs wood in the store.':'Build a carpenter.')))return;
+  if(stockOf(t,'wood')<20&&hs.some(b=>b.growWhy)&&say('wood','Houses in '+t.name+' are ready to grow but the builders have no wood. Build another woodcutter.'))return}
+// the town at work: an axe at the woodcutter, a chisel at the quarry, while you stand near one that is staffed
+function townSounds(){const h=S.you;if(!h||S.headless||S.role!=='human')return;S.workSnd=(S.workSnd||0)+1;if(S.workSnd%2)return;
+  let best=null,bd=520;for(const b of S.builds){if((b.k!=='woodcutter'&&b.k!=='quarry')||b.hp===0||b.fire||!staffed(b))continue;const d=Math.hypot(b.x-h.x,b.y-h.y);if(d<bd){bd=d;best=b}}
+  if(best)sfx(best.k==='woodcutter'?'chop':'chisel',true)}
 function stepEconomy(dt){const tick=p=>Math.floor(S.t/p)!==Math.floor((S.t-dt)/p);
   for(const t of aliveTowns()){for(const r of MATS)if(t[r]==null)t[r]=0;if(t.hall==null)t.hall=t.outpost?C.OUTPOST_POP:C.HALL_POP}
   if(tick(1))stepQuests();
   if(tick(2))for(const t of aliveTowns())allocate(t);
-  if(tick(1)){stepFires();stepPeople();dispatch()}
+  if(tick(1)){stepFires();stepPeople();dispatch();townSounds()}
+  if(tick(5))overseer();
   if(tick(10))easePrices();
   if(tick(10))stepHouses();
   stepFarms(dt);stepWalkers(dt);
@@ -228,7 +242,7 @@ function stepFires(){for(const b of S.builds){if(!burnable(b))continue;const cov
       if(b.hp<=0){b.fire=null;if(S.you&&b.town===S.you.town)toast('The '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' burned down.');continue}
       b.douse=(b.douse||0)+(cov?1:0)+(you?1:0);if(b.douse>=3){b.fire=null;b.douse=0;b.risk=0;if(S.you&&b.town===S.you.town)toast('The fire at the '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' is out.')}continue}
     if(cov){b.risk=0;continue}b.risk=(b.risk||0)+1;
-    if(b.risk>C.FIRE_SAFE&&rnd()<C.FIRE_P){b.fire=S.t;b.douse=0;if(S.you&&S.role==='human'&&b.town===S.you.town)announce('Fire at a '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' in '+(settleOf(b)||{name:'your town'}).name+'! Stand beside it to beat it out; a staffed fire station within 700 paces keeps fires away.')}}}
+    if(b.risk>C.FIRE_SAFE&&rnd()<C.FIRE_P){b.fire=S.t;b.douse=0;if(S.you&&S.role==='human'&&b.town===S.you.town)sfx('bell',true);if(S.you&&S.role==='human'&&b.town===S.you.town)announce('Fire at a '+(CIVIC[b.k]?CIVIC[b.k].n.toLowerCase():b.k)+' in '+(settleOf(b)||{name:'your town'}).name+'! Stand beside it to beat it out; a staffed fire station within 700 paces keeps fires away.')}}}
 
 // ---- hooks into the existing sim, set up once every file is loaded (called from wire.js)
 function wireEconomy(){

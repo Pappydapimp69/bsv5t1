@@ -181,6 +181,10 @@ function overseer(){const h=S.you;if(!h||S.role!=='human'||S.autoplay)return;con
   if(noFood>=2&&say('food',noFood+' houses in '+t.name+' are hungry. '+(civicIn(t,'farm')<Math.ceil(hs.length/2)?'Build more farms beside water':'Keep the granary and bazaar staffed')+', and a bazaar near the houses.'))return;
   if(noFurn>=1&&say('furn','Villas in '+t.name+' are out of furniture. '+(civicIn(t,'carpenter')?'Your carpenter needs wood in the store.':'Build a carpenter.')))return;
   if(stockOf(t,'wood')<20&&hs.some(b=>b.growWhy)&&say('wood','Houses in '+t.name+' are ready to grow but the builders have no wood. Build another woodcutter.'))return}
+// the hero walking to a site chosen in the town view builds it on arrival
+function stepOrder(){const h=S.you;if(!h||!h.order)return;const o=h.order;if(h.dead||h.mode!=='ground'){h.order=null;return}if(h.job)return;
+  S.fx.push({k:'mark',x:o.x,y:o.y,t:0,life:1,r:40,col:'#ffe08a'});
+  if(Math.hypot(h.x-o.x,h.y-o.y)<32){h.order=null;h.siteBuild=true;try{build(h,o.k)}finally{h.siteBuild=false}}else if(h.tx==null){h.tx=o.x;h.ty=o.y}}
 // the town at work: an axe at the woodcutter, a chisel at the quarry, while you stand near one that is staffed
 function townSounds(){const h=S.you;if(!h||S.headless||S.role!=='human')return;S.workSnd=(S.workSnd||0)+1;if(S.workSnd%2)return;
   let best=null,bd=520;for(const b of S.builds){if((b.k!=='woodcutter'&&b.k!=='quarry')||b.hp===0||b.fire||!staffed(b))continue;const d=Math.hypot(b.x-h.x,b.y-h.y);if(d<bd){bd=d;best=b}}
@@ -189,7 +193,7 @@ function stepEconomy(dt){const tick=p=>Math.floor(S.t/p)!==Math.floor((S.t-dt)/p
   for(const t of aliveTowns()){for(const r of MATS)if(t[r]==null)t[r]=0;if(t.hall==null)t.hall=t.outpost?C.OUTPOST_POP:C.HALL_POP}
   if(tick(1))stepQuests();
   if(tick(2))for(const t of aliveTowns())allocate(t);
-  if(tick(1)){stepFires();stepPeople();dispatch();townSounds()}
+  if(tick(1)){stepFires();stepPeople();dispatch();townSounds();stepOrder()}
   if(tick(5))overseer();
   if(tick(10))easePrices();
   if(tick(10))stepHouses();
@@ -254,6 +258,13 @@ function wireEconomy(){
   {const u0=canUpgrade;canUpgrade=function(h,kind,o){if(kind==='house')return'Houses grow by themselves: keep them fed and watered, with wood in the store';
     const w=u0.apply(this,arguments);if(w)return w;return matWhy(upTown(kind,o),upMat(kind,o))}}
   {const hh0=hurtHuman;hurtHuman=function(h,d){if(h&&h===S.you&&townView&&d>0){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('You are hurt! Back to your hero.')}return hh0.apply(this,arguments)}}
+  // building from the town view (Pharaoh places from above): the build menu is for the spot in the middle of the view; a
+  // choice sends the hero there to build it, and the gold and materials are paid when the work starts
+  {const ob0=openBuild;openBuild=function(){const h=S.you;if(!townView||!h)return ob0.apply(this,arguments);const hx=h.x,hy=h.y;h.x=townView.x;h.y=townView.y;
+    try{ob0.apply(this,arguments)}finally{h.x=hx;h.y=hy}if(menu){menu.title='Build in the middle of the view';S.fx.push({k:'mark',x:townView.x,y:townView.y,t:0,life:1.2,r:40,col:'#ffe08a'})}}}
+  {const b0=build;build=function(h,k){if(!(h&&h===S.you&&townView&&!h.siteBuild))return b0.apply(this,arguments);
+    const x=townView.x,y=townView.y,hx=h.x,hy=h.y;h.x=x;h.y=y;let why;try{why=canBuild(h,k)}finally{h.x=hx;h.y=hy}if(why){sayTo(h,why);return false}
+    h.order={k,x,y};h.tx=x;h.ty=y;toast('Your hero sets off to build '+(k==='outpost'?'an outpost':'a '+(CIVIC[k]?CIVIC[k].n:k==='tower'?'watchtower':k).toLowerCase())+' there.');return true}}
   {const g0=upgrade;upgrade=function(h,kind,o){const m=kind==='house'?null:upMat(kind,o),t=m&&upTown(kind,o),ok=g0.apply(this,arguments);if(ok&&m&&t)for(const k in m)spendStock(t,k,m[k]);return ok}}
   // outcrops in the 3D view: a cluster of pale boulders each
   {const b0=g3Build;g3Build=function(){b0();if(!S.quarries||!G3.scene)return;const n=S.quarries.length*6,m=new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1,0),new THREE.MeshLambertMaterial({color:0xffffff,flatShading:true}),n);let i=0;

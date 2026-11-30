@@ -56,22 +56,22 @@ bot-played matches as Ashville at minute 20, across 6 seeds:
 - Houses flipping between levels fell from up to 7 a match to at most 2.
 - Food is still the limit. 1–2 houses were hungry in 4 of 6 matches, and one town lost its only farm.
 
-**Last fix, not yet checked by the tester.**
+**Last fix, also tested (two new checks, each failing when broken on purpose; all suites pass).**
 - Rival towns built almost no farms, because their bot hero held the giant's wake horn and skipped all town
-  building. Now they build once the giant is awake. In my check, Brindle went from no farms to 2–4 in 3 of 4
-  matches.
-- The same commit makes the town view's buttons read Look and Build here instead of Attack, keeps a fire that
-  starts at time 0, and stops a crash when the town view is opened before the first frame.
-- An independent review run found every suite passing on it. The tester's own new checks and deliberate breaks
-  for it are still running.
+  building. Now they build once the giant is awake.
+- At minute 20 Brindle had 0–4 farms (2, 0, 1, 4, 1, 0 across the six seeds) and is much better fed. In two seeds
+  it still starves.
+- Corvel was destroyed by the giant in 5 of 6 matches (4 of 6 the round before).
+- The town view's buttons now read Look and Build here instead of Attack. A fire that starts at time 0 is kept, and
+  opening the town view before the first frame no longer crashes.
 
 Still open: the town marker cube sits on top of the villa's roof. The tester thought the Hall's age button hid
 the wood and stone cost, but the reviewer checked in a browser and it shows, for example "Advance to the Village
 age – 4 crystals, 60 wood, 30 stone".
 
 ## Decisions for you
-- **Deploy?** Copy this batch to the live `colossus` page (one push, which uses Actions minutes). You can wait for
-  the tester to finish the last fix, or push now, since every suite passes on it.
+- **Deploy?** Copy this batch to the live `colossus` page (one push, which uses Actions minutes). Every suite passes on the
+  final build.
 - **Placement view.** The town view builds at the middle of the screen. A full Pharaoh-style ghost that follows the
   mouse would be the next step.
 - **More goods.** Pottery from clay, or beer from barley, would give villas a second need and the town a second

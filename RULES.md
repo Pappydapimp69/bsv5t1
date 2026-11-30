@@ -67,7 +67,7 @@ they come up.
 
 21. Houses grow by themselves, as in Pharaoh: nobody pays crystals to raise a house. A house that a well carrier and a
     bazaar trader have both served in the last 90 s, kept at least half stocked with food and water for 20 s, grows a
-    level, and its builders take the materials from the town store (hut to cottage: 30 wood; cottage to villa: 20 wood
+    level, and its builders take the materials from the town store (hut to cottage: 20 wood; cottage to villa: 20 wood
     and 40 stone, and it needs furniture). It still falls back a level when food or water runs out for long; a villa
     also falls back to a cottage when its furniture runs out for 30 s. (test pending)
 22. Wood and stone pay for upgrades: a town age costs 60 wood and 30 stone (Village), 120 and 80 (Town), 200 and 150
@@ -77,5 +77,8 @@ they come up.
     turns 10 wood into 10 furniture every 20 s with a full crew, slower when short-handed. Bazaar traders take up to 20
     furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly. (test pending)
 24. The town bot also builds a farm when its food store is under 40 and a house is hungry (up to one per two houses,
-    plus one), a second woodcutter when the store has under 60 wood, and a carpenter once a house is a cottage.
-    (test pending)
+    plus one), a farm for every three houses ahead of hunger, a second woodcutter when the store has under 60 wood, a
+    carpenter once a house is a cottage, a second bazaar when 80 food sits in store while 2 houses go hungry, and a
+    quarry early when stone is under 60. (test pending)
+25. A settlement may have up to 3 bazaars, as in Pharaoh: one trader carries 100 food a trip, so a big town needs more
+    than one. A woodcutter makes 18 wood a cycle (was 12). (test pending)

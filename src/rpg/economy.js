@@ -22,7 +22,7 @@ C.LABOUR_ORDER=Object.keys(C.JOBS);
 C.HOUSE_CAP=[5,7,9];C.HALL_POP=6;C.OUTPOST_POP=3;C.SETTLER_EVERY=4;C.FOOD_CAP=250;C.GRANARY_CAP=500;
 C.HOUSE_STORE=30;C.CARRY_WATER=100;C.CARRY_FOOD=100;C.CARRY_GRAIN=80;C.SERVE_R=120;C.WELL_R=650;C.BAZAAR_R=700;C.BAZAAR_MAX=300;C.GRAIN_R=2400;
 C.FARM_GROW=60;C.FARM_HARVEST=10;C.FARM_YIELD=150;C.LACK_GRACE=30;C.HUNGER_LEAVE=45;C.MOUNTAIN_H=120;C.WATER_R=260;
-C.PROD={woodcutter:{wood:12},quarry:{stone:10}};C.OUTCROP_R=240;C.WORK_REACH=2400;
+C.PROD={woodcutter:{wood:18},quarry:{stone:10}};C.OUTCROP_R=240;C.WORK_REACH=2400;
 C.RELOAD=10;C.OVERSEE=1.5;C.FIRE_R=700;C.FIRE_SAFE=420;C.FIRE_P=.003;C.ROAD_STEPS=6;C.WALK=55;
 // soldiers eat: food is spent on the army as on the town (official AoE2 guide, Lesson 3: basic units 'only cost Food, or a
 // combination of Food and Wood')
@@ -34,7 +34,7 @@ const AGES=['Hamlet','Village','Town','City'];
 // houses grow on their own, as in Pharaoh (owner, 2026-11-30: the town plays like Pharaoh; wood and stone pay for upgrades):
 // a house kept at least half stocked with food and water for EVOLVE_T seconds grows a level, and the builders take the
 // materials from the town store; nobody pays crystals for a house any more. Level 3 waits for goods (furniture).
-C.EVOLVE_T=20;C.EVOLVE_MAX=3;C.EVOLVE_COST=[null,{wood:30},{wood:20,stone:40}];
+C.EVOLVE_T=20;C.EVOLVE_MAX=3;C.EVOLVE_COST=[null,{wood:20},{wood:20,stone:40}];
 const HOUSE_NAMES=['hut','cottage','villa'];
 // furniture: the town's first goods, as Pharaoh's pottery (owner: new items for villagers to use). A carpenter turns 10 wood
 // into 10 furniture every 20 s with a full crew (slower when short-handed); bazaar traders carry it to houses with the
@@ -52,7 +52,8 @@ const ageOf=t=>t.outpost?'Outpost':AGES[Math.min(AGES.length,lv(t))-1];
 const nextAge=t=>t.outpost?'Town':AGES[Math.min(AGES.length-1,lv(t))];
 Object.assign(CIVIC,{woodcutter:{n:'Woodcutter',sub:'Employs 3; anywhere in town',col:'#7a5a36'},quarry:{n:'Quarry',sub:'Employs 8; beside a stone outcrop',col:'#9c978c'},
   granary:{n:'Granary',sub:'Employs 5; takes in the harvest, carts 80 food at a time to bazaars',max:2,col:'#c8a85a'},firehouse:{n:'Fire station',sub:'Employs 4; puts out fires within 700 paces',col:'#b84a32'}});
-Object.assign(CIVIC.market,{n:'Bazaar',sub:'Employs 4; its traders carry food from the granary to houses; rent +25%; sells surplus',lvl:0});
+Object.assign(CIVIC.market,{n:'Bazaar',sub:'Employs 4; its traders carry food and furniture to houses within 700 paces; rent +25%; sells surplus',lvl:0,one:false,max:3});
+// Pharaoh towns run several bazaars: one trader carries 100 food a trip, so a big town needs more than one (owner, 2026-11-30)
 CIVIC.carpenter={n:'Carpenter',sub:'Employs 3; turns wood into furniture, which bazaar traders take to houses; villas need it',col:'#8a5a2e'};
 Object.assign(CIVIC.farm,{sub:'Employs 6; beside a river or lake; grows 60 s, harvests 10 s'});
 Object.assign(CIVIC.well,{sub:'Employs 2; its carriers bring water to houses; not on high ground',max:4});
@@ -228,6 +229,10 @@ function botWant(t){const has=k=>civicIn(t,k),n=S.builds.filter(b=>b.settlementI
   // growing houses eat more and the carpenter burns wood: a hungry town with an empty store gets another farm, up to one
   // per two houses, and a town short of wood gets a second woodcutter (owner, 2026-11-30: the town plays like Pharaoh)
   if(stockOf(t,'food')<40&&hs.some(b=>b.food<=0)&&has('farm')<Math.floor(hs.length/2)+1&&botSite(t,'farm',()=>.5))return'farm';
+  if(has('farm')<Math.ceil(hs.length/3)&&botSite(t,'farm',()=>.5))return'farm';
+  // food in the store but hungry houses means the bazaar cannot carry it all: a second bazaar; villas need stone: a quarry
+  if(stockOf(t,'food')>=80&&hs.filter(b=>b.food<=0).length>=2&&has('market')<2)return'market';
+  if(!has('quarry')&&stockOf(t,'stone')<60&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';
   if(stockOf(t,'wood')<60&&has('woodcutter')<2&&hs.length>=4)return'woodcutter';
   if((t.jobs||0)-(t.pop||0)>4)return null;
   if(!has('quarry')&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';

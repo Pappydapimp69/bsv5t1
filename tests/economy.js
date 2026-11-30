@@ -297,5 +297,116 @@ const {chromium} = require('playwright');
     assert.deepEqual(errors, []);
     for (const [k, v] of Object.entries(r)) if (typeof v === 'boolean') assert.ok(v, k + ' ' + JSON.stringify(Object.fromEntries(Object.entries(r).filter(([, x]) => typeof x !== 'boolean'))));
     console.log(Object.keys(r).filter(k => typeof r[k] === 'boolean').length + ' economy and quest checks passed ');
+    // ---- the overseer, town sounds, building info, the town view and building from it (owner, 2026-11-30: batches 3-4),
+    // written by an independent tester from the writing session's stated intent
+    const r2 = await page.evaluate(() => {
+      const out = {};
+      const fresh = seed => { const G = __col.newGame('human', seed); G.monsters = []; G.events = []; G.walkers = []; G.people = []; const t = G.towns[G.you.town]; t.hall = 0; G.headless = false; return [G, G.you, t]; };
+      let [G, h, t] = fresh(21);
+      const put = (k, dx, dy, ex) => { const b = {k, x: t.x + dx, y: t.y + dy, town: t.i, settlementId: t.id, cd: 0, ...ex}; G.builds.push(b); return b; };
+      const said = []; const an0 = announce; announce = s => { said.push(s); return an0(s); };
+      const sounds = []; const sfx0 = sfx; sfx = (k, near) => { sounds.push(k); return sfx0(k, near); };
+      const house = (dx, dy, ex) => { const b = put('house', dx, dy, ex); houseInit(b); b.occ = 4; return b; };
+      const ov = () => { said.length = 0; overseer(); return said.filter(s => /^Overseer:/.test(s)); };
+      // two occupied houses without water: one warning naming wells; it does not repeat within 75 s, and does after
+      const a = house(200, 0), b = house(-200, 0); a.water = 0; b.water = 0; G.t = 600;
+      const w1 = ov(), w2 = ov(); G.t += 40; const w2b = ov(); G.t += 36; const w3 = ov();
+      out.overseerWater = w1.length === 1 && /2 houses .* no water/.test(w1[0]) && /well/i.test(w1[0]) && w2.length === 0 && w2b.length === 0 && w3.length === 1; out.ovWater = w1.join();
+      a.water = 30; b.water = 30; a.food = 0; b.food = 0; G.t += 80; const f1 = ov();
+      out.overseerFood = f1.length === 1 && /hungry/.test(f1[0]) && /farm|bazaar|granary/i.test(f1[0]); out.ovFood = f1.join();
+      // one house in need is not enough
+      b.food = 30; G.t += 80; out.overseerOneHouseSilent = ov().length === 0;
+      a.food = 30; G.t += 80; out.overseerAllWellSilent = ov().length === 0;
+      // a villa without furniture: the warning names the real cause
+      const v = house(0, 250, {lvl: 3}); v.food = 90; v.water = 90; v.furn = 0; for (const u of linked(t)) { u.furniture = 0; u.wood = 0; }
+      G.t += 80; const n1 = ov(); const carp = put('carpenter', 300, 300, {present: 3, staff: 3});
+      t.furniture = 20; G.t += 80; const n2 = ov(); t.furniture = 0; t.wood = 0; G.t += 80; const n3 = ov(); t.wood = 100; carp.present = 0; carp.staff = 0; G.t += 80; const n4 = ov();
+      out.overseerFurnitureCause = /Build a carpenter/.test(n1[0] || '') && /bazaar/.test(n2[0] || '') && /needs wood/.test(n3[0] || '') && /needs workers/.test(n4[0] || '');
+      out.ovFurn = [n1, n2, n3, n4].map(x => x.join()).join(' | ');
+      // houses ready to grow while the store holds under 20 wood: build a woodcutter
+      G.builds = G.builds.filter(x => x !== v); a.growWhy = 'Need 15 more wood'; t.wood = 5; G.t += 80; const wd = ov();
+      t.wood = 25; G.t += 80; const wd2 = ov();
+      out.overseerWood = /woodcutter/.test(wd[0] || '') && wd2.length === 0;
+      // silent while autoplay runs, and during the first 8 minutes of the guided first day
+      a.water = 0; b.water = 0; G.t += 80; G.autoplay = true; const ap = ov(); G.autoplay = false;
+      G.tut = tutNewDay(); G.t = 300; G.warned = {}; const td = ov(); G.t = 490; const td2 = ov(); G.tut = null;
+      out.overseerQuietTimes = ap.length === 0 && td.length === 0 && td2.length === 1;
+      // it runs by itself: within 5 s of sim time a fresh warning appears
+      G.warned = {}; said.length = 0; const end = G.t + 6; while (G.t < end) __col.step(1); out.overseerRunsInSim = said.some(s => /^Overseer:/.test(s));
+      a.water = 30; b.water = 30;
+      // sounds: an axe beside a staffed woodcutter, a chisel beside a staffed quarry, nothing beside an empty one; a bell when a fire starts
+      [G, h, t] = fresh(22); h.mode = 'ground';
+      const wcB = put('woodcutter', 300, 0, {present: 3, staff: 3}); h.x = wcB.x + 60; h.y = wcB.y; sounds.length = 0; townSounds(); townSounds(); townSounds(); townSounds(); const chop = sounds.filter(s => s === 'chop').length;
+      wcB.present = 0; wcB.staff = 0; sounds.length = 0; for (let k = 0; k < 4; k++) townSounds(); const idleQuiet = !sounds.includes('chop');
+      const qB = put('quarry', -300, 0, {present: 8, staff: 8}); h.x = qB.x + 60; h.y = qB.y; sounds.length = 0; for (let k = 0; k < 4; k++) townSounds();
+      out.workSounds = chop >= 1 && chop <= 2 && idleQuiet && sounds.includes('chisel');
+      const fb = put('farm', 0, 500, {present: 6}); G.t = 100; const p0 = C.FIRE_P; C.FIRE_P = 1; fb.risk = C.FIRE_SAFE + 5; sounds.length = 0; stepFires(); C.FIRE_P = p0;
+      out.fireBell = !!fb.fire && sounds.includes('bell');
+      // a trader goes out with furniture alone when the stalls hold under 5 food and the store has 5+ furniture
+      [G, h, t] = fresh(23); const mk = put('market', 0, 300, {staff: 4, store: 0}); const cot = house(150, 300, {lvl: 2}); cot.food = 10; cot.furn = 0;
+      for (const u of linked(t)) u.furniture = 0; t.furniture = 12; dispatch(); const tr = G.walkers.find(w => w.k === 'food');
+      const alone = !!tr && tr.load === 0 && tr.furn === 12; for (let k = 0; k < 3000 && G.walkers.includes(tr); k++) stepWalkers(.1);
+      mk.out = null; mk.next = 0; for (const u of linked(t)) u.furniture = 0; t.furniture = 4; dispatch(); const none = !G.walkers.some(w => w.k === 'food');
+      out.furnitureTraderAlone = alone && cot.furn === 10 && none;
+      // beside a house the K action no longer offers a house upgrade: it falls through to the town
+      [G, h, t] = fresh(24); const hk = house(t.r * .5, 0, {owner: h.id}); h.x = hk.x + 30; h.y = hk.y; const ut = upgradeTarget(h);
+      out.noHouseUpgradeAction = !!ut && !/^house/.test(ut.label) && /age|town/.test(ut.label); out.utLabel = ut && ut.label;
+      // building info in the town view: a house says what it holds and its first missing need; workplaces their crew
+      [G, h, t] = fresh(25); h.mode = 'ground';
+      const hi = house(250, 0); const info = p => { closeMenu(); inspectAt(p); return menu ? {title: menu.title, body: menu.body.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ')} : null; };
+      const i1 = info(hi); hi.wateredT = G.t; const i2 = info(hi); hi.fedT = G.t; hi.food = 5; const i3 = info(hi); hi.food = 30; hi.water = 30; hi.growWhy = 'Need 12 more wood'; const i4 = info(hi);
+      hi.growWhy = null; hi.good = 10; const i5 = info(hi); hi.lvl = 2; hi.furn = 0; hi.food = 60; hi.water = 60; const i6 = info(hi);
+      out.inspectHouse = /Hut \(level 1\)/.test(i1.title) && /People 4 of 5/.test(i1.body) && /Food/.test(i1.body) && /Water/.test(i1.body) && /Next: a cottage/.test(i1.body) && /20 wood/.test(i1.body)
+        && /well carrier/.test(i1.body) && /bazaar trader/.test(i2.body) && /half full/.test(i3.body) && /materials/.test(i4.body) && /Growing: 10 of 20 s/.test(i5.body)
+        && /Cottage \(level 2\)/.test(i6.title) && /Furniture 0 of 10/.test(i6.body) && /furniture from a carpenter/.test(i6.body);
+      out.inspectTexts = [i1, i2, i3, i4, i5, i6].map(x => x && x.body.replace(/\s+/g, ' ').slice(-90)).join(' || ');
+      const fm = put('farm', -250, 0, {present: 3, grow: 30}); const ifm = info(fm); const cp = put('carpenter', 0, 250, {present: 2, made: 40}); const icp = info(cp); const bz = put('market', 0, -250, {present: 4, store: 120}); const ibz = info(bz);
+      out.inspectWorkplaces = /Workers 3 of 6/.test(ifm.body) && /Field 50% grown/.test(ifm.body) && /Made 40 furniture/.test(icp.body) && /Workers 2 of 3/.test(icp.body) && /Food on the stalls 120 of 300/.test(ibz.body);
+      closeMenu(); const ml = msgLog.length; inspectAt({x: t.x + 5000, y: t.y + 5000}); out.inspectNothing = !menu && msgLog.slice(ml).some(m => m.text === 'Nothing built there.');
+      // the town view: opens over the nearest own town, the hero cannot be steered, zoom stays in 0.28-0.9, U again returns
+      [G, h, t] = fresh(26); h.mode = 'ground'; h.x = t.x + 300; h.y = t.y; townView = null; toggleTownView();
+      const opened = !!townView && Math.hypot(townView.x - t.x, townView.y - t.y) < 1 && G.cam.zoom === .5 && cam.pitch === 1;
+      zoomBy(.1); const zmin = G.cam.zoom; zoomBy(50); const zmax = G.cam.zoom; toggleTownView();
+      out.townViewToggles = opened && Math.abs(zmin - .28) < 1e-9 && Math.abs(zmax - .9) < 1e-9 && townView === null && G.cam.zoom === 1;
+      h.mode = 'climb'; toggleTownView(); const noClimb = townView === null; h.mode = 'ground';
+      toggleTownView(); hurtHuman(h, 5, 'beast'); out.townViewEnds = noClimb && townView === null;
+      openTown(t, 'Hall'); const look = menu && menu.items.find(i => /^Look over the town/.test(i.label)); if (look) look.act(); out.hallLooksOver = !!look && !!townView; townView = null; closeMenu();
+      // building from the town view: the menu is for the view's centre; a choice sends the hero; it is paid on arrival
+      [G, h, t] = fresh(27); h.mode = 'ground'; h.x = t.x; h.y = t.y; h.gold = 500; t.wood = 500; t.stone = 500; G.towns.forEach(x => { x.wood = 500; x.stone = 500; });
+      let site = null; for (let r = t.r + 80; r < ringR(t) - 40 && !site; r += 40) for (let a2 = 0; a2 < 6.28 && !site; a2 += .4) { const x = t.x + Math.cos(a2) * r, y = t.y + Math.sin(a2) * r; const hx = h.x, hy = h.y; h.x = x; h.y = y; if (canBuild(h, 'well') === null && Math.hypot(x - t.x, y - t.y) > 250) site = {x, y}; h.x = hx; h.y = hy; }
+      toggleTownView(); townView.x = site.x; townView.y = site.y; openBuild(); const title = menu && menu.title; closeMenu();
+      const g0 = h.gold, s0 = stockOf(t, 'stone'), ok = build(h, 'well'); const ordered = ok && !!h.order && h.gold === g0 && stockOf(t, 'stone') === s0 && !G.builds.some(b => b.k === 'well' && Math.hypot(b.x - site.x, b.y - site.y) < 5);
+      let secs = 0; while (h.order && secs < 120) { __col.step(6); secs += .1 * 6 * C.DT / .1; }
+      while (h.job && secs < 200) { __col.step(30); secs += 30 * C.DT; }
+      const wb = G.builds.find(b => b.k === 'well' && Math.hypot(b.x - site.x, b.y - site.y) < 40);
+      out.buildFromTownView = title === 'Build in the middle of the view' && ordered && !!wb && h.gold === g0 - C.COST.well && stockOf(t, 'stone') <= s0 - C.RES_COST.well.stone + 2;
+      out.tvBuild = [title, ok, ordered, !!wb, g0 - h.gold, Math.round(s0 - stockOf(t, 'stone')), Math.round(secs)].join();
+      // a bad spot is refused before the hero walks; climbing cancels a standing order
+      townView.x = t.x + 30000; townView.y = t.y; const bad = build(h, 'well') === false && !h.order;
+      let site2 = null; for (let r = t.r + 80; r < ringR(t) - 40 && !site2; r += 40) for (let a3 = 0; a3 < 6.28 && !site2; a3 += .4) { const x = t.x + Math.cos(a3) * r, y = t.y + Math.sin(a3) * r; const hx = h.x, hy = h.y; h.x = x; h.y = y; if (canBuild(h, 'woodcutter') === null && Math.hypot(x - hx, y - hy) > 300) site2 = {x, y}; h.x = hx; h.y = hy; }
+      townView.x = site2.x; townView.y = site2.y; build(h, 'woodcutter'); const had = !!h.order; h.mode = 'climb'; stepOrder(); h.mode = 'ground';
+      out.townViewOrderRules = bad && had && !h.order; out.tvRules = [bad, had, !h.order].join(); townView = null;
+      // outside the town view, building is at the hero's feet as before
+      h.order = null; h.gold = 500; h.x = site2.x; h.y = site2.y; const direct = build(h, 'woodcutter'); out.buildOutsideUnchanged = direct && !h.order && !!h.job;
+      announce = an0; sfx = sfx0; G.headless = true; return out;
+    });
+    for (const [k, v] of Object.entries(r2)) if (typeof v === 'boolean') assert.ok(v, k + ' ' + JSON.stringify(Object.fromEntries(Object.entries(r2).filter(([, x]) => typeof x !== 'boolean'))));
+    // the town view driven by keys, with the frame loop running: U opens it, the move keys pan the view and not the hero,
+    // J opens the building info, L the build menu, climbing ends it, U returns
+    await page.evaluate(() => { const G = __col.newGame('human', 28); G.headless = false; G.monsters = []; G.events = []; while (G.t < OPENING.len + 3) __col.step(10); G.you.mode = 'ground'; });
+    await page.waitForTimeout(300);
+    await page.keyboard.press('u'); const k1 = await page.evaluate(() => ({on: !!townView, x: townView && townView.x, hx: __col.S.you.x, hy: __col.S.you.y}));
+    await page.keyboard.down('d'); await page.waitForTimeout(600); await page.keyboard.up('d');
+    const k2 = await page.evaluate(() => ({x: townView && townView.x, y: townView && townView.y, hx: __col.S.you.x, hy: __col.S.you.y}));
+    await page.evaluate(() => { const t = __col.S.towns[__col.S.you.town]; townView.x = t.x; townView.y = t.y; const b = {k: 'woodcutter', x: t.x + 20, y: t.y, town: t.i, settlementId: t.id, cd: 0, present: 3}; __col.S.builds.push(b); });
+    await page.keyboard.press('j'); const k3 = await page.evaluate(() => menu && menu.title); await page.evaluate(() => closeMenu());
+    await page.keyboard.press('l'); const k4 = await page.evaluate(() => menu && menu.title); await page.evaluate(() => closeMenu());
+    await page.keyboard.press('u'); const k5 = await page.evaluate(() => townView === null);
+    await page.keyboard.press('u'); const k6on = await page.evaluate(() => { const h = __col.S.you; if (!mount(h, 0)) { h.mode = 'climb'; h.leg = 0; h.cl = {x: 10, y: 1.5, face: 1, grab: null, vy: 0, fall: false, from: 0, move: null, path: null}; } return !!townView && h.mode === 'climb'; }); await page.waitForTimeout(400); const k6 = k6on && await page.evaluate(() => townView === null);
+    await page.evaluate(() => { const h = __col.S.you; h.mode = 'ground'; h.cl = null; __col.S.headless = true; townView = null; });
+    const keys = {townViewKeyU: k1.on, townViewPansNotHero: k2.x !== k1.x && Math.hypot(k2.hx - k1.hx, k2.hy - k1.hy) < 1, townViewKeyJ: k3 === 'Woodcutter', townViewKeyL: k4 === 'Build in the middle of the view', townViewKeyUBack: k5, townViewClimbEnds: k6};
+    for (const [k, v] of Object.entries(keys)) assert.ok(v, k + ' ' + JSON.stringify({k1, k2, k3, k4}));
+    assert.deepEqual(errors, []);
+    console.log(Object.keys(r2).filter(k => typeof r2[k] === 'boolean').length + Object.keys(keys).length + ' overseer, town view and building info checks passed');
   } finally { await browser.close(); }
 })().catch(e => { console.error(e); process.exit(1); });

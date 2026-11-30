@@ -276,6 +276,23 @@ function paintRes(){const h=S&&S.you;if(!h||S.role!=='human'||FILM){if(resSig){r
 // carriers dress for their load: water blue, food and grain ochre, the harvest gold; newcomers pale, leavers grey
 const WALKER_COL={commute:'#b8a888',water:'#5f9fd8',food:'#d9a441',grain:'#c8a85a',harvest:'#e8c84a',settler:'#e0d2a8',leaver:'#7a6e62'};
 const bName=b=>CIVIC[b.k]?CIVIC[b.k].n:b.k==='tower'?'Watchtower':b.k==='barracks'?'Barracks':b.k;
+// Pharaoh's building info: in the town view, a tap (or J / A on the building in the middle) shows who lives or works
+// there, what it holds, and what it still needs
+function inspectAt(p){const b=S.builds.filter(b=>b.hp!==0&&Math.hypot(b.x-p.x,b.y-p.y)<110).sort((a,c)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(c.x-p.x,c.y-p.y))[0];
+  if(!b){toast('Nothing built there.');return}const t=settleOf(b),own=S.you&&b.town===S.you.town,row=(a,v)=>`<p><b>${a}</b> ${v}</p>`;let title,body='';
+  if(b.k==='house'){houseInit(b);const L=lv(b),nm=HOUSE_NAMES[L-1];title=nm[0].toUpperCase()+nm.slice(1)+' (level '+L+')';
+    body=row('People',b.occ+' of '+occCap(b))+row('Food',Math.floor(b.food)+' of '+houseMax(b))+row('Water',Math.floor(b.water)+' of '+houseMax(b))+(L>=2?row('Furniture',Math.floor(b.furn||0)+' of '+C.FURN_KEEP):'');
+    const fed=S.t-(b.fedT??-1e9)<90,wat=S.t-(b.wateredT??-1e9)<90,m=C.EVOLVE_COST[L];
+    const need=L>=C.EVOLVE_MAX?'It is as grand as a house gets.':!wat?'A well carrier has not reached it lately: build a well nearby.':!fed?'A bazaar trader has not reached it lately: build a bazaar nearby, fed by a granary.':b.food<houseMax(b)*.5||b.water<houseMax(b)*.5?'Its food and water must stay half full.':L>=2&&(b.furn||0)<C.FURN_KEEP*.5?'It needs furniture from a carpenter, carried by the bazaar.':b.growWhy?'The builders wait for materials: '+b.growWhy.toLowerCase()+'.':'Growing: '+Math.min(C.EVOLVE_T,b.good||0)+' of '+C.EVOLVE_T+' s.';
+    body+=row(L>=C.EVOLVE_MAX?'Grown':'Next: a '+HOUSE_NAMES[L],L<C.EVOLVE_MAX?'('+matTxt(m)+(L>=2?', furniture':'')+') '+need:need)}
+  else{title=bName(b)+(lv(b)>1?' (level '+lv(b)+')':'');if(C.JOBS[b.k])body+=row('Workers',(crewOf(b)||0)+' of '+C.JOBS[b.k]+(staffed(b)?'':' · it is idle without workers'));
+    if(b.k==='farm')body+=row('Field',b.harvT!=null?'harvesting':Math.round(100*(b.grow||0)/C.FARM_GROW)+'% grown')+row('Harvests',b.harvests||0);
+    if(b.k==='carpenter')body+=row('Made',(b.made||0)+' furniture')+(b.idle?row('Waiting',b.idle):'');
+    if(b.k==='market')body+=row('Food on the stalls',Math.floor(b.store||0)+' of '+C.BAZAAR_MAX);
+    if(b.k==='granary'&&t)body+=row('Town food',Math.floor(stockOf(t,'food')));
+    if(b.fire)body+=row('Fire','It is burning!')}
+  if(!own)body=`<p class="dim">${TOWNS[b.town].name}'s</p>`+body;sfx('warn',true);
+  openMenu({title,body,items:[{label:'Close',act:closeMenu}],back:closeMenu})}
 // names on the land near you, in either view (proj: x, y, height -> screen): outcrops, fires, houses in need, workplaces short of hands
 function econLabels(proj){const h=S&&S.you;if(!h||S.role!=='human')return;for(const q of S.quarries||[]){if(Math.hypot(q.x-h.x,q.y-h.y)>2600)continue;const p=proj(q.x,q.y,70);if(p)lbl('Stone outcrop',p.x,p.y,11,'#d8d2c2')}
   for(const b of S.builds){if(b.hp===0||Math.hypot(b.x-h.x,b.y-h.y)>1600)continue;if(b.fire){const p=proj(b.x,b.y,140);if(p)lbl('Fire!',p.x,p.y,14,'#ff8a3a');continue}

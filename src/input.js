@@ -13,6 +13,7 @@ addEventListener('keydown',e=>{if(e.code==='F11'||e.ctrlKey||e.metaKey||e.altKey
   if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat){openPause();e.preventDefault();return}
   if(e.code==='KeyC'&&!e.repeat)camReset();
   if(e.code==='KeyU'&&!e.repeat&&S.you){toggleTownView();e.preventDefault();return}
+  if(townView&&!e.repeat&&(e.code==='KeyJ'||e.code==='Space'||e.code==='Enter')){inspectAt(townView);e.preventDefault();return}
   if(e.code==='KeyB'&&!e.repeat&&S.you){openArmy();e.preventDefault();return}
   if(e.code==='KeyR'&&!e.repeat&&S.you&&!S.you.dead){toggleRide(S.you);e.preventDefault();return}
   if(e.code==='KeyT'&&!e.repeat&&S.you){openTalents();e.preventDefault();return}
@@ -49,7 +50,7 @@ function pollPad(){const pads=navigator.getGamepads?navigator.getGamepads():[];l
   for(const i of now){if(padHeld.has(i)||padLatch.has(i))continue;unlockAudio();
     if(menu){const m={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'}[i];if(m)menuKey(m)}
     else if(S&&S.fly)flyPress();
-    else if(S&&!S.over){if(i===8&&S.you)toggleTownView();else if(i===9||i===8)openPause();else if(i===11)camReset();else if(S.you&&i===10)toggleRide(S.you);else if(S.you&&i>=12&&i<=15)useSkill(S.you,{12:'cry',15:'whirl',13:'mend',14:'spear'}[i]);else{const s={0:'A',1:'B',2:'X',3:'Y',4:'D',5:'D'}[i];if(s)presses.push(s)}}}
+    else if(S&&!S.over){if(townView&&i===0)inspectAt(townView);else if(i===8&&S.you)toggleTownView();else if(i===9||i===8)openPause();else if(i===11)camReset();else if(S.you&&i===10)toggleRide(S.you);else if(S.you&&i>=12&&i<=15)useSkill(S.you,{12:'cry',15:'whirl',13:'mend',14:'spear'}[i]);else{const s={0:'A',1:'B',2:'X',3:'Y',4:'D',5:'D'}[i];if(s)presses.push(s)}}}
   for(const i of padLatch)if(!now.has(i))padLatch.delete(i);
   padHeld.clear();for(const i of now)padHeld.add(i)}
 function latchHeld(){for(const i of padHeld)padLatch.add(i);keys.clear();presses.length=0;chargeCancel()}
@@ -67,7 +68,8 @@ cv.addEventListener('pointerdown',e=>{
   if(ptrs.size===1)tapDown={x:e.clientX,y:e.clientY,moved:0};else{tapDown=null;const[a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
 cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p)return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(tapDown)tapDown.moved+=Math.hypot(dx,dy);
   // one finger or the mouse dragging turns and tilts the camera on the ground
-  if(ptrs.size===1&&tapDown&&tapDown.moved>12&&S&&!menu&&!(S.you&&S.you.mode==='climb'))camTurn(-dx*.006,dy*.004);
+  if(ptrs.size===1&&tapDown&&tapDown.moved>12&&S&&!menu&&townView){const k=1.25/Math.max(.2,S.cam.czoom);townView.x-=(dx*view.R.x-dy*view.F.x)*k;townView.y-=(dx*view.R.y-dy*view.F.y)*k}
+  else if(ptrs.size===1&&tapDown&&tapDown.moved>12&&S&&!menu&&!(S.you&&S.you.mode==='climb'))camTurn(-dx*.006,dy*.004);
   if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);zoomBy(d/Math.max(20,pinch));pinch=d}});
 const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
 cv.addEventListener('pointercancel',e=>{ptrEnd(e);tapDown=null});
@@ -77,7 +79,7 @@ cv.addEventListener('pointerup',e=>{ptrEnd(e);const td=tapDown;tapDown=null;if(S
   if(S.you&&S.you.mode==='climb'&&!S.you.dead){const cl=S.you.cl;if(cl.grab||cl.fall||cl.move)return;const p=screenToCell(sx,sy);
     let path=bfs(Math.floor(cl.y),Math.floor(cl.x),(rr2,cc)=>Math.abs(rr2-p.r)<=1&&Math.abs(cc-p.c)<=1,12000);
     if(path){cl.path=path;S.fx.push({k:'cellmark',r:p.r,c:p.c,t:0,life:.8})}else toast('No route there.');return}
-  const w=screenToWorld(sx,sy);
+  const w=screenToWorld(sx,sy);if(townView){inspectAt(w);return}
   if(S.role==='giant'){S.g.tx=w.x;S.g.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:1,r:70,col:'#ffcf6a'})}
   else if(S.you&&!S.you.dead&&!S.you.job){S.you.tx=w.x;S.you.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:.6,r:18,col:'#ffffff'})}});
 function zoomBy(k){if(!S)return;S.cam.zoom=clamp(S.cam.zoom*k,townView?.28:.5,townView?.9:2.4)}
@@ -89,7 +91,7 @@ function toggleTownView(){if(!S||!S.you||S.role!=='human'||S.over)return;
   if(townView){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('Back to your hero.');return}
   if(S.you.mode!=='ground'){toast('Climb down first to look over your town.');return}
   const t=nearestOwn(S.you.town,S.you.x,S.you.y)||firstTown(S.you.town);if(!t){toast('You have no town to look over.');return}
-  townView={x:t.x,y:t.y,pitch:cam.pitch};S.cam.zoom=.5;cam.pitch=1;toast('Town view: move to pan, U to go back to your hero.')}
+  townView={x:t.x,y:t.y,pitch:cam.pitch};S.cam.zoom=.5;cam.pitch=1;toast('Town view: move or drag to pan; tap a building, or press J or A for the one in the middle; U to go back.')}
 
 // action buttons
 const padEl=document.getElementById('pad'),SLOTS=['A','B','X','Y'];

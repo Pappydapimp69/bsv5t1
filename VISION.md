@@ -21,8 +21,11 @@ Each part of the game borrows from a genre players already know, and each has it
 Strategy games have a map you fight over, and RPGs have a boss you fight. Here they are the same thing: the boss is
 the map, and it has opinions. You can also play the colossus itself, one against three towns.
 
-**What it is not:** a full 4X or an open-world RPG. The town and the hero are deliberately
-smaller than the games they borrow from. They exist to get you onto the colossus and to matter once you are there. Whether it goes online is still the owner's call.
+**The town is half the game** (owner, 2026-11-30). It is a real city builder, not a menu: it needs a view of the
+whole town and a fair share of the match. The hero is the other half's hands, and is deliberately smaller than the
+RPGs it borrows from.
+
+**What it is not:** a full 4X or an open-world RPG. Whether it goes online is still the owner's call.
 
 ## Why this, and not more
 The premise in BRIEF.md is already in the code. Towns break the chains, wake the giant, mount cannons on it, drive
@@ -52,7 +55,7 @@ favour. These were bots on the first town only. People will play differently.
 
 ## Pillars
 - **The giant is the centre.** Each system has to get you onto the giant or keep your work there.
-- **The town is the engine.** It runs on the owner's rules, and its job is paying for the climb.
+- **The town is half the game.** It runs on the owner's rules, is played like a city builder, and pays for the climb.
 - **The hero does the work.** Levels, charms and the horse exist to climb, fight on the body and shorten the walk.
 - **One goal on screen.** The only standing guidance is the two paths and the current step.
 

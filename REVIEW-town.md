@@ -28,14 +28,8 @@ wood and stone have nowhere useful to go, and you play the town from a list rath
    short-handed where you're looking.
 5. **All of this comes from bots.** Nobody has played the town since your rules went in.
 
-## A premise I'm questioning
-The vision says the town is smaller than the games it borrows from. Your rules describe a full Nile-valley builder,
-though: carriers, house levels, supply chains. Those towns take hours to grow. My guess (not measured) is that this
-one gets a few minutes before the hero leaves to climb. The current build sits between the two. Either:
-- **the town is half the game**, so it needs a town view and more of the match; or
-- **the town is the engine for the climb**, so its supply chains can be simpler.
-
-That's your call.
+## Decided: the town is half the game (owner, 2026-11-30)
+So item 4 matters most after the bot fix: the town needs a view of the whole town and a fair share of the match.
 
 ## What I'd do first (no new systems)
 1. **Fix the bot's build order** so it builds farms when houses go hungry, then rerun the 6 matches. This is a bug, not

@@ -1,9 +1,28 @@
 # Colossus: the final game (vision, 2026-11-30)
 
-## In one line
-A single-player browser match that ends at dusk, about 25 minutes in. A 2000 ft giant lies chained beside three
-rival towns. You build your town, climb the giant, and either **bring it down** or **win it over** and turn it on your
-rivals. Or you play the giant and try to survive them.
+## What it is
+**A city builder and an action RPG, played around a living colossus.** Three towns race to tame it or topple it.
+The short pitch: Civilization meets Shadow of the Colossus, in a match that ends at dusk, 25 minutes in.
+
+Each part of the game borrows from a genre players already know, and each has its own job:
+
+| Part | What it is like | What it gives the player | Its job in the match |
+|---|---|---|---|
+| **The town** | a strategy city builder (Age of Empires, Civilization, the Nile-valley builders) | long-term choices: where to build, what to grow, what to spend | **power**: its rent buys the kits you take onto the giant |
+| **The hero** | an action RPG (Zelda: Breath of the Wild, Diablo) | hands-on play: fight, ride, explore, level up, gear up | **reach**: it gets you onto the giant |
+| **The colossus** | **something else** (below) | a single shared prize that is alive | **the point**: every match is decided on it |
+
+**The colossus is the part no other game has.** It is four things at once:
+- **a place**: a mountain you climb, hold by hold, as in Shadow of the Colossus;
+- **a fortress**: you build on its body (cannons, braces, ladders), so the map's high ground walks;
+- **a weapon**: a cannon mounted on its body fires on every town but yours, and it marches on the towns that wronged it;
+- **a judge**: it remembers who chained it, who wounded it and who tended it, and at dusk, if someone has woken it, it picks a winner.
+
+Strategy games have a map you fight over, and RPGs have a boss you fight. Here they are the same thing: the boss is
+the map, and it has opinions. You can also play the colossus itself, one against three towns.
+
+**What it is not:** a full 4X or an open-world RPG. The town and the hero are deliberately
+smaller than the games they borrow from. They exist to get you onto the colossus and to matter once you are there. Whether it goes online is still the owner's call.
 
 ## Why this, and not more
 The premise in BRIEF.md is already in the code. Towns break the chains, wake the giant, mount cannons on it, drive
@@ -12,7 +31,7 @@ wedges into its joints, and brace or tend it. What's missing is a game that make
 as its own system next to the giant. None of them fed it. An earlier session found that making causes visible did
 more per hour than adding systems.
 
-## The match
+## How a match runs
 1. **Morning: the town and the walk out.** Houses draw settlers and workplaces employ them (RULES.md). Rent and quests
    pay the gold that buys kits for the giant. Kits are on sale from 0:45, because play showed players have to meet
    the giant early.

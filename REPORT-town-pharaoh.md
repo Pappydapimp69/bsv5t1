@@ -34,7 +34,23 @@ game is your call, because that push uses Actions minutes.
    - The town bots now plan farms, bazaars, a quarry and a carpenter, instead of starving.
 
 ## How it was checked
-TESTER_PLACEHOLDER
+A fresh session that didn't write the code tested it:
+- It wrote 33 new checks for the new rules (RULES.md 21–25), then broke the code on purpose 34 ways; every break
+  failed its check.
+- All 12 suites passed. Four old checks changed because the rules changed on purpose, for example the old "raise a
+  house by hand" check.
+- It found bugs, and all are fixed:
+  - bot towns raised their age with crystals only;
+  - the watchtower menu ignored its stone cost;
+  - furniture ran out in 22 s;
+  - houses flipped between levels (a house that falls back now waits 90 s before it can grow again);
+  - villas looked like cottages (they're stone now);
+  - the first-day hint gave the wrong cost.
+- **I broke the branch once.** A comment I added swallowed a line of code, and the game didn't load for about 40
+  minutes, until the tester caught it. It's fixed, and it was never on the live page. I now check every file parses
+  before each commit.
+
+FINAL_PLACEHOLDER
 
 My own 3-match sweep at minute 20, with all towns run by bots: the player's town had 4–6 cottages and up to one villa,
 where before it had none past level 1, and a rival reached 2 villas. Food is still the limit in most towns. Rival

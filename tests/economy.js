@@ -66,6 +66,130 @@ const {chromium} = require('playwright');
         out.farmCapThirdPlusOne = want2 === 'farm' && want3 !== 'farm';
         hs[1].food = 30; out.oneHungryNoFarm = botWant(bt) !== 'farm';
         out.botFarmWants = [gateShut, bt.jobs, bt.pop, want1, want2, want3].join(); S = __col.newGame('human', 3); h = S.you; home = S.towns[h.town]; S.monsters = []; S.events = []; }
+      // ---- the town plays like Pharaoh (owner, 2026-11-30; RULES 21-24), written by an independent tester from the stated intent
+      { const fresh = seed => { const G = __col.newGame('human', seed); G.monsters = []; G.events = []; G.walkers = []; G.people = []; const t = G.towns[G.you.town]; t.hall = 0; return [G, G.you, t]; };
+        let [G, hh, tt] = fresh(7);
+        const put = (k, dx, dy, extra) => { const b = {k, x: tt.x + dx, y: tt.y + dy, town: tt.i, settlementId: tt.id, cd: 0, ...extra}; G.builds.push(b); return b; };
+        const setStock = (o) => { for (const k of ['food', 'wood', 'stone', 'furniture']) for (const u of linked(tt)) u[k] = 0; Object.assign(tt, o); };
+        const served = b => { b.fedT = G.t; b.wateredT = G.t; };
+        // RULE 21: nobody pays crystals to raise a house
+        hh.x = tt.x + 60; hh.y = tt.y; hh.crystals = 999; const hc = put('house', 60, 0, {owner: hh.id}); houseInit(hc); hc.occ = 5;
+        out.houseNoCrystalRaise = !!canUpgrade(hh, 'house', hc) && upgrade(hh, 'house', hc) === false && lv(hc) === 1 && hh.crystals === 999;
+        // a served, half-stocked house grows after 20 s (two 10 s house ticks, not one), and its builders take the hut's wood
+        // (RULES 21: 20 wood since 591e7d6; the brief to the tester said 30)
+        const HUT_WOOD = 20;
+        const solo = () => { G.builds = G.builds.filter(b => b.k !== 'house'); };
+        solo(); const hg = put('house', 200, 0); houseInit(hg); hg.occ = 5; setStock({wood: 100, stone: 100});
+        served(hg); stepHouses(); const after10 = lv(hg); served(hg); stepHouses();
+        out.houseGrowsServed20s = after10 === 1 && lv(hg) === 2 && stockOf(tt, 'wood') === 100 - HUT_WOOD && stockOf(tt, 'stone') === 100;
+        // not served by both a well carrier and a bazaar trader in the last 90 s: no growth, however full
+        const run10 = (b, n, sv) => { for (let k = 0; k < n; k++) { G.t += 10; if (sv) sv(b); stepHouses(); b.food = houseMax(b); b.water = houseMax(b); } };
+        solo(); const hn1 = put('house', 260, 80); houseInit(hn1); hn1.occ = 5; setStock({wood: 100}); run10(hn1, 6, null);
+        const hn2 = put('house', 260, -80); houseInit(hn2); hn2.occ = 5; run10(hn2, 6, b => { b.wateredT = G.t; });
+        const hn3 = put('house', 330, 0); houseInit(hn3); hn3.occ = 5; served(hn3); G.t += 95; run10(hn3, 3, null);
+        out.noGrowthUnserved = lv(hn1) === 1 && lv(hn2) === 1 && lv(hn3) === 1 && stockOf(tt, 'wood') === 100;
+        // served but under half stocked: no growth; no wood in store: no growth and nothing taken
+        solo(); const hl = put('house', 400, 0); houseInit(hl); hl.occ = 5; setStock({wood: 100}); for (let k = 0; k < 4; k++) { served(hl); hl.food = 18; hl.water = 30; stepHouses(); }
+        solo(); const hw = put('house', 400, 100); houseInit(hw); hw.occ = 5; setStock({wood: HUT_WOOD - 1}); for (let k = 0; k < 4; k++) { served(hw); hw.food = 30; hw.water = 30; stepHouses(); }
+        out.growthNeedsHalfStockAndWood = lv(hl) === 1 && lv(hw) === 1 && stockOf(tt, 'wood') === HUT_WOOD - 1 && /wood/.test(hw.growWhy || '');
+        // cottage to villa: 20 wood + 40 stone, and furniture in the house
+        solo(); const hv = put('house', 500, 0, {lvl: 2}); houseInit(hv); hv.occ = 5; setStock({wood: 100, stone: 100}); hv.furn = 0;
+        for (let k = 0; k < 4; k++) { served(hv); hv.food = 60; hv.water = 60; stepHouses(); } const noFurnStays = lv(hv) === 2 && stockOf(tt, 'stone') === 100;
+        hv.furn = 10; for (let k = 0; k < 2; k++) { served(hv); hv.food = 60; hv.water = 60; stepHouses(); }
+        out.villaNeedsFurnitureAndStone = noFurnStays && lv(hv) === 3 && stockOf(tt, 'wood') === 80 && stockOf(tt, 'stone') === 60;
+        solo(); const hs40 = put('house', 500, 120, {lvl: 2}); houseInit(hs40); hs40.occ = 5; setStock({wood: 100, stone: 39}); for (let k = 0; k < 4; k++) { served(hs40); hs40.food = 60; hs40.water = 60; hs40.furn = 10; stepHouses(); }
+        out.villaNeedsStone = lv(hs40) === 2 && stockOf(tt, 'stone') === 39 && stockOf(tt, 'wood') === 100;
+        // a villa uses its furniture up and falls back to a cottage once it has had none for 30 s (not sooner)
+        solo(); const vf = put('house', 600, 0, {lvl: 3}); houseInit(vf); vf.occ = 5; vf.furn = 10; setStock({}); const fu = []; for (let k = 0; k < 8 && vf.furn > 0; k++) { served(vf); vf.food = 90; vf.water = 90; stepHouses(); fu.push(vf.furn); }
+        const usesUp = fu.length > 1 && fu[0] < 10 && vf.furn === 0; let ticks = 0; while (lv(vf) === 3 && ticks < 10) { served(vf); vf.food = 90; vf.water = 90; stepHouses(); ticks++; }
+        out.villaFallsWithoutFurniture = usesUp && lv(vf) === 2 && ticks >= 2 && ticks <= 3; // the tick it runs out counts as its first 10 s without out.villaFallTicks = ticks;
+        // food or water out for long: a cottage falls back to a hut
+        solo(); const hd = put('house', 700, 0, {lvl: 2}); houseInit(hd); hd.occ = 5; let dt0 = 0; while (lv(hd) === 2 && dt0 < 10) { hd.food = 0; hd.water = 60; stepHouses(); dt0++; }
+        out.cottageFallsWhenHungry = lv(hd) === 1 && dt0 >= 3;
+        // dust and a chime when a house grows; a crumble (dust) and a falling note when it falls back
+        const sounds = [], sfx0 = sfx; sfx = (k, near) => { sounds.push(k + ':' + near); return sfx0(k, near); };
+        solo(); hh.x = tt.x + 800; hh.y = tt.y; G.fx = []; const hx = put('house', 820, 0); houseInit(hx); hx.occ = 5; setStock({wood: 100}); served(hx); stepHouses(); served(hx); stepHouses();
+        const upFx = lv(hx) === 2 && G.fx.filter(f => f.k === 'dust' && Math.hypot(f.x - hx.x, f.y - hx.y) < 60).length >= 3 && sounds.includes('evolve:true');
+        G.fx = []; sounds.length = 0; for (let k = 0; k < 6 && lv(hx) === 2; k++) { hx.food = 0; stepHouses(); }
+        const downFx = lv(hx) === 1 && G.fx.filter(f => f.k === 'dust').length >= 3 && sounds.includes('devolve:true'); sfx = sfx0;
+        out.growAndFallFx = upFx && downFx;
+        // end to end: a real well carrier and a real bazaar trader serve a house; it grows within a couple of minutes
+        { [G, hh, tt] = fresh(8); const hz = put('house', 300, 0); houseInit(hz); hz.occ = 5; hz.food = 8; hz.water = 8; setStock({wood: 100});
+          put('well', 150, 60, {staff: 2}); put('market', 150, -60, {staff: 4, store: 400}); let secs = 0;
+          while (lv(hz) === 1 && secs < 180) { G.t += .1; secs += .1; stepWalkers(.1); if (Math.floor(G.t) !== Math.floor(G.t - .1)) dispatch(); if (Math.floor(G.t / 10) !== Math.floor((G.t - .1) / 10)) { stepHouses(); } }
+          out.growsWithRealCarriers = lv(hz) === 2 && stockOf(tt, 'wood') === 100 - HUT_WOOD; out.realGrowSecs = Math.round(secs); }
+        // RULE 22: town ages cost wood and stone plus half the old crystals; the materials are taken when the raise happens
+        { [G, hh, tt] = fresh(9); hh.x = tt.x + 20000; hh.y = tt.y; const ages = [[60, 30, 4], [120, 80, 8], [200, 150, 14]]; const res = [];
+          for (const [w, s, c] of ages) { const L = lv(tt);
+            const tries = [[w - 1, s, c], [w, s - 1, c], [w, s, c - 1]].map(([a, b2, d]) => { setStock({wood: a, stone: b2}); hh.crystals = d; return !!canUpgrade(hh, 'town', tt) && !upgrade(hh, 'town', tt) && lv(tt) === L; });
+            setStock({wood: w + 5, stone: s + 7}); hh.crystals = c; const okWhy = canUpgrade(hh, 'town', tt) === null && stockOf(tt, 'wood') === w + 5; const did = upgrade(hh, 'town', tt);
+            res.push(tries.every(Boolean) && okWhy && did && lv(tt) === L + 1 && stockOf(tt, 'wood') === 5 && stockOf(tt, 'stone') === 7 && hh.crystals === 0); }
+          out.townAgeCosts = res.every(Boolean); out.townAgeRes = res.join();
+          // watchtower: 40 stone + 3 crystals, then 20 wood + 60 stone + 5 crystals
+          const tw = put('tower', 120, 0, {owner: hh.id}); const tres = [];
+          for (const [w, s, c] of [[0, 40, 3], [20, 60, 5]]) { const L = lv(tw);
+            const tries = [[w, s - 1, c], [w, s, c - 1]].concat(w ? [[w - 1, s, c]] : []).map(([a, b2, d]) => { setStock({wood: a, stone: b2}); hh.crystals = d; return !upgrade(hh, 'tower', tw) && lv(tw) === L; });
+            setStock({wood: w + 3, stone: s + 4}); hh.crystals = c; const did = upgrade(hh, 'tower', tw);
+            tres.push(tries.every(Boolean) && did && lv(tw) === L + 1 && stockOf(tt, 'wood') === 3 && stockOf(tt, 'stone') === 4 && hh.crystals === 0); }
+          out.towerRaiseCosts = tres.every(Boolean); out.towerRes = tres.join(); }
+        // RULE 23: a carpenter employs 3 and costs 30 gold, 30 wood, 10 stone
+        { [G, hh, tt] = fresh(10); const spotC = () => { for (let r = tt.r + 70; r < ringR(tt) - 30; r += 40) for (let a = 0; a < 6.28; a += .3) { hh.x = tt.x + Math.cos(a) * r; hh.y = tt.y + Math.sin(a) * r; hh.job = null; if (!G.builds.some(b => Math.hypot(b.x - hh.x, b.y - hh.y) < 70) && canBuild(hh, 'carpenter') === null) return true; } return false; };
+          hh.gold = 30; setStock({wood: 30, stone: 10}); const found = spotC(); const built = found && build(hh, 'carpenter'); stepJob(hh, 30);
+          const cb = G.builds.find(b => b.k === 'carpenter'); const paid = built && hh.gold === 0 && stockOf(tt, 'wood') === 0 && stockOf(tt, 'stone') === 0;
+          hh.gold = 29; setStock({wood: 30, stone: 10}); const poor = !build(hh, 'carpenter'); hh.gold = 30; setStock({wood: 29, stone: 10}); const noWood = !build(hh, 'carpenter');
+          out.carpenterCost = paid && poor && noWood && C.JOBS.carpenter === 3 && !!cb;
+          // 10 wood -> 10 furniture every 20 s with a full crew; at a third of the crew, a third as fast; nothing without 10 wood
+          hh.x = tt.x + 20000; hh.y = tt.y; // away, so no overseer bonus
+          const runC = (b, secs) => { for (let k = 0; k < secs * 10; k++) stepCarpenters(.1); };
+          cb.present = 3; cb.cw = 0; setStock({wood: 100}); runC(cb, 19.5); const early = stockOf(tt, 'furniture'); runC(cb, 0.6);
+          out.carpenterFullCrew20s = early === 0 && stockOf(tt, 'furniture') === 10 && stockOf(tt, 'wood') === 90;
+          cb.present = 1; cb.cw = 0; setStock({wood: 100}); runC(cb, 40); const third40 = stockOf(tt, 'furniture'); runC(cb, 20.5);
+          out.carpenterShortHanded = third40 === 0 && stockOf(tt, 'furniture') === 10;
+          cb.present = 3; cb.cw = 0; setStock({wood: 9}); runC(cb, 60); out.carpenterNeedsWood = stockOf(tt, 'furniture') === 0 && stockOf(tt, 'wood') === 9;
+          cb.present = 0; cb.cw = 0; setStock({wood: 100}); runC(cb, 60); out.carpenterNeedsCrew = stockOf(tt, 'furniture') === 0;
+          // bazaar traders take up to 20 furniture with their food to cottages and villas (each keeps up to 10); leftovers go back
+          G.builds = G.builds.filter(b => b === cb); G.walkers = [];
+          const mk2 = put('market', 0, 300, {staff: 4, store: 300}); const hut = put('house', 120, 300); houseInit(hut); hut.occ = 5; hut.food = 0;
+          const cot = put('house', 200, 300, {lvl: 2}); houseInit(cot); cot.occ = 5; cot.food = 0; cot.furn = 0; setStock({furniture: 35});
+          dispatch(); const tr = G.walkers.find(w => w.k === 'food'); const took = !!tr && tr.furn === 20 && stockOf(tt, 'furniture') === 15;
+          for (let k = 0; k < 4000 && G.walkers.includes(tr); k++) stepWalkers(.1);
+          out.tradersCarryFurniture = took && cot.furn === 10 && !(hut.furn > 0) && stockOf(tt, 'furniture') === 25;
+          // the resource bar shows furniture
+          G.headless = false; hh.x = tt.x; hh.y = tt.y; setStock({wood: 50, furniture: 17}); paintRes(); const rbar = document.getElementById('res');
+          out.furnitureInResBar = rbar.innerHTML.includes(RES_ICON.furniture) && /Furniture[^]*?17/.test(rbar.innerHTML); G.headless = true; }
+        // RULE 4 (stated intent): a farm yields 150 a harvest
+        { [G, hh, tt] = fresh(11); const fp2 = botSite(tt, 'farm', () => .5); const fm = put('farm', fp2.x - tt.x, fp2.y - tt.y, {present: 6}); for (let k = 0; k < 71; k++) stepFarms(1);
+          const hv2 = G.walkers.find(w => w.k === 'harvest'); out.farmYield150 = !!hv2 && hv2.load === 150; }
+        // RULE 24: the town bot
+        { [G, hh, tt] = fresh(12); G.builds = G.builds.filter(b => b.settlementId !== tt.id && b.town !== tt.i);
+          const farms = [put('farm', ...Object.values((p => ({x: p.x - tt.x, y: p.y - tt.y}))(botSite(tt, 'farm', () => .5))))];
+          for (const [k, dx, dy] of [['woodcutter', 300, 0], ['granary', -300, 0], ['market', 0, 300], ['well', 0, -300], ['firehouse', 300, 300]]) put(k, dx, dy);
+          const hs = []; for (let i = 0; i < 6; i++) { const b = put('house', Math.cos(i) * 200, Math.sin(i) * 200); houseInit(b); b.occ = 3; hs.push(b); }
+          const addFarm = () => { const p = botSite(tt, 'farm', () => .5); farms.push(put('farm', p.x - tt.x, p.y - tt.y)); };
+          setStock({food: 30, wood: 500, stone: 500}); allocate(tt); const want = () => botWant(tt);
+          // a farm for every three houses ahead of hunger: 6 fed houses and 1 farm want a second farm; with 2 they do not
+          const perThree = want() === 'farm'; addFarm(); allocate(tt); const perThreeMet = want() !== 'farm'; out.botFarmPerThreeHouses = perThree && perThreeMet;
+          const fullNoFarm = perThreeMet; hs[0].food = 0; const oneHungryLowStore = want() === 'farm';
+          setStock({food: 45, wood: 500, stone: 500}); const enoughStoreNo = want() !== 'farm';
+          setStock({food: 30, wood: 500, stone: 500}); addFarm(); allocate(tt); const three = want() === 'farm'; addFarm(); allocate(tt); const four = want() !== 'farm';
+          out.botFarmWhenStoreLow = fullNoFarm && oneHungryLowStore && enoughStoreNo; out.botFarmCapHalfPlusOne = three && four; out.botFarmCount = farms.length;
+          hs[0].food = 30; setStock({food: 500, wood: 50, stone: 500}); const wcWant = want() === 'woodcutter'; setStock({food: 500, wood: 60, stone: 500}); const wc60 = want() !== 'woodcutter';
+          setStock({food: 500, wood: 50, stone: 500}); put('woodcutter', -300, -300); const wc2 = want() !== 'woodcutter';
+          out.botSecondWoodcutter = wcWant && wc60 && wc2;
+          setStock({food: 500, wood: 500, stone: 500}); const noCot = want() !== 'carpenter'; hs[2].lvl = 2; const cotWant = want() === 'carpenter'; put('carpenter', -150, 250); const hasC = want() !== 'carpenter';
+          out.botCarpenterAtCottage = noCot && cotWant && hasC;
+          // a second bazaar when 80 food sits in store while 2 houses go hungry (4 farms here, so no farm rule comes first)
+          setStock({food: 100, wood: 500, stone: 500}); hs[3].food = 0; const oneHungryNoBaz = want() !== 'market'; hs[4].food = 0; const twoHungryBaz = want() === 'market';
+          setStock({food: 70, wood: 500, stone: 500}); const lowStoreNoBaz = want() !== 'market'; setStock({food: 100, wood: 500, stone: 500}); put('market', -250, 150); const hasTwo = want() !== 'market';
+          out.botSecondBazaar = oneHungryNoBaz && twoHungryBaz && lowStoreNoBaz && hasTwo; hs[3].food = 30; hs[4].food = 30;
+          // a quarry early when stone is under 60, even while jobs outnumber settlers; not before that once the gate is shut
+          const qNear = S.quarries.some(q => Math.hypot(q.x - tt.x, q.y - tt.y) < C.WORK_REACH - 100); allocate(tt); const gate = () => { tt.jobs = (tt.pop || 0) + 10; };
+          setStock({food: 500, wood: 500, stone: 50}); gate(); const qEarly = want() === 'quarry'; setStock({food: 500, wood: 500, stone: 70}); gate(); const qLater = want() !== 'quarry';
+          out.botQuarryEarly = qNear && qEarly && qLater; }
+        // RULE 6 (stated intent): the first-day goal and the Board quest say houses grow on their own
+        { const g = FIRST_DAY.find(x => x.id === 'raise'); const st = QUESTS.charter.steps.find(s => /house/i.test(s.t) && /grow/i.test(s.t));
+          out.textSaysHousesGrow = !!g && /grow by themselves|grow on their own/i.test(g.hint + ' ' + g.name) && !/crystal/i.test(g.hint) && !!st && !/crystal|raise/i.test(st.t); }
+        S = __col.newGame('human', 3); h = S.you; home = S.towns[h.town]; S.monsters = []; S.events = []; }
       // a farm grows 60 s, harvests 10 s, only with workers; the harvest is carried to the granary (owner)
       const fp = botSite(home, 'farm', () => .5), farm = {k: 'farm', x: fp.x, y: fp.y, town: h.town, settlementId: home.id, cd: 0, staff: 6};
       const gran = {k: 'granary', x: home.x + 60, y: home.y + 60, town: h.town, settlementId: home.id, cd: 0, staff: 5}; S.builds.push(farm, gran);
@@ -84,8 +208,10 @@ const {chromium} = require('playwright');
       const well = {k: 'well', x: hn.x - 150, y: hn.y + 60, town: h.town, settlementId: home.id, cd: 0, staff: 2}; S.builds.push(well); dispatch();
       const wc0 = S.walkers.find(w => w.k === 'water'); const wSent = !!wc0 && wc0.load === C.CARRY_WATER;
       for (let k = 0; k < 3000 && S.walkers.includes(wc0); k++) stepWalkers(.1); out.wellCarries = wSent && hn.water === houseMax(hn);
-      // a house levels up only with food and water in it (owner)
-      h.crystals = 50; hn.owner = h.id; hn.food = 0; const noFood = /food/.test(canUpgrade(h, 'house', hn) || ''); hn.food = 10; out.upgradeNeedsSupply = noFood && canUpgrade(h, 'house', hn) === null;
+      // a house levels up only with food and water in it (owner). Houses now grow by themselves (RULE 21, 2026-11-30), so this
+      // checks growth instead of the old paid raise: served but with no food it stays; with food it grows
+      { home.wood = 500; hn.lvl = 1; hn.good = 0; for (let k = 0; k < 3; k++) { hn.fedT = hn.wateredT = S.t; hn.food = 0; hn.water = houseMax(hn); stepHouses(); } const noFood = lv(hn) === 1;
+        for (let k = 0; k < 2; k++) { hn.fedT = hn.wateredT = S.t; hn.food = houseMax(hn); hn.water = houseMax(hn); stepHouses(); } out.upgradeNeedsSupply = noFood && lv(hn) === 2; hn.lvl = 1; hn.food = Math.min(hn.food, 30); hn.water = Math.min(hn.water, 30); }
       // nobody walks about without a purpose: every walker is a newcomer, a leaver or a carrier with a load
       run(S, 60); out.noIdleWalkers = S.walkers.every(w => ['settler', 'leaver', 'water', 'food', 'grain', 'harvest'].includes(w.k));
       // workers are where they work: a staffed building shows its workers beside it
@@ -98,6 +224,8 @@ const {chromium} = require('playwright');
       out.staffedFromSettlers = wc.present > 0 && qy.present > 0;
       const tick = () => { const w = home.wood, st = home.stone; S.t = Math.floor(S.t / RENT_INTERVAL + 1) * RENT_INTERVAL + .01; stepEconomy(.02); return [home.wood - w, home.stone - st]; };
       const [dw, ds] = tick(); out.workplacesProduce = dw >= C.PROD.woodcutter.wood * wc.staff / C.JOBS.woodcutter - .01 && ds > 0;
+      // a woodcutter makes 18 wood a cycle with a full crew (RULES 25, 2026-11-30; was 12); the hall adds at most 2 a tick
+      out.woodcutterMakes18 = dw >= 18 * wc.staff / 3 - .01 && dw <= 18 * wc.staff / 3 + 2.01; out.wcMade = [dw, wc.staff].join();
       home.hall = 0; for (const b of S.builds) if (b.k === 'house') b.occ = 0; allocate(home); const emptied = wc.staff === 0 && qy.staff === 0; const [dw0, ds0] = tick();
       out.emptyWorkplacesIdle = emptied && dw0 < 3 && ds0 < 2; // only the hall's small trickle (2 wood, 1 stone a 10 s)
       // labour order: raising a kind in the Hall gives it workers first

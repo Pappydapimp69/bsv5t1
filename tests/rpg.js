@@ -76,7 +76,10 @@ const {chromium} = require('playwright');
       home.houses = 2; { const fp = botSite(home, 'farm', () => .5); c.x = fp.x; c.y = fp.y; c.job = null; } build(c, 'farm'); stepJob(c, 10); spot(-120, 40); build(c, 'market'); stepJob(c, 12); spot(40, -130); build(c, 'smithy'); stepJob(c, 12);
       out.civicBuilt = civicIn(home, 'farm') === 1 && civicIn(home, 'market') === 1 && civicIn(home, 'smithy') === 1;
       out.prosperityUp = prosperity(home) > p0 + 25;
-      spot(-40, 140); out.oneMarket = build(c, 'market') === false;
+      // up to 3 bazaars in a settlement, as in Pharaoh (RULES 25, 2026-11-30; it was one): a second and third go up, a fourth does not
+      { const tryMarket = () => { for (let r = 120; r < ringR(home) - 30; r += 40) for (let a = 0; a < 6.28; a += .35) { spot(Math.cos(a) * r, Math.sin(a) * r); if (canBuild(c, 'market') === null) { const ok = build(c, 'market'); stepJob(c, 12); return ok; } } return false; };
+        home.wood = 1000; home.stone = 1000; const second = tryMarket(), third = tryMarket(); spot(-40, 140); const fourthWhy = canBuild(c, 'market');
+        out.marketsUpToThree = second && third && civicIn(home, 'market') === 3 && !!fourthWhy && !tryMarket(); out.fourthMarketWhy = fourthWhy; out.mk = [second, third, civicIn(home, 'market'), fourthWhy].join(); }
       c.x = home.x; c.y = home.y; out.smithyDiscount = nextGear(c, 'blade').g === Math.round(GEAR.blade[0].g * .8);
       const cg0 = c.gold; Ci.t = RENT_INTERVAL - .01; stepBuilds(C.DT); Ci.t = RENT_INTERVAL + .01; stepBuilds(C.DT); out.farmPays = c.gold >= cg0 + 3;
       // bot heroes build civic buildings over a match
@@ -181,7 +184,7 @@ const {chromium} = require('playwright');
       openTown(h0, 'Hall'); const goT = menu.items.find(i => /^Travel to/.test(i.label)); goT.act(); out.travel = Math.hypot(tv.x - op.x, tv.y - op.y) < 100 && tv.gold === 35;
       return out;
     });
-    for (const [k, v] of Object.entries(r)) assert.ok(v, k);
+    for (const [k, v] of Object.entries(r)) assert.ok(v, k + ' ' + (r.mk || ''));
     assert.deepEqual(errors, []);
     console.log(Object.keys(r).length + ' rpg checks passed');
   } finally { await browser.close(); }

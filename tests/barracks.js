@@ -132,12 +132,13 @@ async function main() {
 
       openTown(outpost, 'Hall');
       const choice = menu.items.find(item => item.label.startsWith('Raise outpost to town'));
-      const requiresCrystals = choice.why === 'Need 8 more crystals';
-      player.crystals = 8;
+      // town ages cost half the crystals plus wood and stone (RULE 22, 2026-11-30): an outpost's raise is the Village price
+      const requiresCrystals = choice.why === 'Need 4 more crystals';
+      player.crystals = 4; outpost.wood = 60; outpost.stone = 30;
       openTown(outpost, 'Hall');
       menu.items.find(item => item.label.startsWith('Raise outpost to town')).act();
       const promotedInPlace = !outpost.outpost && lv(outpost) === 2 && outpost.max === 2100 && player.crystals === 0;
-      const showsTownUpgrade = upgradeTarget(player).label === 'to Town age (16)';
+      const showsTownUpgrade = upgradeTarget(player).label === 'to Town age (8 crystals, 120 wood, 80 stone)';
       const promotionOnlyOnce = !menu.items.some(item => item.label.startsWith('Raise outpost to town'));
       closeMenu();
 
@@ -165,9 +166,9 @@ async function main() {
         trainSoldier(barracks);
         villager.x = town.x;
         villager.y = town.y;
-        town.crystals = 5;
+        town.crystals = 3; // under the Village age's 4 crystals (was 5 under 8 before RULE 22 halved the crystals)
         botFolkShop(villager);
-        const savedCrystals = town.crystals === 5 && villager.crystals === 0;
+        const savedCrystals = town.crystals === 3 && villager.crystals === 0;
         villager.pack.crystals = 3;
         const returnsWithPartialPack = pickGoalFolk(villager)?.k === 'shop';
         unloadPack(villager);
@@ -486,8 +487,11 @@ async function main() {
       forager.y = house.y;
       state.monsters = [];
       botHuman(forager, C.DT);
-      const foragerUpgradesHouse = lv(house) === 2 && town.crystals === 0 &&
+      // houses grow by themselves now (RULE 21, 2026-11-30): a forager no longer pays crystals to raise one. The house is then
+      // grown by hand to level 2 so the rent checks below still compare a level 2 house with a level 1 one
+      const foragerUpgradesHouse = lv(house) === 1 && town.crystals === 3 &&
         player.crystals === playerCrystals && house.owner === player.id;
+      house.lvl = 2;
       damageBuild(otherHouse, 999, null);
       state.t = RENT_INTERVAL * 2 + .01;
       stepBuilds(C.DT);

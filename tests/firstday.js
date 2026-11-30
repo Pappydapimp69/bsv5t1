@@ -56,7 +56,7 @@ const {chromium} = require('playwright');
       const res = [], dbg = [], process_debug = seeds.length === 1;
       for (const seed of seeds) {
         save.firstDay = 0; save.noFly = 1; start('human', seed, true); closeMenu(); const S = __col.S; S.headless = true; const h = S.you;
-        const town = S.towns[h.town]; let wander = null, lastP = 0, gap = 0, prog = S.t, share = {walk: 0, fight: 0, place: 0, town: 0, idle: 0}, px = h.x, py = h.y, loans = 0;
+        const town = S.towns[h.town]; let wander = null, cycledT = -1e9, lastP = 0, gap = 0, prog = S.t, share = {walk: 0, fight: 0, place: 0, town: 0, idle: 0}, px = h.x, py = h.y, loans = 0;
         const menuPick = re => { const it = menu && menu.items.find(i => re.test(i.label) && !i.why); if (it) it.act(); closeMenu(); return !!it; };
         const goTo = p => { h.tx = p.x; h.ty = p.y; };
         const of = tutFinish; let who = ''; tutFinish = function () { who = new Error().stack.split('\n').slice(1, 5).join(' / '); return of(); };
@@ -81,7 +81,10 @@ const {chromium} = require('playwright');
           }
           if (!did && tutOpen('house') && h.gold >= C.COST.house) { const p = tutGoal('house').target(h); if (Math.hypot(p.x - h.x, p.y - h.y) < 30) { build(h, 'house'); did = true; } }
           if (!did && tutOpen('barracks') && h.gold >= C.COST.barracks) { const p = tutGoal('barracks').target(h); if (Math.hypot(p.x - h.x, p.y - h.y) < 30) { build(h, 'barracks'); did = true; } }
-          if (!did && tutOpen('raise') && h.crystals >= C.UP.house[0]) { const b = tutGoal('raise').target(h); if (b && Math.hypot(b.x - h.x, b.y - h.y) < 80) { upgrade(h, 'house', b); did = true; } }
+          // houses grow by themselves now (RULE 21, 2026-11-30; the old paid raise is gone). The house goal needs a well, a granary
+          // and a bazaar the player has not built, and the chapter needs any 4 of its 5 goals, so when the light points at the
+          // waiting house the player moves it on (N), as a person would
+          if (usePointer && tutOpen('raise') && (tutTracked() || {}).id === 'raise' && S.t - cycledT > 30) { tutCycle(); cycledT = S.t; }
           if (!did && bar && Math.hypot(bar.x - h.x, bar.y - h.y) < 120) { if (tutOpen('soldier') && h.gold >= ARMY.SOLDIER) { openBarracks(bar); menuPick(/^Train a soldier/); } if (tutOpen('order') && trainedCount(bar)) { openBarracks(bar); menuPick(/^Defend giant/); } }
           if (!did && tutOpen('chain') && h.mode === 'ground' && footChain(h)) { humanAct(h, 'A'); did = true; }
           if (!did && tutOpen('climb') && h.mode === 'ground' && nearFoot(h) >= 0) { humanAct(h, 'B'); did = true; }

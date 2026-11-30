@@ -53,7 +53,7 @@ Where to look:
   Its drawing lives inside the render closures in `src/render3d.js` (figures, horses, places, decor) and in the overlay
   pass of `src/view2d.js` (labels, map, speech, effects), because those draw with the closures' instance pools.
 - **The giant** (walking, chains, waking, actions): `src/giant.js`; its bot: `src/bots.js`; its panel: `src/view2d.js`.
-- **The town economy** (settlers, workplaces, stockpiles, fires, worn roads, ages, resource bar): `src/rpg/economy.js`; the Hall tab in `src/menus-town.js`; the owner's rules in `RULES.md`; tests in `tests/economy.js`.
+- **The town economy** (settlers, workplaces, stockpiles, fires, worn roads, ages, resource bar; since 2026-11-30 also houses that grow by themselves, the carpenter and furniture, wood and stone costs for ages and towers, the overseer, building info and building from the town view): `src/rpg/economy.js`; the town view camera (U) in `src/input.js` and `src/main.js`; the Hall tab in `src/menus-town.js`; the owner's rules in `RULES.md`; tests in `tests/economy.js`.
 - **Quests and the tracker**: `src/rpg/questlog.js` (Board quests, tracker); tasks (board jobs, bounties, the elders' tale) stay in `src/rpg/quests.js`; the Board tab in `src/menus-town.js`.
 - **The first day**: `src/tutorial.js` (open chapters: a goal table drives the journal in `src/hud.js`, the marks in `src/view2d.js` and the landmark lights in `src/atmosphere.js`; tests in `tests/firstday.js`). **Menus**: `src/menus.js`, `src/menus-town.js`, `src/rpg/meta.js`.
 - **Sim step order**: `src/step.js`. **Frame loop and test hook**: `src/main.js`.

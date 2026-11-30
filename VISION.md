@@ -2,13 +2,13 @@
 
 ## What it is
 **A city builder and an action RPG, played around a living colossus.** Three towns race to tame it or topple it.
-The short pitch: Civilization meets Shadow of the Colossus, in a match that ends at dusk, 25 minutes in.
+The short pitch: Pharaoh meets Shadow of the Colossus, in a match that ends at dusk, 25 minutes in.
 
 Each part of the game borrows from a genre players already know, and each has its own job:
 
 | Part | What it is like | What it gives the player | Its job in the match |
 |---|---|---|---|
-| **The town** | a strategy city builder (Age of Empires, Civilization, the Nile-valley builders) | long-term choices: where to build, what to grow, what to spend | **power**: its rent buys the kits you take onto the giant |
+| **The town** | a city builder like **Pharaoh** (not Age of Empires: owner, 2026-11-30) | long-term choices: where to build, how to feed, water and grow houses | **power**: its rent buys the kits you take onto the giant |
 | **The hero** | an action RPG (Zelda: Breath of the Wild, Diablo) | hands-on play: fight, ride, explore, level up, gear up | **reach**: it gets you onto the giant |
 | **The colossus** | **something else** (below) | a single shared prize that is alive | **the point**: every match is decided on it |
 

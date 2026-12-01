@@ -45,11 +45,15 @@ function questStep(h,q){const D=QUESTS[q.id];if(D.saga){const g=h.saga,st=g&&!g.
   const st=D.steps[q.i];if(!st)return null;const[n,need]=st.p(h);return{t:st.t,n:Math.min(n,need),need,of:[q.i+1,D.steps.length]}}
 function questStepText(h,q){const s=questStep(h,q);return s?s.t+(s.need>1?' '+s.n+'/'+s.need:''):'Done'}
 // once a second: steps that are now true are paid and the quest moves on
+// a quest's pay (owner, 2026-12-01): wood and stone as well as gold. Half the old gold value stays gold; the other half
+// comes as wood and stone, a quarter each, counted at the bazaar's buying price (C.BUY per C.BUY_N)
+function questPay(v){const w=C.BUY.wood/C.BUY_N,s=C.BUY.stone/C.BUY_N;return{gold:Math.round(v/2),wood:Math.round(v/4/w),stone:Math.round(v/4/s)}}
+const questPayTxt=p=>p.gold+' gold, '+p.wood+' wood, '+p.stone+' stone';
 function stepQuests(){const h=S.you;if(!h||S.role!=='human')return;for(const q of questOpen(h)){const D=QUESTS[q.id];
   if(D.saga){if(h.saga&&h.saga.done){q.done=true;(h.qDone=h.qDone||{})[q.id]=1}continue}
-  let guard=0;while(D.steps[q.i]&&guard++<9){const[n,need]=D.steps[q.i].p(h);if(n<need)break;q.i++;const last=!D.steps[q.i],g=last?D.reward:20+10*q.i;h.gold+=g;{const tt=firstTown(h.town);if(tt&&!last)giveStock(tt,scarcer(tt),25)}gainXp(h,last?60:15);
-    if(last){q.done=true;(h.qDone=h.qDone||{})[q.id]=1;announce('Quest complete: '+D.n+'. +'+g+' gold.');sfx('fanfare');if(h.track==='q:'+q.id)h.track=null}
-    else{toast(D.n+': step done (+'+g+' gold). Next: '+questStepText(h,q)+'.');sfx('coin')}}}}
+  let guard=0;while(D.steps[q.i]&&guard++<9){const[n,need]=D.steps[q.i].p(h);if(n<need)break;q.i++;const last=!D.steps[q.i],pay=questPay(last?D.reward:20+10*q.i),g=pay.gold;h.gold+=g;{const tt=firstTown(h.town);if(tt){giveStock(tt,'wood',pay.wood);giveStock(tt,'stone',pay.stone);if(!last)giveStock(tt,scarcer(tt),25)}}gainXp(h,last?60:15);
+    if(last){q.done=true;(h.qDone=h.qDone||{})[q.id]=1;announce('Quest complete: '+D.n+'. +'+questPayTxt(pay)+'.');sfx('fanfare');if(h.track==='q:'+q.id)h.track=null}
+    else{toast(D.n+': step done (+'+questPayTxt(pay)+'). Next: '+questStepText(h,q)+'.');sfx('coin')}}}}
 
 // ---- the tracker: one line for the tracked entry; O or a click opens the list of everything you follow
 function trackEntries(h){const out=[];if(h.quest)out.push({key:'task',k:'Task',t:h.quest.done?'Done: return to town to be paid':h.quest.text+(h.quest.need>1?' '+Math.min(h.quest.n,h.quest.need)+'/'+Math.round(h.quest.need):'')});

@@ -100,9 +100,9 @@ function paintHud(){paintSkills();paintRes();paintRoads();if(!S){if(hudSig!=='t'
   const sig=a+b;if(sig!==hudSig){hudSig=sig;hud1.innerHTML=a;goalEl.innerHTML=b||''}}
 const goalEl=document.getElementById('goal');
 // the first day's journal: the chapter, its progress, each open goal (the tracked one marked), and goals just done
-function tutJournal(h){const T=S.tut,C2=CHAPTERS[T.ch],tr=tutTracked(),chGoals=FIRST_DAY.filter(g=>g.ch===T.ch&&!g.lesson),n=chGoals.filter(g=>T.done_[g.id]).length;
-  const head='<span class="k">'+(T.ch?'Chapter '+T.ch+' \u00b7 ':'')+C2.name+'</span>'+(T.ch===1?' \u00b7 '+n+' of 4':T.ch===2?' \u00b7 '+n+' of 4 to build or buy':'');
-  const lines=tutGoals().sort((a,b)=>(b.ch===T.ch)-(a.ch===T.ch)).map(g=>'<div class="jg'+(g===tr?' tr':'')+(g.ch<T.ch?' old':'')+'" data-goal="'+g.id+'">'+(g===tr?'\u25b8 ':'\u25cb ')+g.name+(g.count&&g.count(h)?' '+g.count(h):'')+(g.req?' <b>needed</b>':g.lesson?' <i>lesson</i>':'')+'</div>');
+function tutJournal(h){const T=S.tut,C2=CHAPTERS[T.ch],tr=tutTracked(),chGoals=tutMain(T.ch),n=chGoals.filter(g=>T.done_[g.id]).length;
+  const head='<span class="k">'+(T.ch?'Chapter '+T.ch+' \u00b7 ':'')+C2.name+'</span>'+(C2.need==='all'?' \u00b7 '+n+' of '+chGoals.length:'');
+  const lines=tutGoals().sort((a,b)=>(b.ch===T.ch)-(a.ch===T.ch)).map(g=>'<div class="jg'+(g===tr?' tr':'')+(g.ch<T.ch?' old':'')+'" data-goal="'+g.id+'">'+(g===tr?'\u25b8 ':'\u25cb ')+g.name+(g.count&&g.count(h)?' '+g.count(h):'')+(g.req?' <b>needed</b>':g.lesson?' <i>lesson</i>':g.side?' <i>optional</i>':'')+'</div>');
   const just=FIRST_DAY.filter(g=>T.done_[g.id]&&S.t-T.done_[g.id]<6).map(g=>'<div class="jg dn">\u2713 '+g.name+'</div>');
   // collapsed (the default), the journal is the chapter and the goal the light follows; O or the arrow opens every goal
   // quests taken from the Board during the first day follow under it (they were never drawn while the journal held this box)

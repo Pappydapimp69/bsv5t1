@@ -115,7 +115,7 @@ function walkerArrive(w,t){const res=w.k==='water'?'water':'food';
   if(w.k==='leaver')return true;
   if(w.back){if(w.src&&w.src.out===w){w.src.out=null;w.src.next=S.t+reloadGap(w.src)}return true}
   if(w.k==='commute')return commuteArrive(w);
-  if(w.k==='harvest'){giveStock(t,'food',w.load);t.food=Math.min(t.food,foodCap(t));w.load=0;return goBack(w,true)}
+  if(w.k==='harvest'){giveStock(t,'food',w.load);t.harvested=(t.harvested||0)+1;t.food=Math.min(t.food,foodCap(t));w.load=0;return goBack(w,true)}
   if(w.k==='grain'){const z=w.to;if(z&&S.builds.includes(z)){z.store=(z.store||0)+w.load;w.load=0}return goBack(w)}
   // water and food: on to the next house that needs it, or home when the load is spent
   if(w.load>0){const nb=nextNeedy(w,res,w.k==='water'?C.WELL_R:C.BAZAAR_R);if(nb){(w.seen=w.seen||[]).push(nb);w.tx=nb.x;w.ty=nb.y;return false}}
@@ -173,15 +173,30 @@ function stepCarpenters(dt){for(const b of S.builds){if(b.k!=='carpenter'||b.hp=
     const k=staffK(b)*(overseen(b)?C.OVERSEE:1);b.sawing=k>0;b.cw=(b.cw||0)+k*dt;
     if(b.cw>=C.CARPENTER_T){b.cw-=C.CARPENTER_T;spendStock(t,'wood',C.CARPENTER_BATCH);giveStock(t,'furniture',C.CARPENTER_BATCH);b.made=(b.made||0)+C.CARPENTER_BATCH;
       if(S.you&&Math.hypot(b.x-S.you.x,b.y-S.you.y)<900){S.fx.push({k:'txt',x:b.x,y:b.y,z:70,text:'+'+C.CARPENTER_BATCH+' furniture',t:0,life:1.2,col:'#e8c08a'});sfx('saw',true)}}}}
+// what the overseer would say about a town, most urgent first (owner, 2026-12-01: also a helper opened from the town view)
+function overseerAdvice(t){const hs=housesOf(t).filter(b=>b.occ>0),out=[];if(!hs.length)return out;
+  const noFood=hs.filter(b=>b.food<=0).length,noWater=hs.filter(b=>b.water<=0).length,villas=hs.filter(b=>lv(b)>=3),noFurn=villas.filter(b=>(b.furn||0)<=0).length,many=n=>n===1?'1 house':n+' houses';
+  if(noWater)out.push({k:'water',n:noWater,txt:many(noWater)+' in '+t.name+' '+(noWater===1?'has':'have')+' no water. Build wells near them (not on high ground).'});
+  if(noFood)out.push({k:'food',n:noFood,txt:many(noFood)+' in '+t.name+' '+(noFood===1?'is':'are')+' hungry. '+(civicIn(t,'farm')<Math.ceil(hs.length/2)?'Build more farms beside water':'Keep the granary and bazaar staffed')+', and a bazaar near the houses.'});
+  if(noFurn)out.push({k:'furn',n:noFurn,txt:'Villas in '+t.name+' are out of furniture. '+(!civicIn(t,'carpenter')?'Build a carpenter.':stockOf(t,'furniture')>=5?'There is furniture in the store: a bazaar near the villas carries it to them.':stockOf(t,'wood')<C.CARPENTER_BATCH?'Your carpenter needs wood in the store.':'Your carpenter needs workers.')});
+  if(stockOf(t,'wood')<20&&hs.some(b=>b.growWhy))out.push({k:'wood',n:1,txt:'Houses in '+t.name+' are ready to grow but the builders have no wood. Build another woodcutter.'});
+  return out}
 // the overseer, as Pharaoh's advisors: when your town lacks something its houses need, one line says what and what to build;
 // each warning waits 75 s before it repeats, and nothing is said while the guided first day runs its own lessons
 function overseer(){const h=S.you;if(!h||S.role!=='human'||S.autoplay)return;const t=firstTown(h.town);if(!t||!t.alive)return;if(S.tut&&!S.tut.done&&S.t<480)return;
-  const hs=housesOf(t).filter(b=>b.occ>0);if(hs.length<2)return;const say=(k,txt)=>{S.warned=S.warned||{};if(S.t-(S.warned[k]??-1e9)<75)return false;S.warned[k]=S.t;announce('Overseer: '+txt);sfx('warn',true);return true};
-  const noFood=hs.filter(b=>b.food<=0).length,noWater=hs.filter(b=>b.water<=0).length,villas=hs.filter(b=>lv(b)>=3),noFurn=villas.filter(b=>(b.furn||0)<=0).length;
-  if(noWater>=2&&say('water',noWater+' houses in '+t.name+' have no water. Build wells near them (not on high ground).'))return;
-  if(noFood>=2&&say('food',noFood+' houses in '+t.name+' are hungry. '+(civicIn(t,'farm')<Math.ceil(hs.length/2)?'Build more farms beside water':'Keep the granary and bazaar staffed')+', and a bazaar near the houses.'))return;
-  if(noFurn>=1&&say('furn','Villas in '+t.name+' are out of furniture. '+(!civicIn(t,'carpenter')?'Build a carpenter.':stockOf(t,'furniture')>=5?'There is furniture in the store: a bazaar near the villas carries it to them.':stockOf(t,'wood')<C.CARPENTER_BATCH?'Your carpenter needs wood in the store.':'Your carpenter needs workers.')))return;
-  if(stockOf(t,'wood')<20&&hs.some(b=>b.growWhy)&&say('wood','Houses in '+t.name+' are ready to grow but the builders have no wood. Build another woodcutter.'))return}
+  if(housesOf(t).filter(b=>b.occ>0).length<2)return;const say=(k,txt)=>{S.warned=S.warned||{};if(S.t-(S.warned[k]??-1e9)<75)return false;S.warned[k]=S.t;announce('Overseer: '+txt);sfx('warn',true);return true};
+  for(const a of overseerAdvice(t))if((a.k!=='water'&&a.k!=='food'||a.n>=2)&&say(a.k,a.txt))return}
+// the overseer's report, opened from the town view (H, pad Y): people and work, what the town lacks, the first day's next step
+function openOverseer(){const h=S.you;if(!h)return;const t=firstTown(h.town);if(!t)return;if(S.tut)S.tut.askedOverseer=1;
+  const hs=housesOf(t),people=hs.reduce((a,b)=>a+(b.occ||0),0),room=hs.reduce((a,b)=>a+occCap(b),0),wp=S.builds.filter(b=>b.settlementId===t.id&&b.hp!==0&&C.JOBS[b.k]),
+    jobs=wp.reduce((a,b)=>a+C.JOBS[b.k],0),filled=wp.reduce((a,b)=>a+(crewOf(b)||0),0),idle=wp.filter(b=>!staffed(b)).map(bName);
+  const adv=overseerAdvice(t),tg=tutActive()&&tutTracked();const p=s=>'<p>'+s+'</p>';
+  const body=p('<b>People</b> '+people+' in '+hs.length+' house'+(hs.length===1?'':'s')+' (room for '+room+'). Settlers come while there is room, and leave a hungry house.')+
+    p('<b>Work</b> '+filled+' of '+jobs+' jobs filled'+(idle.length?'; idle for want of workers: '+idle.join(', '):'')+'.')+
+    p('<b>Store</b> food '+Math.floor(stockOf(t,'food'))+', wood '+Math.floor(stockOf(t,'wood'))+', stone '+Math.floor(stockOf(t,'stone'))+(stockOf(t,'furniture')>=1?', furniture '+Math.floor(stockOf(t,'furniture')):''))+
+    (adv.length?adv.map(a=>p('• '+a.txt)).join(''):p(hs.length?'Nothing is lacking. Your houses are fed and watered.':'No houses yet: build one and settlers will come.'))+
+    (tg&&tg.ch===1&&!tg.side?p('<b>Next</b> '+tg.name+'. '+tg.hint):'');
+  openMenu({title:'Overseer of '+t.name,body,items:[{label:'Back to the town view',act:()=>closeMenu()}],back:()=>closeMenu()})}
 // the hero walking to a site chosen in the town view builds it on arrival
 function stepOrder(){const h=S.you;if(!h||!h.order)return;const o=h.order;if(h.dead||h.mode!=='ground'){h.order=null;return}if(h.job)return;
   S.fx.push({k:'mark',x:o.x,y:o.y,t:0,life:1,r:40,col:'#ffe08a'});
@@ -266,8 +281,8 @@ function wireEconomy(){
     const w=u0.apply(this,arguments);if(w)return w;return matWhy(upTown(kind,o),upMat(kind,o))}}
   // in the town view the action buttons look and build instead of fighting (keys, pad and touch alike)
   {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(townView&&h===S.you&&c&&!h.job))return c;
-    return{...c,A:{l:'Look',why:null,sub:'The building in the middle of the view'},X:{l:'Build here',why:null,sub:'In the middle of the view'}}}}
-  {const ha0=humanAct;humanAct=function(h,slot){if(townView&&h===S.you&&!h.job){if(slot==='A'){inspectAt(townView);return true}if(slot==='X'){openBuild();return true}}return ha0.apply(this,arguments)}}
+    return{...c,A:{l:'Look',why:null,sub:'The building in the middle of the view'},X:{l:'Build here',why:null,sub:'In the middle of the view'},Y:{l:'Overseer',why:null,sub:'What your town lacks'}}}}
+  {const ha0=humanAct;humanAct=function(h,slot){if(townView&&h===S.you&&!h.job){if(slot==='A'){inspectAt(townView);return true}if(slot==='X'){openBuild();return true}if(slot==='Y'){openOverseer();return true}}return ha0.apply(this,arguments)}}
   {const hh0=hurtHuman;hurtHuman=function(h,d){if(h&&h===S.you&&townView&&d>0){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('You are hurt! Back to your hero.')}return hh0.apply(this,arguments)}}
   // building from the town view (Pharaoh places from above): the build menu is for the spot in the middle of the view; a
   // choice sends the hero there to build it, and the gold and materials are paid when the work starts
@@ -301,9 +316,9 @@ const bName=b=>CIVIC[b.k]?CIVIC[b.k].n:b.k==='tower'?'Watchtower':b.k==='barrack
 // Pharaoh's building info: in the town view, a tap (or J / A on the building in the middle) shows who lives or works
 // there, what it holds, and what it still needs
 function inspectAt(p){const b=S.builds.filter(b=>b.hp!==0&&Math.hypot(b.x-p.x,b.y-p.y)<110).sort((a,c)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(c.x-p.x,c.y-p.y))[0];
-  if(!b){toast('Nothing built there.');return}const t=settleOf(b),own=S.you&&b.town===S.you.town,row=(a,v)=>`<p><b>${a}</b> ${v}</p>`;let title,body='';
+  if(!b){toast('Nothing built there.');return}if(townView&&S.tut)S.tut.looked=b.k;const t=settleOf(b),own=S.you&&b.town===S.you.town,row=(a,v)=>`<p><b>${a}</b> ${v}</p>`;let title,body='';
   if(b.k==='house'){houseInit(b);const L=lv(b),nm=HOUSE_NAMES[L-1];title=nm[0].toUpperCase()+nm.slice(1)+' (level '+L+')';
-    body=row('People',b.occ+' of '+occCap(b))+row('Food',Math.floor(b.food)+' of '+houseMax(b))+row('Water',Math.floor(b.water)+' of '+houseMax(b))+(L>=2?row('Furniture',Math.floor(b.furn||0)+' of '+C.FURN_KEEP):'');
+    body=row('People',b.occ+' of '+occCap(b))+row('Food',Math.floor(b.food)+' of '+houseMax(b))+row('Water',Math.floor(b.water)+' of '+houseMax(b))+(L>=2?row('Furniture',Math.floor(b.furn||0)+' of '+C.FURN_KEEP):'')+(b.occ&&b.food<=0?row('Hungry','a settler leaves in '+Math.max(0,C.HUNGER_LEAVE-(b.hungry||0))+' s unless food comes'):'');
     const fed=S.t-(b.fedT??-1e9)<90,wat=S.t-(b.wateredT??-1e9)<90,m=C.EVOLVE_COST[L];
     const need=L>=C.EVOLVE_MAX?'It is as grand as a house gets.':!wat?'A well carrier has not reached it lately: build a well nearby.':!fed?'A bazaar trader has not reached it lately: build a bazaar nearby, fed by a granary.':b.food<houseMax(b)*.5||b.water<houseMax(b)*.5?'Its food and water must stay half full.':L>=2&&(b.furn||0)<C.FURN_KEEP*.5?'It needs furniture from a carpenter, carried by the bazaar.':b.growWhy?'The builders wait for materials: '+b.growWhy.toLowerCase()+'.':'Growing: '+Math.min(C.EVOLVE_T,b.good||0)+' of '+C.EVOLVE_T+' s.';
     body+=row(L>=C.EVOLVE_MAX?'Grown':'Next: a '+HOUSE_NAMES[L],L<C.EVOLVE_MAX?'('+matTxt(m)+(L>=2?', furniture':'')+') '+need:need)}

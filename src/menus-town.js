@@ -58,5 +58,5 @@ function start(role,seed,first,town=0){feed=[];msgLog=[];cam.manualT=-99;documen
 // one quest from the Board: its steps so far, and whether to track or drop it
 function openQuest(h,t,id){const q=questOpen(h).find(x=>x.id===id),D=QUESTS[id];if(!q){openTown(t);return}
   const steps=D.saga?SAGA.map((st,i)=>(i<h.saga.i?'✓ ':i===h.saga.i?'▸ ':'○ ')+st.text.replace(/^The elders’ tale: /,'')):D.steps.map((st,i)=>(i<q.i?'✓ ':i===q.i?'▸ ':'○ ')+st.t);
-  openMenu({title:D.n,body:`<p class="dim">${D.sub}${D.reward?' · '+D.reward+' gold when done':''}</p><p>${steps.join('<br>')}</p>`,
+  openMenu({title:D.n,body:`<p class="dim">${D.sub}${D.reward?' · '+questPayTxt(questPay(D.reward))+' when done':''}</p><p>${steps.join('<br>')}</p>`,
     items:[{label:h.track==='q:'+id?'Tracked on screen':'Track this quest',sub:'Its step shows on your goal line',act:()=>{h.track='q:'+id;openTown(t,'Board')}},{label:'Drop this quest',sub:'It returns to the Board; steps done stay done',act:()=>{dropQuest(h,id);openTown(t,'Board')}},{label:'Back',act:()=>openTown(t,'Board')}],grid:true,back:()=>openTown(t,'Board')})}

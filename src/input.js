@@ -15,6 +15,7 @@ addEventListener('keydown',e=>{if(e.code==='F11'||e.ctrlKey||e.metaKey||e.altKey
   if(e.code==='KeyU'&&!e.repeat&&S.you){toggleTownView();e.preventDefault();return}
   if(townView&&!e.repeat&&(e.code==='KeyJ'||e.code==='Space'||e.code==='Enter')){inspectAt(townView);e.preventDefault();return}
   if(townView&&!e.repeat&&e.code==='KeyL'){openBuild();e.preventDefault();return}
+  if(townView&&!e.repeat&&e.code==='KeyH'){openOverseer();e.preventDefault();return}
   if(e.code==='KeyB'&&!e.repeat&&S.you){openArmy();e.preventDefault();return}
   if(e.code==='KeyR'&&!e.repeat&&S.you&&!S.you.dead){toggleRide(S.you);e.preventDefault();return}
   if(e.code==='KeyT'&&!e.repeat&&S.you){openTalents();e.preventDefault();return}
@@ -92,7 +93,7 @@ function toggleTownView(){if(!S||!S.you||S.role!=='human'||S.over)return;
   if(townView){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('Back to your hero.');return}
   if(S.you.mode!=='ground'){toast('Climb down first to look over your town.');return}
   const t=nearestOwn(S.you.town,S.you.x,S.you.y)||firstTown(S.you.town);if(!t){toast('You have no town to look over.');return}
-  townView={x:t.x,y:t.y,pitch:cam.pitch};S.cam.zoom=.5;cam.pitch=1;toast('Town view: move or drag to pan; tap a building (or J) to look at it; L builds in the middle of the view; U to go back.')}
+  townView={x:t.x,y:t.y,pitch:cam.pitch};S.cam.zoom=.5;cam.pitch=1;toast('Town view: move or drag to pan; tap a building (or J) to look at it; L builds in the middle of the view; H asks the overseer; U to go back.')}
 
 // action buttons
 const padEl=document.getElementById('pad'),SLOTS=['A','B','X','Y'];

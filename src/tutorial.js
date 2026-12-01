@@ -13,8 +13,8 @@
 // No handouts: if you are stuck for 3 minutes the elders lend the gap. One table drives the journal, the marks, the
 // hints and the checks (GPTBS demo-disc#E51). Design and evidence: DESIGN-tutorial.md.
 const CHAPTERS=[
-  {name:'Morning',story:'On the first day the sky opened over the three towns. A sky crystal glows just outside Ashville: bring it home.',need:1},
-  {name:'Your town',story:'Ashville is a hamlet with no houses. Build homes and settlers come to live in them; they pay rent, work your workplaces, and leave if they go hungry. Feed them, water them, and their houses grow. Beyond the walls the land waits too, but the town comes first.',need:'all',rule:'Every town goal is needed; the land goals are optional.'},
+  {name:'Morning',story:'On the first day the sky opened over the three towns. A chained giant sleeps at the heart of the land, and at dusk it will judge them: fell it, or win its favour, and Ashville wins. First, a sky crystal glows just outside Ashville: bring it home.',need:1},
+  {name:'Your town',story:'Ashville is a hamlet with no houses. Build homes and settlers come to live in them; they pay rent, work your workplaces, and leave if they go hungry. Feed them, water them, and their houses grow, and their rent buys the kits you will carry onto the giant. Beyond the walls the land waits too, but the town comes first.',need:'all',rule:'Every town goal is needed; the land goals are optional.'},
   {name:'The giant',story:'Now the giant. Its chains hold it at the heart of the land. Go to its feet.',need:99}];
 const tutBase=(h,k,v)=>{const b=S.tut.base;if(!(k in b))b[k]=v;return b[k]};
 const placeSeen=(h,ks)=>(S.pois||[]).filter(p=>ks.includes(p.k)&&p.found).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]||null;

@@ -16,6 +16,7 @@ const CHAPTERS=[
   {name:'Morning',story:'On the first day the sky opened over the three towns. A chained giant sleeps at the heart of the land, and at dusk it will judge them: fell it, or win its favour, and Ashville wins. First, a sky crystal glows just outside Ashville: bring it home.',need:1},
   {name:'Your town',story:'Ashville is a hamlet with no houses. Build homes and settlers come to live in them; they pay rent, work your workplaces, and leave if they go hungry. Feed them, water them, and their houses grow, and their rent buys the kits you will carry onto the giant. Beyond the walls the land waits too, but the town comes first.',need:'all',rule:'Every town goal is needed; the land goals are optional.'},
   {name:'The giant',story:'Now the giant. Its chains hold it at the heart of the land. Go to its feet.',need:99}];
+C.TUT_TOWN_EXIT=600;
 const tutBase=(h,k,v)=>{const b=S.tut.base;if(!(k in b))b[k]=v;return b[k]};
 const placeSeen=(h,ks)=>(S.pois||[]).filter(p=>ks.includes(p.k)&&p.found).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]||null;
 // the town goals' helpers: your houses, a building of a kind, the spot each lesson suggests (beside your first house)
@@ -127,6 +128,13 @@ function stepTutorial(dt){if(!tutActive())return;const h=S.you;if(!h||h.dead||S.
   if(T.done_.knee){tutFinish();return}
   if(tutChapterDone(T.ch)&&T.ch<CHAPTERS.length-1)tutOpenChapter(T.ch+1,h);
   // stuck: 3 minutes without progress and the cheapest open building goal out of reach: the elders lend the gap, once a chapter
+  // the town chapter has a time limit (2026-12-01): at 10:00 the giant chapter opens whatever town goals remain, and those
+  // stay in the journal as optional. Measured with tools/fullmatch.js: at 45 s a goal the giant woke at 15:30, at 60 s
+  // one seed never left the town chapter, at 90 s none did, so a slow first-time player never reached the giant
+  if(T.ch===1&&S.t>=C.TUT_TOWN_EXIT&&!T.exitT){T.exitT=S.t;tutOpenChapter(2,h);if(!S.headless)announce('The day is getting on: the giant chapter opens. Your other town goals stay in the journal.')}
+  // stuck for want of wood or stone: the elders bring what the tracked building goal lacks, once a chapter
+  if(S.t-T.lastProgress>180&&!(T.lentMat||{})[T.ch]){const g=tutTracked(),m=g&&g.bk&&!tutHas(h,g.bk)?tutMatNeed(h,g.bk):null;
+    if(m){const t=firstTown(h.town);for(const k in m)giveStock(t,k,m[k]);(T.lentMat=T.lentMat||{})[T.ch]=m;T.lastProgress=S.t;if(!S.headless)announce(TOWNS[h.town].name+'\u2019s elders bring '+matTxt(m)+' for your '+bName({k:g.bk}).toLowerCase()+'.')}}
   if(S.t-T.lastProgress>180&&!T.lent[T.ch]){const costs=tutGoals().filter(g=>g.cost).map(g=>g.cost()).sort((a,b)=>a-b);if(costs.length&&h.gold<costs[0]){const gap=costs[0]-h.gold;h.gold+=gap;T.lent[T.ch]=gap;T.lastProgress=S.t;if(!S.headless)announce(TOWNS[h.town].name+'’s elders lend you '+gap+' gold to build with.')}}}
 // the first day's log (a playtest funnel, as Unity and Roblox advise for tutorials): when each goal was done, the longest
 // stretch without progress and what ended it; the last five days stay in the save, shown under Pause, First day log
@@ -141,6 +149,9 @@ function dayLogText(r){const rows=Object.entries(r.done).sort((a,b)=>a[1]-b[1]);
 function openDayLog(back){const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const r=L[L.length-1],txt=dayLogText(r);
   openMenu({title:'First day log',body:'<p class="dim">For playtests: when each goal was done (and how long after the one before), and where the day stalled. Copy it and send it to the developer.</p><pre style="white-space:pre-wrap;font-size:12px">'+txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>',
     items:[{label:'Copy to clipboard',act:()=>{try{navigator.clipboard.writeText(txt).then(()=>toast('Copied.'),()=>toast('Copy failed: select the text instead.'))}catch(e){toast('Copy failed: select the text instead.')}}},{label:'Back',act:()=>{closeMenu();if(back)back()}}],back:()=>{closeMenu();if(back)back()}})}
+// what a building goal still lacks in wood and stone (null when nothing), for the journal and the elders' help
+function tutMatNeed(h,k){const t=firstTown(h.town),m=C.RES_COST[k];if(!t||!m)return null;const out={};for(const r in m){const n=Math.ceil(m[r]-stockOf(t,r));if(n>0)out[r]=n}return Object.keys(out).length?out:null}
+function tutNeedTxt(g,h){if(!g||!g.bk||!h||tutHas(h,g.bk))return'';const m=tutMatNeed(h,g.bk);return m?'(need '+matTxt(m)+')':''}
 function tutCount(h){const q=h.quest;return q&&q.tut&&!q.done?Math.min(q.n,q.need)+'/'+q.need:''}
 function tutWolfNear(h){const t=S.towns[h.town];let b=null,bd=1e9;for(const m of S.monsters)if(m.tut){const d=Math.hypot(m.x-h.x,m.y-h.y);if(d<bd){bd=d;b=m}}return b||t}
 function tutBarracks(h){return S.builds.find(b=>b.k==='barracks'&&b.owner===h.id&&b.town===h.town)||null}

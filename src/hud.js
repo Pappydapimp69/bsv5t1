@@ -102,12 +102,12 @@ const goalEl=document.getElementById('goal');
 // the first day's journal: the chapter, its progress, each open goal (the tracked one marked), and goals just done
 function tutJournal(h){const T=S.tut,C2=CHAPTERS[T.ch],tr=tutTracked(),chGoals=tutMain(T.ch),n=chGoals.filter(g=>T.done_[g.id]).length;
   const head='<span class="k">'+(T.ch?'Chapter '+T.ch+' \u00b7 ':'')+C2.name+'</span>'+(C2.need==='all'?' \u00b7 '+n+' of '+chGoals.length:'');
-  const lines=tutGoals().sort((a,b)=>(b.ch===T.ch)-(a.ch===T.ch)).map(g=>'<div class="jg'+(g===tr?' tr':'')+(g.ch<T.ch?' old':'')+'" data-goal="'+g.id+'">'+(g===tr?'\u25b8 ':'\u25cb ')+g.name+(g.count&&g.count(h)?' '+g.count(h):'')+(g.req?' <b>needed</b>':g.lesson?' <i>lesson</i>':g.side?' <i>optional</i>':'')+'</div>');
+  const lines=tutGoals().sort((a,b)=>(b.ch===T.ch)-(a.ch===T.ch)).map(g=>'<div class="jg'+(g===tr?' tr':'')+(g.ch<T.ch?' old':'')+'" data-goal="'+g.id+'">'+(g===tr?'\u25b8 ':'\u25cb ')+g.name+(g.count&&g.count(h)?' '+g.count(h):'')+(tutNeedTxt(g,h)?' <i>'+tutNeedTxt(g,h)+'</i>':'')+(g.req?' <b>needed</b>':g.lesson?' <i>lesson</i>':g.side?' <i>optional</i>':'')+'</div>');
   const just=FIRST_DAY.filter(g=>T.done_[g.id]&&S.t-T.done_[g.id]<6).map(g=>'<div class="jg dn">\u2713 '+g.name+'</div>');
   // collapsed (the default), the journal is the chapter and the goal the light follows; O or the arrow opens every goal
   // quests taken from the Board during the first day follow under it (they were never drawn while the journal held this box)
   const open=!!save.qOpen,qs=questRows(h,open),tog=`<span class="qt" data-q="toggle" title="Journal (O)">${open?'\u25b4':'\u25be'} ${tutGoals().length+trackEntries(h).length}</span>`;
-  if(!open)return'<div class="qh"><span>'+head+'</span>'+tog+'</div>'+(tr?'<div class="jg tr" data-goal="'+tr.id+'">\u25b8 '+tr.name+(tr.count&&tr.count(h)?' '+tr.count(h):'')+'</div>':'')+just.join('')+qs;
+  if(!open)return'<div class="qh"><span>'+head+'</span>'+tog+'</div>'+(tr?'<div class="jg tr" data-goal="'+tr.id+'">\u25b8 '+tr.name+(tr.count&&tr.count(h)?' '+tr.count(h):'')+(tutNeedTxt(tr,h)?' <i>'+tutNeedTxt(tr,h)+'</i>':'')+'</div>':'')+just.join('')+qs;
   return'<div class="qh">'+head+tog+'</div>'+lines.join('')+just.join('')+(T.ch===1&&tutLandmarks().length?'<div class="jg hint">Soft lights mark places you have not found</div>':'')+qs}
 goalEl.addEventListener('pointerdown',e=>{const qe=e.target.closest('[data-q]');if(qe&&S&&S.you&&!menu){e.preventDefault();e.stopPropagation();if(qe.dataset.q==='toggle')questToggle();else{S.you.track=qe.dataset.q;hudSig=''}hudSig='';return}
   const el=e.target.closest('[data-goal]');if(!el||!tutActive()||menu)return;e.preventDefault();e.stopPropagation();S.tut.track=el.dataset.goal;const g=tutGoal(el.dataset.goal);if(g&&!(g.target&&g.target(S.you)))toast(g.name+': '+g.hint)});

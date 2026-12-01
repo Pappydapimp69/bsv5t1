@@ -36,7 +36,7 @@ const FIRST_DAY=[
   // 1 · your town: one goal after another, each ending in something visible
   {id:'charter',ch:1,start:true,name:'Take “A town of our own” at the Board',hint:'In Ashville press Town, open the Board and take “A town of our own”. Board quests and jobs pay: this one pays gold, wood and stone as each building goes up.',
    target:h=>S.towns[h.town],check(h){return(h.quests||[]).some(q=>q.id==='charter')}},
-  {id:'house',ch:1,appear:tutAfter('charter'),get name(){const h=S.you,b=h&&tutHouses(h)[0];return b?'Settlers move into your house':'Build a house'},
+  {id:'house',bk:'house',ch:1,appear:tutAfter('charter'),get name(){const h=S.you,b=h&&tutHouses(h)[0];return b?'Settlers move into your house':'Build a house'},
    get hint(){return tutBuildHint('house','Settlers walk in from the land to live in it: nobody is trained by hand.')},cost:()=>C.COST.house,
    count:h=>{const b=tutHouses(h)[0];return b?b.occ+'/'+occCap(b):''},target(h){return tutHouses(h)[0]||tutSpot(h,0,0)},check(h){return tutHouses(h).some(b=>b.occ>0)}},
   {id:'rent',ch:1,appear:tutAfter('house'),name:'Collect your first rent',hint:'Every house pays rent every 15 s: 2 gold a level. Bigger houses pay more.',
@@ -44,17 +44,17 @@ const FIRST_DAY=[
   {id:'job',ch:1,appear:tutAfter('rent'),get name(){const q=S.you&&S.you.quest;return q&&q.tut?(q.done?'Collect your pay in Ashville':'Slay the wolves'):'Take the job on the Board'},
    hint:'Rent alone comes slowly. In Ashville press Town and take the job on the Board: jobs pay gold when you come home.',
    setup(h){tutBase(h,'claimed',h.claimed||0)},target(h){const q=h.quest;return q&&q.tut&&!q.done?tutWolfNear(h):S.towns[h.town]},count:tutCount,check(h){return(h.claimed||0)>tutBase(h,'claimed',0)}},
-  {id:'woodcutter',ch:1,appear:tutAfter('job'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
+  {id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
    get hint(){return tutBuildHint('woodcutter','Build it near trees: its workers walk out to cut them. Workplaces employ settlers from your houses and make nothing without them; builders need the wood.')},cost:()=>C.COST.woodcutter,
    target(h){return tutHas(h,'woodcutter')||tutWoodSpot(h)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
-  {id:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
+  {id:'well',bk:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
    get hint(){return tutBuildHint('well','Its carrier fills the houses he passes: water jars show at the door. Not on high ground.')},cost:()=>C.COST.well,
    target(h){return tutHas(h,'well')?tutHouses(h)[0]:tutSpot(h,-110,60)},check(h){return tutHouses(h).some(b=>b.wateredT!=null)}},
-  {id:'farm',ch:1,appear:tutAfter('well'),name:'Build a farm beside water',get hint(){return tutBuildHint('farm','Farms must stand beside a river or lake. The field grows for 60 s, then is harvested.')},cost:()=>C.COST.farm,
+  {id:'farm',bk:'farm',ch:1,appear:tutAfter('well'),name:'Build a farm beside water',get hint(){return tutBuildHint('farm','Farms must stand beside a river or lake. The field grows for 60 s, then is harvested.')},cost:()=>C.COST.farm,
    target(h){return tutFarmSpot(h)},check(h){return!!tutHas(h,'farm')}},
-  {id:'granary',ch:1,appear:tutAfter('farm'),name:'Build a granary',get hint(){return tutBuildHint('granary','It takes in the harvest and carts grain to your bazaars.')},cost:()=>C.COST.granary,
+  {id:'granary',bk:'granary',ch:1,appear:tutAfter('farm'),name:'Build a granary',get hint(){return tutBuildHint('granary','It takes in the harvest and carts grain to your bazaars.')},cost:()=>C.COST.granary,
    target(h){return tutSpot(h,-150,-90)},check(h){return!!tutHas(h,'granary')}},
-  {id:'bazaar',ch:1,appear:tutAfter('granary'),get name(){return S.you&&tutHas(S.you,'market')?'Food reaches your house':'Build a bazaar near your houses'},
+  {id:'bazaar',bk:'market',ch:1,appear:tutAfter('granary'),get name(){return S.you&&tutHas(S.you,'market')?'Food reaches your house':'Build a bazaar near your houses'},
    get hint(){return tutBuildHint('market','Its trader fills the houses he passes: a grain basket shows at the door. A house with no food loses a settler every 45 s.')},cost:()=>C.COST.market,
    target(h){return tutHas(h,'market')?tutHouses(h)[0]:tutSpot(h,40,-130)},check(h){return tutHouses(h).some(b=>b.fedT!=null)}},
   {id:'look',ch:1,appear:tutAfter('bazaar'),name:'Look over your town (U) and tap your house',hint:'Press U (pad: Back) to rise over the town, then tap your house or press J: it shows its people, food, water, what it needs to grow, and when a hungry settler would leave.',
@@ -63,7 +63,7 @@ const FIRST_DAY=[
    target:h=>tutHouses(h)[0],check(h){return tutHouses(h).some(b=>lv(b)>=2)}},
   {id:'overseer',ch:1,appear:tutAfter('grow'),name:'Ask the overseer (U, then H)',hint:'In the town view press H (pad: Y) for the overseer: what your town lacks and what to build.',
    target:h=>tutHouses(h)[0],check(){return!!S.tut.askedOverseer}},
-  {id:'carpenter',ch:1,appear:tutAfter('overseer'),get name(){return S.you&&tutHas(S.you,'carpenter')?'Your carpenter makes furniture':'Build a carpenter'},
+  {id:'carpenter',bk:'carpenter',ch:1,appear:tutAfter('overseer'),get name(){return S.you&&tutHas(S.you,'carpenter')?'Your carpenter makes furniture':'Build a carpenter'},
    get hint(){return tutBuildHint('carpenter','It turns 10 wood into 10 furniture every 20 s with a full crew: the town’s first goods.')},cost:()=>C.COST.carpenter,
    target(h){return tutHas(h,'carpenter')||tutSpot(h,150,-60)},check(h){return S.builds.some(b=>b.k==='carpenter'&&b.town===h.town&&(b.made||0)>0)}},
   {id:'furniture',ch:1,appear:tutAfter('carpenter'),name:'See furniture reach a cottage',hint:'Bazaar traders carry furniture with their food to cottages and villas: watch for the crate on a trader’s shoulder.',
@@ -87,7 +87,7 @@ const FIRST_DAY=[
   {id:'horse',ch:1,side:true,appear:tutAfter('house'),name:'Buy a horse and ride',hint:'The shop in town sells horses (80 gold). Press R to ride.',cost:()=>C.HORSE_COST,target:h=>h.horse?null:S.towns[h.town],check(h){return!!h.rodeOnce}},
   {id:'map',ch:1,lesson:true,side:true,start:true,name:'Find Brindle and Corvel on the map',hint:'Press M for the full map. Brindle (orange square) tends the giant; Corvel (purple diamond) hunts it.',check(){return!!S.tut.mapOpened}},
   // 2 · the giant (barracks and soldiers wait for it, owner 2026-12-01)
-  {id:'barracks',ch:2,start:true,side:true,name:'Build a barracks',get hint(){return'Press Build and choose Barracks ('+C.COST.barracks+' gold): soldiers fight for you and can guard the giant’s foot.'},cost:()=>C.COST.barracks,
+  {id:'barracks',bk:'barracks',ch:2,start:true,side:true,name:'Build a barracks',get hint(){return'Press Build and choose Barracks ('+C.COST.barracks+' gold): soldiers fight for you and can guard the giant’s foot.'},cost:()=>C.COST.barracks,
    target(h){const t=S.towns[h.town];return tutBarracks(h)?null:{x:t.x-t.r-150,y:t.y+40}},check(h){return!!tutBarracks(h)}},
   {id:'soldier',ch:2,side:true,appear:h=>!!tutBarracks(h),name:'Train a soldier',hint:'Beside your barracks, press Barracks, then Train a soldier (30 gold and 40 food from the town’s stockpile).',cost:()=>ARMY.SOLDIER,
    setup(h){tutBase(h,'trained',h.trained||0)},target:h=>tutBarracks(h),check(h){const b=tutBarracks(h);return(h.trained||0)>tutBase(h,'trained',0)&&!!b&&b.sol.length>0}},
@@ -116,18 +116,31 @@ function tutOpenGoal(g,h,quiet){if(S.tut.open[g.id]||g.only&&!g.only(h))return;S
 function tutOpenChapter(ch,h){S.tut.ch=ch;S.tut.chT=S.t;S.tut.lastProgress=S.t;if(ch===1)tutBase(h,'found0',tutFound());for(const g of FIRST_DAY)if(g.ch===ch&&g.start)tutOpenGoal(g,h,true);S.tut.cardDue=true}
 function tutMain(ch){return FIRST_DAY.filter(g=>g.ch===ch&&!g.lesson&&!g.side)}
 function tutChapterDone(ch){const C2=CHAPTERS[ch],gs=tutMain(ch),n=gs.filter(g=>S.tut.done_[g.id]).length;return(C2.req||[]).every(id=>S.tut.done_[id])&&n>=(C2.need==='all'?gs.length:C2.need)}
-function tutFinish(){S.tut.done=true;save.firstDay=1;persist();const h=S.you;if(h&&h.quest&&h.quest.tut&&!h.quest.done)h.quest=null;for(const m of S.monsters)if(m.tut)m.tut=0;if(!S.headless)announce('The first day is done. The rest is yours.')}
+function tutFinish(){if(!S.tut.done_.knee)S.tut.skipped=S.t;S.tut.done=true;tutLogSave();save.firstDay=1;persist();const h=S.you;if(h&&h.quest&&h.quest.tut&&!h.quest.done)h.quest=null;for(const m of S.monsters)if(m.tut)m.tut=0;if(!S.headless)announce('The first day is done. The rest is yours.')}
 function stepTutorial(dt){if(!tutActive())return;const h=S.you;if(!h||h.dead||S.t<OPENING.len+1)return;const T=S.tut;
   if(!T.chT&&!T.open.crystal)tutOpenChapter(0,h);
   if(h.quest&&h.quest.tut)T.fought=true;
   if(tutOpen('job')&&S.t%2<dt)tutWolves(h);
   // goals that appear when you meet what they are about (this chapter and earlier ones)
   for(const g of FIRST_DAY)if(g.ch<=T.ch&&g.ch>0&&!T.open[g.id]&&g.appear&&g.appear(h))tutOpenGoal(g,h);
-  for(const g of tutGoals())if(g.check(h)){T.done_[g.id]=S.t;T.lastProgress=S.t;if(!S.headless){sfx('coin');toast('Goal done: '+g.name.replace(/^./,c=>c.toUpperCase())+'.')}if(T.track===g.id)T.track=null}
+  for(const g of tutGoals())if(g.check(h)){if(S.t-T.lastProgress>(T.maxGap||0)){T.maxGap=S.t-T.lastProgress;T.maxGapAt=g.id}T.done_[g.id]=S.t;T.lastProgress=S.t;tutLogSave();if(!S.headless){sfx('coin');toast('Goal done: '+g.name.replace(/^./,c=>c.toUpperCase())+'.')}if(T.track===g.id)T.track=null}
   if(T.done_.knee){tutFinish();return}
   if(tutChapterDone(T.ch)&&T.ch<CHAPTERS.length-1)tutOpenChapter(T.ch+1,h);
   // stuck: 3 minutes without progress and the cheapest open building goal out of reach: the elders lend the gap, once a chapter
   if(S.t-T.lastProgress>180&&!T.lent[T.ch]){const costs=tutGoals().filter(g=>g.cost).map(g=>g.cost()).sort((a,b)=>a-b);if(costs.length&&h.gold<costs[0]){const gap=costs[0]-h.gold;h.gold+=gap;T.lent[T.ch]=gap;T.lastProgress=S.t;if(!S.headless)announce(TOWNS[h.town].name+'’s elders lend you '+gap+' gold to build with.')}}}
+// the first day's log (a playtest funnel, as Unity and Roblox advise for tutorials): when each goal was done, the longest
+// stretch without progress and what ended it; the last five days stay in the save, shown under Pause, First day log
+function tutLogSave(){if(!S||!S.tut||S.headless&&!S.tut.logHeadless)return;const T=S.tut,id=T.logId||(T.logId=Date.now());
+  const rec={id,seed:S.seed,t:Math.round(S.t),ch:T.ch,done:Object.fromEntries(Object.entries(T.done_).map(([k,v])=>[k,Math.round(v)])),gap:Math.round(T.maxGap||0),gapAt:T.maxGapAt||null,lent:T.lent,skipped:T.skipped!=null?Math.round(T.skipped):null,finished:!!T.done};
+  const L=(save.dayLog||[]).filter(r=>r.id!==id);L.push(rec);save.dayLog=L.slice(-5);persist()}
+const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
+function dayLogText(r){const rows=Object.entries(r.done).sort((a,b)=>a[1]-b[1]);let prev=OPENING.len+1;
+  const lines=rows.map(([k,v])=>{const g=tutGoal(k),d=v-prev;prev=v;return mmss(v)+'  (+'+mmss(Math.max(0,d))+')  '+(g?g.name.replace(/<[^>]*>/g,''):k)});
+  return'First day, seed '+r.seed+' · '+(r.finished?(r.skipped!=null?'skipped at '+mmss(r.skipped):'finished at '+mmss(r.t)):'in progress, chapter '+r.ch+' at '+mmss(r.t))+'\n'+
+    'Longest stretch without progress: '+mmss(r.gap)+(r.gapAt?' (ended by: '+r.gapAt+')':'')+(Object.keys(r.lent||{}).length?' · elders lent gold':'')+'\n'+lines.join('\n')}
+function openDayLog(back){const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const r=L[L.length-1],txt=dayLogText(r);
+  openMenu({title:'First day log',body:'<p class="dim">For playtests: when each goal was done (and how long after the one before), and where the day stalled. Copy it and send it to the developer.</p><pre style="white-space:pre-wrap;font-size:12px">'+txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>',
+    items:[{label:'Copy to clipboard',act:()=>{try{navigator.clipboard.writeText(txt).then(()=>toast('Copied.'),()=>toast('Copy failed: select the text instead.'))}catch(e){toast('Copy failed: select the text instead.')}}},{label:'Back',act:()=>{closeMenu();if(back)back()}}],back:()=>{closeMenu();if(back)back()}})}
 function tutCount(h){const q=h.quest;return q&&q.tut&&!q.done?Math.min(q.n,q.need)+'/'+q.need:''}
 function tutWolfNear(h){const t=S.towns[h.town];let b=null,bd=1e9;for(const m of S.monsters)if(m.tut){const d=Math.hypot(m.x-h.x,m.y-h.y);if(d<bd){bd=d;b=m}}return b||t}
 function tutBarracks(h){return S.builds.find(b=>b.k==='barracks'&&b.owner===h.id&&b.town===h.town)||null}

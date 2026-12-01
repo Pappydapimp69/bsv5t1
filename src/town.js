@@ -11,8 +11,10 @@ function recoverNearHouse(h,dt){if(h.mode!=='ground'||h.hp>=h.max||S.t-(h.hurtAt
 function territory(i){const out=[];for(const t of aliveTowns())if(t.i===i)out.push({x:t.x,y:t.y,r:ringR(t)});for(const b of S.builds)if(b.town===i&&b.k==='house')out.push({x:b.x,y:b.y,r:houseRange(b)});return out}
 function inTerritory(i,x,y){return territory(i).some(c=>Math.hypot(c.x-x,c.y-y)<=c.r)}
 function lakesNear(x,y,r){return S.prints.filter(p=>S.t-p.t>4&&Math.hypot(p.x-x,p.y-y)<r).length}
-const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6};
-function startJob(h,job){h.job={...job,t:0,dur:BUILD_TIME[job.k]};h.tx=h.ty=null;if(h.cl)h.cl.path=null;sfx('build',h.you);sayTo(h,'Building a '+job.k+'... ('+h.job.dur+' s)')}
+// every building takes time (owner, 2026-12-01: woodcutter, quarry, granary, carpenter and fire station had none and went up at once)
+const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6,woodcutter:6,quarry:8,granary:8,carpenter:7,firehouse:7};
+const buildTime=k=>BUILD_TIME[k]||6;
+function startJob(h,job){h.job={...job,t:0,dur:buildTime(job.k)};h.tx=h.ty=null;if(h.cl)h.cl.path=null;sfx('build',h.you);sayTo(h,'Building a '+job.k+'... ('+h.job.dur+' s)')}
 function stepJob(h,dt){const j=h.job;j.t+=dt;if(j.t<j.dur)return;h.job=null;if(j.kind==='site')finishSite(h,j.s,j.k);else finishBuild(h,j)}
 function dropJob(h){const j=h.job;if(!j)return;h.job=null;if(j.kind==='site'&&j.s.pending===h.id)j.s.pending=null}
 function build(h,k){const placement=k==='barracks'?barracksPlacement(h):null,why=canBuild(h,k,placement);

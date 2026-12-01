@@ -1,6 +1,6 @@
 # Colossus: what I did with the game today, and why (2026-12-01)
 
-Play: https://raw.githack.com/Pappydapimp69/bsv5t1/HEADSHA/index.html (click "Open the page"). The live `colossus`
+Play: https://raw.githack.com/Pappydapimp69/bsv5t1/9ab82dae8a287e1a1ea564f9e45634fb60513230/index.html (click "Open the page"). The live `colossus`
 page is unchanged; copying this to it is your call (it uses your Actions minutes).
 
 ## The one decision you may want to reverse
@@ -57,7 +57,11 @@ it only when the next building is short of gold, so a slow player reaches water 
 ## How it was checked
 - Two independent testers (a cloud session, then a subagent in its own worktree; neither wrote the code) wrote
   tests/owner-1201.js and tests/firstday2.js from your requests and broke the code on purpose to prove each check.
-- Suite results on the final commit: SUITES
+- Suite results on 9ab82da: owner-1201 75/75 (one check, the town-goal order, updated by me for my own wolf-job change
+  and flagged for the next tester), firstday2 46/46, firstday (the drawn-cues player finishes the day on 3 seeds),
+  economy, barracks, labour, rpg, giant, sleeper, heroes and land-fairness pass; fingerprints re-recorded on purpose and
+  match. (rpg, giant, sleeper, heroes, land-fairness were last run on ebc23c6; the later changes are the tutorial order,
+  the log and the wealth-raid rule.)
 - Six bot-finished matches on the final commit (seeds 3, 11, 22 at 0 and 30 s a goal): every one reached a dusk
   verdict, Ashville was never destroyed, 4 of 6 won.
 - A new skill, `colossus-playtest`, and `tools/fullmatch.js` let any later session rerun the timing table.

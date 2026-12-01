@@ -39,17 +39,22 @@ async function runChecks(page, page3d) {
     o.noGiantGoalsInTown = GIANT.every(id => !S.tut.open[id]);
     o.lightOnCharter = (tutTracked() || {}).id === 'charter';
     // one after another: each town goal opens only when the one before is done (forced done here, to walk the order)
+    // (since ed4b6ea the Board's wolf job is not in the chain: it opens with the first rent and runs beside it; checked below)
+    const CHAIN = TOWN.filter(id => id !== 'job'); let jobWithRent = null;
     let seq = true, harvestWithFarm = false, harvestNeverLight = true, firstBad = '';
-    for (let i = 0; i < TOWN.length; i++) {
-      const id = TOWN[i], next = TOWN[i + 1];
+    for (let i = 0; i < CHAIN.length; i++) {
+      const id = CHAIN[i], next = CHAIN[i + 1];
       if (!tutOpen(id) || (next && S.tut.open[next])) { seq = false; firstBad = firstBad || id; }
       if (S.tut.open.harvest && !S.tut.done_.harvest && (tutTracked() || {}).id === 'harvest') harvestNeverLight = false;
       S.tut.done_[id] = S.t; secs(.2);
+      if (id === 'rent') jobWithRent = tutOpen('job') && tutOpen('woodcutter') && !S.tut.done_.job;
       if (id === 'house') { const p = tutSpot(h, 0, 0); S.builds.push({k: 'house', x: p.x, y: p.y, town: h.town, owner: h.id, cd: 0, settlementId: h.town, occ: 0, food: 0, water: 0, lvl: 1}); }
       if (id === 'farm') { harvestWithFarm = !!S.tut.open.harvest && !S.tut.done_.harvest; const p = tutFarmSpot(h); S.builds.push({k: 'farm', x: p.x, y: p.y, town: h.town, owner: h.id, cd: 0, settlementId: h.town}); }
       if (S.tut.ch !== 1) { seq = false; firstBad = firstBad || id + '(chapter ended early)'; break; }
     }
     o.townGoalsOneAfterAnother = seq; if (!seq) notes.push('sequence broke at ' + firstBad);
+    o.jobOpensWithRentBesideChain = jobWithRent === true;
+    if (!S.tut.done_.job) { S.tut.open.job = S.tut.open.job || S.t; S.tut.done_.job = S.t; secs(.2); }
     o.harvestAppearsWithFarm = harvestWithFarm;
     o.harvestNeverHoldsLight = harvestNeverLight;
     o.harvestIsTracked = S.tut.ch === 1 && tutOpen('harvest'); // all other town goals done, harvest still needed
@@ -340,7 +345,7 @@ async function openGame(browser, root, three) {
 const MUTATIONS = [
   // (texts updated for later commits: goals carry bk since b8f43ca, the gold loan line has a twin for materials since 252e9d8,
   // the overlay tests cells in turn since dc00f16, the menu greys with whyNotSpot since 1d375d2)
-  ['src/tutorial.js', "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job')", "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('rent')", ['townGoalsOneAfterAnother']],
+  ['src/tutorial.js', "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('rent')", "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job')", ['townGoalsOneAfterAnother', 'jobOpensWithRentBesideChain']],
   ['src/tutorial.js', "{id:'job',ch:1,appear:tutAfter('rent')", "{id:'job',ch:1,start:true", ['onlyCharterAtFirst']],
   ['src/tutorial.js', "{id:'shrine',ch:1,start:true,side:true", "{id:'shrine',ch:1,start:true", ['landGoalsOpenAsSide', 'landGoalsNeverGate']],
   ['src/tutorial.js', "{id:'barracks',bk:'barracks',ch:2,start:true", "{id:'barracks',bk:'barracks',ch:1,start:true", ['noGiantGoalsInTown']],

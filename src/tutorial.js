@@ -22,6 +22,9 @@ const placeSeen=(h,ks)=>(S.pois||[]).filter(p=>ks.includes(p.k)&&p.found).sort((
 const tutHouses=h=>S.builds.filter(b=>b.k==='house'&&b.town===h.town&&b.hp!==0);
 const tutHas=(h,k)=>S.builds.find(b=>b.k===k&&b.town===h.town&&b.hp!==0)||null;
 function tutSpot(h,dx,dy){const t=S.towns[h.town],b=tutHouses(h)[0],o=b||{x:t.x+t.r+170,y:t.y+40};return{x:o.x+dx,y:o.y+dy}}
+// the woodcutter lesson points beside the nearest trees inside the town's limits, so its crew has wood to cut
+function tutWoodSpot(h){const t=S.towns[h.town],o=tutSpot(h,0,0);if(S.tut.base.woodSpot)return S.tut.base.woodSpot;const tr=(S.trees||[]).filter(r=>withinLimits(t,r.x,r.y)&&Math.hypot(r.x-t.x,r.y-t.y)>t.r+60).sort((a,c)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(c.x-o.x,c.y-o.y))[0];
+  return S.tut.base.woodSpot=tr?{x:tr.x+(t.x-tr.x)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y)),y:tr.y+(t.y-tr.y)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y))}:tutSpot(h,-260,10)}
 function tutFarmSpot(h){const t=S.towns[h.town];return botSite(t,'farm',()=>.37)||tutSpot(h,-200,140)}
 const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'). '+what;
 const tutAfter=id=>()=>tutDone(id);
@@ -42,8 +45,8 @@ const FIRST_DAY=[
    hint:'Rent alone comes slowly. In Ashville press Town and take the job on the Board: jobs pay gold when you come home.',
    setup(h){tutBase(h,'claimed',h.claimed||0)},target(h){const q=h.quest;return q&&q.tut&&!q.done?tutWolfNear(h):S.towns[h.town]},count:tutCount,check(h){return(h.claimed||0)>tutBase(h,'claimed',0)}},
   {id:'woodcutter',ch:1,appear:tutAfter('job'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
-   get hint(){return tutBuildHint('woodcutter','Workplaces employ settlers from your houses and make nothing without them. Builders need its wood.')},cost:()=>C.COST.woodcutter,
-   target(h){return tutHas(h,'woodcutter')||tutSpot(h,-260,10)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
+   get hint(){return tutBuildHint('woodcutter','Build it near trees: its workers walk out to cut them. Workplaces employ settlers from your houses and make nothing without them; builders need the wood.')},cost:()=>C.COST.woodcutter,
+   target(h){return tutHas(h,'woodcutter')||tutWoodSpot(h)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
   {id:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
    get hint(){return tutBuildHint('well','Its carrier fills the houses he passes: water jars show at the door. Not on high ground.')},cost:()=>C.COST.well,
    target(h){return tutHas(h,'well')?tutHouses(h)[0]:tutSpot(h,-110,60)},check(h){return tutHouses(h).some(b=>b.wateredT!=null)}},

@@ -154,6 +154,13 @@ function bodyWorld(col,row,face=-1){const g=S.g,f=fwd(g),side={x:-f.y,y:f.x},lie
 function climberWorld(h){const cl=h.cl,p=bodyWorld(cl.x,cl.y,cl.face),grab=cl.grab;if(!grab||reducedMotion)return p;
   const progress=clamp((S.t-grab.t)/GRAB_TIME,0,1),u=progress*progress*(3-2*progress);
   return{x:grab.x+(p.x-grab.x)*u,y:grab.y+(p.y-grab.y)*u,z:p.z*u}}
+// each workplace's own work, drawn as the tool in the worker's hands (owner, 2026-12-01; the 3D view poses the arms)
+const WORK_POSE2={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard'};
+function workTool2d(p,hpx,pose,t){const hx=p.x+hpx*.28,hy=p.y-hpx*.62,L=hpx*.55;ctx.lineCap='round';
+  if(pose==='carry'||pose==='lift'){const b=pose==='lift'?Math.sin(t*1.6)*hpx*.08:0;ctx.fillStyle='#b08850';ctx.fillRect(p.x-hpx*.18,p.y-hpx*1.25+b,hpx*.36,hpx*.22);return}
+  const a=pose==='axe'?-.6+Math.sin(t*4.5)*1.1:pose==='pick'?-1.2+Math.abs(Math.sin(t*3.6))*1.6:pose==='hoe'?.6+Math.sin(t*2.6)*.5:pose==='saw'?.9+Math.sin(t*7)*.15:pose==='draw'?-.3+Math.sin(t*2.2)*.5:pose==='brush'?.7+Math.sin(t*6)*.4:pose==='guard'?-1.45:-.4+Math.sin(t*11)*.8;
+  const ex=hx+Math.cos(a)*L,ey=hy+Math.sin(a)*L;ctx.strokeStyle=pose==='guard'?'#c8ccd2':'#6b4f32';ctx.lineWidth=Math.max(1.5,hpx*.07);ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();
+  if(pose==='axe'||pose==='pick'||pose==='hoe'){ctx.strokeStyle='#9aa0a8';ctx.lineWidth=Math.max(2,hpx*.1);ctx.beginPath();ctx.moveTo(ex-Math.sin(a)*hpx*.12,ey+Math.cos(a)*hpx*.12);ctx.lineTo(ex+Math.sin(a)*hpx*.12,ey-Math.cos(a)*hpx*.12);ctx.stroke()}}
 function figure(p,hpx,cloak,shape,badge,you){const w=hpx*.42;ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(p.x,p.y,w*.9,w*.3,0,0,7);ctx.fill();
   ctx.fillStyle=cloak;ctx.strokeStyle=you?'#ffffff':'#1a1612';ctx.lineWidth=you?2:1.2;ctx.beginPath();ctx.moveTo(p.x,p.y-hpx*.82);ctx.lineTo(p.x+w,p.y);ctx.lineTo(p.x-w,p.y);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#e7d3b8';ctx.beginPath();ctx.arc(p.x,p.y-hpx*.85,hpx*.15,0,7);ctx.fill();ctx.stroke();
@@ -243,7 +250,7 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
     add(p.d-.5,()=>{const hp=Math.max(h.you?22:15,(h.you?30:24)*p.s);ctx.globalAlpha=1-fogOf(p.d);
       if(h.swing>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y-hp*.5,hp*.75,-2.4,-.7);ctx.stroke()}
       figure(p,hp*(h.sol?1.15:1),h.you?'#c0392b':T.col,T.shape,h.sol?'#fff':T.col,h.you||!!h.sol);ctx.globalAlpha=1;if(h.you)pbar(p.x,p.y-hp*1.6,36,h.hp/h.max,'#9be08a')})}
-  for(const bd of S.builds){if(!(bd.staff>0)||bd.hp===0||bd.fire)continue;for(const sp of workerSpots(bd,S.t)){const p=proj(sp.x,sp.y,0);if(!p||p.d>4500)continue;const T=TOWNS[bd.town];add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,Math.max(11,19*p.s),'#c9b896',T.shape,T.col,false);ctx.globalAlpha=1})}}
+  for(const bd of S.builds){if(!(bd.staff>0)||bd.hp===0||bd.fire)continue;for(const[i,sp]of workerSpots(bd,S.t).entries()){const p=proj(sp.x,sp.y,0);if(!p||p.d>4500)continue;const T=TOWNS[bd.town],hp=Math.max(11,19*p.s),pose=sp.walk&&!sp.carry?null:sp.carry?'carry':sp.work||WORK_POSE2[bd.k]||'hammer';add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,hp,'#c9b896',T.shape,T.col,false);if(pose)workTool2d(p,hp,pose,S.t+i*.37);ctx.globalAlpha=1})}}
   for(const w of S.walkers||[]){const p=proj(w.x,w.y,0);if(!p||p.d>5000)continue;const T=TOWNS[w.town];add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,Math.max(11,19*p.s),WALKER_COL[w.k]||'#c9b896',T.shape,T.col,false);ctx.globalAlpha=1})}
   for(const b of giantBoulders(g)){const p=proj(b.x,b.y,b.z);if(!p)continue;const col=partStone(b.part);add(p.d,()=>{ctx.globalAlpha=(1-clamp((p.d-1200)/5000,0,.62))*(S.role==='giant'?.85:nearFade(p));stone(p.x,p.y,b.r*p.s,col,b.n);ctx.globalAlpha=1})}
   for(const ch of S.chains){if(ch.hp<=0)continue;const a=bodyWorld(ch.c,ch.r),f=fwd(g),sx=-f.y,sy=f.x,dir=ch.c<COLS/2?-1:1,bx=a.x+sx*dir*520,by=a.y+sy*dir*520;const p1=proj(a.x,a.y,a.z),p2=proj(bx,by,0);if(!p1||!p2)continue;

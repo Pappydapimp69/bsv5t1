@@ -43,7 +43,7 @@ DESIGN-tutorial.md. Tester session on 0afee66 running (session_016jrUvHp9rJC9ue6
     (check what `noIdleWalkers`, RULES 12, and labour.js expect first).
 11. [done b0975a1, 3D only] A different worker animation for each building kind.
 12. Act on the tester's report for 0afee66; then a second tester round on b0975a1 (workers, poses) and anything fixed.
-13. Woodcutters with no tree within 520 paces fall back to working at the yard; consider placing guidance (overlay could
+13. [done 1297041: the tutorial points the woodcutter beside trees] Woodcutters with no tree within 520 paces fall back to working at the yard; consider placing guidance (overlay could
     favour spots near trees).
-14. 2D fallback view (src/view2d.js) still draws one work pose for every building.
+14. [done] 2D fallback view draws each workplace's tool (src/view2d.js workTool2d).
 15. Report to the owner (through /z2), then ask whether to copy the batch to the live colossus page.

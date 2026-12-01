@@ -2,8 +2,8 @@
 
 ## Owner's decisions (2026-12-01)
 1. Town chapter comes right after the Morning crystal and is required.
-2. The overseer is a helper opened from the town view (U). Speed: the owner did not pick; real speed (no free
-   buildings) is the default. Reverse if a tester or the owner finds the chapter too slow.
+2. The overseer is a helper opened from the town view (U). Speed: real speed, no free buildings (owner confirmed
+   2026-12-01: "real speed is fine").
 3. Barracks and soldier move to the giant chapter; horse and map to the land goals.
 Standing rule: giant goals come last.
 

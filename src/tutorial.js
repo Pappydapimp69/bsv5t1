@@ -26,7 +26,7 @@ function tutSpot(h,dx,dy){const t=S.towns[h.town],b=tutHouses(h)[0],o=b||{x:t.x+
 function tutWoodSpot(h){const t=S.towns[h.town],o=tutSpot(h,0,0);if(S.tut.base.woodSpot)return S.tut.base.woodSpot;const tr=(S.trees||[]).filter(r=>withinLimits(t,r.x,r.y)&&Math.hypot(r.x-t.x,r.y-t.y)>t.r+60).sort((a,c)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(c.x-o.x,c.y-o.y))[0];
   return S.tut.base.woodSpot=tr?{x:tr.x+(t.x-tr.x)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y)),y:tr.y+(t.y-tr.y)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y))}:tutSpot(h,-260,10)}
 function tutFarmSpot(h){const t=S.towns[h.town];return botSite(t,'farm',()=>.37)||tutSpot(h,-200,140)}
-const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'). '+what;
+const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'), then walk to a green spot (the light marks a good one) and press Build again. '+what;
 const tutAfter=id=>()=>tutDone(id);
 const FIRST_DAY=[
   {id:'crystal',ch:0,start:true,get name(){const h=S.you;return h&&h.pack.crystals>tutBase(h,'pack0',0)?'Bank the crystal in Ashville':'Pick up the glowing crystal'},

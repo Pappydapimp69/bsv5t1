@@ -87,7 +87,7 @@ const FIRST_DAY=[
   {id:'horse',ch:1,side:true,appear:tutAfter('house'),name:'Buy a horse and ride',hint:'The shop in town sells horses (80 gold). Press R to ride.',cost:()=>C.HORSE_COST,target:h=>h.horse?null:S.towns[h.town],check(h){return!!h.rodeOnce}},
   {id:'map',ch:1,lesson:true,side:true,start:true,name:'Find Brindle and Corvel on the map',hint:'Press M for the full map. Brindle (orange square) tends the giant; Corvel (purple diamond) hunts it.',check(){return!!S.tut.mapOpened}},
   // 2 · the giant (barracks and soldiers wait for it, owner 2026-12-01)
-  {id:'barracks',bk:'barracks',ch:2,start:true,side:true,name:'Build a barracks',get hint(){return'Press Build and choose Barracks ('+C.COST.barracks+' gold): soldiers fight for you and can guard the giant’s foot.'},cost:()=>C.COST.barracks,
+  {id:'barracks',bk:'barracks',ch:2,start:true,side:true,name:'Build a barracks',get hint(){return tutBuildHint('barracks','Soldiers fight for you and can guard the giant’s foot.')},cost:()=>C.COST.barracks,
    target(h){const t=S.towns[h.town];return tutBarracks(h)?null:{x:t.x-t.r-150,y:t.y+40}},check(h){return!!tutBarracks(h)}},
   {id:'soldier',ch:2,side:true,appear:h=>!!tutBarracks(h),name:'Train a soldier',hint:'Beside your barracks, press Barracks, then Train a soldier (30 gold and 40 food from the town’s stockpile).',cost:()=>ARMY.SOLDIER,
    setup(h){tutBase(h,'trained',h.trained||0)},target:h=>tutBarracks(h),check(h){const b=tutBarracks(h);return(h.trained||0)>tutBase(h,'trained',0)&&!!b&&b.sol.length>0}},

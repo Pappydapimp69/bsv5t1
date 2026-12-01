@@ -90,8 +90,8 @@ const scarcer=t=>t&&stockOf(t,'stone')*1.3<stockOf(t,'wood')?'stone':'wood';
 let ringsUntil=0,ringsOn=false;
 function ringsShown(){return ringsOn||performance.now()<ringsUntil||menu&&menu.title==='Build here'}
 // a ring on the ground that draws the stretches in view (the stock ring helper draws nothing if any point is behind you)
-function rangeRing(x,y,r,col,w){if(typeof p3!=='function'||!ctx)return;ctx.strokeStyle=col;ctx.lineWidth=(w||2)*UI;ctx.beginPath();let on=false;
-  for(let i=0;i<=72;i++){const a=i/72*Math.PI*2,q=p3(x+Math.cos(a)*r,y+Math.sin(a)*r,4);if(!q){on=false;continue}if(on)ctx.lineTo(q.x,q.y);else{ctx.moveTo(q.x,q.y);on=true}}ctx.stroke()}
+function rangeRing(x,y,r,col,w,P){P=P||(typeof p3==='function'?p3:null);if(!P||!ctx)return;ctx.strokeStyle=col;ctx.lineWidth=(w||2)*UI;ctx.beginPath();let on=false;
+  for(let i=0;i<=72;i++){const a=i/72*Math.PI*2,q=P(x+Math.cos(a)*r,y+Math.sin(a)*r,4);if(!q){on=false;continue}if(on)ctx.lineTo(q.x,q.y);else{ctx.moveTo(q.x,q.y);on=true}}ctx.stroke()}
 function econRings(){const h=S&&S.you;if(!h||S.role!=='human'||h.mode!=='ground'||!ringsShown())return;if(menu&&menu.title==='Build here')ringsUntil=performance.now()+1e4;
   const near=S.builds.filter(b=>b.town===h.town&&b.hp!==0&&Math.hypot(b.x-h.x,b.y-h.y)<3200);
   near.filter(b=>b.k==='house').sort((a,b)=>dist(a,h)-dist(b,h)).slice(0,20).forEach(b=>rangeRing(b.x,b.y,C.NEAR_R,'rgba(235,235,225,.22)',1));
@@ -128,8 +128,8 @@ function placeCells(h,k){const p=placeSpot(h),t=nearestOwn(h.town,p.x,p.y);if(!t
 function placeOverlay(p3){const h=S&&S.you;if(!h||!h.placing||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;const k=h.placing,c=40;
   for(const q of placeCells(h,k)){const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;
     ctx.fillStyle=q.ok?'rgba(110,255,150,.30)':'rgba(255,70,60,.34)';ctx.strokeStyle=q.ok?'rgba(200,255,210,.35)':'rgba(255,170,160,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.closePath();ctx.fill();ctx.stroke()}
-  const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y),col=why?'rgba(235,90,80,.95)':'rgba(120,230,130,.95)';rangeRing(p.x,p.y,34,col,3);rangeRing(p.x,p.y,40,col,1.5);
-  const r=placeReach(k);if(r)rangeRing(p.x,p.y,r,k==='well'?'rgba(110,170,235,.85)':k==='market'?'rgba(235,180,70,.85)':'rgba(235,235,225,.5)',2);
+  const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y),col=why?'rgba(235,90,80,.95)':'rgba(120,230,130,.95)';rangeRing(p.x,p.y,34,col,3,p3);rangeRing(p.x,p.y,40,col,1.5,p3);
+  const r=placeReach(k);if(r)rangeRing(p.x,p.y,r,k==='well'?'rgba(110,170,235,.85)':k==='market'?'rgba(235,180,70,.85)':'rgba(235,235,225,.5)',2,p3);
   const q=p3(p.x,p.y,40);if(q){ctx.font=(12*UI)+'px sans-serif';ctx.textAlign='center';ctx.fillStyle=col;ctx.fillText(bName({k})+(why?': '+why:': build here'),q.x,q.y-10*UI)}}
 function wirePlacing(){
   {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(h&&h===S.you&&h.placing&&!h.job&&c))return c;const p=placeSpot(h),why=canBuildAt(h,h.placing,p.x,p.y);

@@ -71,20 +71,27 @@ async function main() {
       player.x = town.x + originalLimit + 5;
       const houseGrewCityLimits = withinLimits(town, player.x, player.y) && canBuild(player, 'barracks') === null;
       player.x = town.x + 550;
-      openBuild();
+      // the build menu is sorted into purpose tabs (barracks under Military), and choosing starts placing: X builds at the
+      // ghost (owner, 2026-12-01)
+      openBuild('Military');
       let index = menu.items.findIndex(item => item.label.startsWith('Barracks'));
       const allowedInHouseTerritory = !withinLimits(town, player.x, player.y) && !menu.items[index].why;
       activate(index);
-      const reservedHouseTerritory = player.job?.settlementId === town.id;
+      const placingNotBuilt = player.placing === 'barracks' && !player.job;
+      humanAct(player, 'X');
+      const reservedHouseTerritory = placingNotBuilt && player.job?.settlementId === town.id;
       stepJob(player, 8);
       const finishedInHouseTerritory = barracksOf(player.town, town).length === 1;
       player.x = town.x + 650;
-      openBuild();
+      openBuild('Military');
       index = menu.items.findIndex(item => item.label.startsWith('Barracks'));
-      const disabledOutsideTerritory = menu.items[index].why === 'Outside your settlement’s build territory';
+      // menu items stay enabled when only the spot is wrong; the ghost refuses there with the reason (owner, 2026-12-01)
+      const enabledButSpotRefused = !menu.items[index].why && canBuild(player, 'barracks') === 'Outside your settlement’s build territory';
       const before = player.gold;
       activate(index);
-      const rejectedWithoutSpending = !build(player, 'barracks') && player.gold === before && !player.job;
+      humanAct(player, 'X');
+      const rejectedWithoutSpending = player.placing === 'barracks' && !build(player, 'barracks') && player.gold === before && !player.job;
+      cancelPlacing(player, true);
       closeMenu();
 
       state = __col.newGame('human', 1);
@@ -114,7 +121,7 @@ async function main() {
       stepJob(player, 8);
       const finishedAtOutpost = barracksOf(player.town, outpost).length === 1;
       return {houseGrewCityLimits, allowedInHouseTerritory, reservedHouseTerritory, finishedInHouseTerritory,
-        disabledOutsideTerritory, rejectedWithoutSpending,
+        enabledButSpotRefused, rejectedWithoutSpending,
         overlappingAfterGrowth, bothStayedWithTown, overlapUsesSlotAtOutpost, finishedAtOutpost};
     });
 
@@ -359,12 +366,13 @@ async function main() {
       state.t = OPENING.len + 2;
       // the first day's goals (open chapters): the map goal names both rivals and completes when the map opens;
       // Defend giant completes the order goal, an attack order neither completes nor breaks it
-      state.tut = Object.assign(tutNewDay(), {ch: 2, chT: state.t});
+      // (2026-12-01: the map is a side goal of chapter 1, Your town; soldiers and orders wait for chapter 2, The giant)
+      state.tut = Object.assign(tutNewDay(), {ch: 1, chT: state.t});
       const mapGoal = tutGoal('map');
       const namesBothRivals = mapGoal.hint.includes('Brindle') && mapGoal.hint.includes('Corvel');
       tutOpenGoal(mapGoal, player, true); state.tut.mapOpened = true; stepTutorial(C.DT);
       const showsRivalOnMap = tutDone('map');
-      state.tut.ch = 3; tutOpenGoal(tutGoal('order'), player, true);
+      state.tut.ch = 2; tutOpenGoal(tutGoal('order'), player, true);
       const teachesAttack = tutOpen('order') && tutGoal('order').hint.includes('Defend giant');
       openBarracks(barracks);
       activate(menu.items.findIndex(item => item.label === 'Attack Brindle'));
@@ -374,7 +382,7 @@ async function main() {
       activate(menu.items.findIndex(item => item.label === 'Defend giant'));
       stepTutorial(C.DT);
       const acceptsQueuedDefense = tutDone('order');
-      const noBarracksNoOrderGoal = !tutGoal('order').only({...player, id: -1});
+      const noBarracksNoOrderGoal = !tutGoal('soldier').appear({...player, id: -1}) && tutGoal('order').ch === 2 && !!tutGoal('order').side;
       const attackCanBeSkipped = noBarracksNoOrderGoal && barracks.order.k === 'giant';
       state.tut = null;
 
@@ -459,7 +467,7 @@ async function main() {
       player.y = town.y;
       forager.x = town.x + 320;
       forager.y = town.y;
-      openBuild();
+      openBuild('Housing'); // the build menu remembers its tab (2026-12-01); houses are under Housing
       const buildMenuShowsRent = menu.items.find(item => item.label.startsWith('House')).sub.includes('2 gold every 15 s');
       closeMenu();
       build(player, 'house');

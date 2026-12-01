@@ -1,7 +1,8 @@
 // Colossus: the first day as open chapters. Rule checks, then a player that follows only what is drawn (the tracked
 // goal's mark, landmark lights, beasts and crystals it can see, the buttons the journal names) plays the whole day
 // on three seeds; the time to finish and the longest stretch without progress are logged (GPTBS demo-disc#E51).
-// Run: node tests/firstday.js   (add --quick to skip the playthroughs)
+// Run: node tests/firstday.js   (add --quick to skip the playthroughs, --one for one seed, --auto to also time the giant's
+// waking in a full autoplay match with the guided day on)
 const assert = require('node:assert/strict');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
@@ -20,25 +21,31 @@ const {chromium} = require('playwright');
       const out = {};
       const day = seed => { save.firstDay = 0; save.noFly = 1; start('human', seed, true); closeMenu(); const S = __col.S; S.headless = true; S.t = OPENING.len + 2; return S; };
       const tick = n => { for (let i = 0; i < (n || 1); i++) __col.step(1); };
-      // morning: one marked goal; banking the crystal opens The land with the job (needed) and nothing granted
+      // morning: one marked goal; banking the crystal opens Your town (2026-12-01: first after the crystal, and required)
+      // with only the charter quest among the town goals, the land goals open beside it as optional, nothing granted
       let S = day(3), h = S.you; tick();
       out.morning = S.tut.ch === 0 && tutGoals().map(g => g.id).join() === 'crystal' && !!tutTracked();
       const g0 = h.gold, c0 = h.crystals; h.crystals += 1; tick(2);
-      out.landOpens = S.tut.ch === 1 && tutOpen('job') && !tutOpen('house') && h.gold === g0 && h.crystals === c0 + 1;
-      // any order, and the job is needed: three other goals alone do not open Your town
-      for (const id of ['talent', 'dodge', 'rest', 'shrine', 'discover']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
-      tick(2); out.jobNeeded = S.tut.ch === 1;
-      S.tut.done_.job = S.t; tick(2); out.townOpens = S.tut.ch === 2 && tutOpen('house') && tutOpen('barracks') && tutOpen('horse') && h.gold === g0;
+      out.townOpens = S.tut.ch === 1 && CHAPTERS[1].name === 'Your town' && tutOpen('charter') && !tutOpen('house') && !tutOpen('job') && h.gold === g0 && h.crystals === c0 + 1;
+      out.landSideGoals = ['shrine', 'rest', 'discover', 'map'].every(id => tutOpen(id) && tutGoal(id).side) && !S.tut.open.barracks;
+      // the land goals never gate the chapter; every town goal is needed
+      for (const id of ['talent', 'dodge', 'rest', 'shrine', 'discover', 'map', 'horse']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
+      tick(2); out.townNeeded = S.tut.ch === 1;
+      const TOWN = ['charter', 'house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest'];
+      // goals appear in context: the next town goal only once the one before is done
+      out.houseWaitsForCharter = !tutOpen('house'); S.tut.done_.charter = S.t; tick(2); out.houseAfterCharter = tutOpen('house') && !tutOpen('rent');
+      // the stuck loan: none before 180 s without progress, then once, for the cheapest building goal's gap (the house)
+      h.gold = 0; S.tut.lastProgress = S.t; S.t += 170; tick(); const early = h.gold === 0;
+      S.t += 20; tick(); const lent = h.gold === C.COST.house;
+      h.gold = 0; S.t += 400; tick(); out.stuckLoan = early && lent && h.gold === 0;
+      for (const id of TOWN) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
+      tick(2); out.giantOpens = S.tut.ch === 2 && tutOpen('chain') && tutOpen('barracks') && h.gold === 0;
       // goals appear in context: the soldier goal only once a barracks stands
       out.soldierWaits = !tutOpen('soldier');
-      // the stuck loan: none before 180 s without progress, then once, for the cheapest building goal's gap
-      h.gold = 0; S.tut.lastProgress = S.t; S.t += 170; tick(); const early = h.gold === 0;
-      S.t += 20; tick(); const lent = h.gold === Math.min(C.COST.house, C.COST.barracks, C.HORSE_COST);
-      h.gold = 0; S.t += 400; tick(); out.stuckLoan = early && lent && h.gold === 0;
-      // the giant is last: chains closed to rival towns and waves held before Your town, then open in The giant
-      const S2 = day(4); S2.t = 300; tick(120); out.wavesHeld = S2.tut.ch < 2 && (S2.waves || []).every(w => w.n === 0);
+      // the giant is last: chains closed to rival towns and waves held through Your town (however long), then open in The giant
+      const S2 = day(4); S2.t = 500; tick(120); out.wavesHeld = S2.tut.ch < 2 && (S2.waves || []).every(w => w.n === 0);
       S2.humans[3].horn = 1; out.chainsShut = !chainsOpen();
-      S2.tut.ch = 3; out.chainsOpenLate = chainsOpen();
+      S2.tut.ch = 2; out.chainsOpenLate = chainsOpen();
       // the knee ends the day; Skip ends it too
       for (const id of ['chain', 'climb', 'knee']) { S2.tut.open[id] = S2.t; } S2.tut.done_.knee = S2.t; tick(2); out.kneeEnds = !tutActive() && save.firstDay === 1;
       const S3 = day(5); tick(); tutFinish(); out.skip = !tutActive() && save.firstDay === 1;
@@ -51,24 +58,40 @@ const {chromium} = require('playwright');
     console.log(Object.keys(r).length + ' first-day rule checks passed');
     if (process.argv.includes('--quick')) { assert.deepEqual(errors, []); return; }
 
-    // the drawn-cues player
-    const runPlay = (seeds, usePointer) => page.evaluate(([seeds, usePointer]) => {
-      const res = [], dbg = [], process_debug = seeds.length === 1;
+    // the drawn-cues player (2026-12-01: adapted to the town chapter). It follows the light (the tracked goal's mark), reads
+    // what the journal, the build menu (tabs, greyed items and their reasons), the placement overlay and the overseer show,
+    // and builds through the real flow: Build menu, tab, item, then X at the ghost. When the ghost's spot is refused it
+    // walks to the nearest green cell of the overlay. Materials it lacks it buys at its bazaar, as the menu offers.
+    // After the day, autoplay takes the hero and the match runs on until the giant wakes.
+    const runPlay = (seeds, usePointer, debug) => page.evaluate(([seeds, usePointer, debug]) => {
+      const res = [], dbg = debug ? [] : null;
       for (const seed of seeds) {
         save.firstDay = 0; save.noFly = 1; start('human', seed, true); closeMenu(); const S = __col.S; S.headless = true; const h = S.you;
-        const town = S.towns[h.town]; let wander = null, cycledT = -1e9, lastP = 0, gap = 0, prog = S.t, share = {walk: 0, fight: 0, place: 0, town: 0, idle: 0}, px = h.x, py = h.y, loans = 0;
+        const town = S.towns[h.town]; let wander = null, prog = S.t, gap = 0, gapTown = 0, loans = 0, ch1At = null, ch2At = null, raidsEarly = [], spotFor = {}, bought = {wood: 0, stone: 0};
+        const sr0 = startRaid; startRaid = function (t, msg) { if (tutChapter() < 2 && t && t.i === h.town) raidsEarly.push(Math.round(S.t) + ' ' + String(msg).slice(0, 40)); return sr0.apply(this, arguments); };
         const menuPick = re => { const it = menu && menu.items.find(i => re.test(i.label) && !i.why); if (it) it.act(); closeMenu(); return !!it; };
         const goTo = p => { h.tx = p.x; h.ty = p.y; };
-        const of = tutFinish; let who = ''; tutFinish = function () { who = new Error().stack.split('\n').slice(1, 5).join(' / '); return of(); };
-        while (tutActive() && S.t < 2400 && !S.over) {
+        const KIND = {house: 'house', woodcutter: 'woodcutter', well: 'well', farm: 'farm', granary: 'granary', bazaar: 'market', carpenter: 'carpenter', barracks: 'barracks'};
+        const has = k => S.builds.some(b => b.k === k && b.town === h.town && b.hp !== 0) || (h.job && h.job.k === k) || (h.order && h.order.k === k);
+        const matWhy = w => /more (wood|stone)|wood|stone/.test(w || '') && !/gold/.test(w || '');
+        while (tutActive() && S.t < 3600 && !S.over) {
           if (h.dead) { __col.step(30); continue; }
           if (h.picks > 0) takeTalent(h, talentChoices(h)[0]);
           if (tutOpen('map')) S.tut.mapOpened = true;
+          const tr = usePointer ? tutTracked() : null, kind = tr && KIND[tr.id];
           const inTown = townAt(h) === town;
           if (inTown) {
+            if (tutOpen('charter')) { openTown(town, 'Board'); menuPick(/^New quest · A town of our own/); }
             if (tutJob()) { openTown(town, 'Board'); menuPick(/^Task · Slay 3/); }
             if (h.quest && h.quest.done) { openTown(town, 'Board'); menuPick(/^Claim/); }
-            if (tutOpen('horse') && !h.horse && h.gold >= C.HORSE_COST) { openTown(town, 'Shop'); menuPick(/^Horse/); }
+            const spare = h.gold - Math.max(0, ...tutGoals().filter(g => g.cost && g.ch === 1 && !g.side).map(g => g.cost()));
+            if (tutOpen('horse') && !h.horse && spare >= C.HORSE_COST) { openTown(town, 'Shop'); menuPick(/^Horse/); }
+          }
+          // materials the greyed build item or the goal's hint names, bought at your bazaar (the Hall offers them once it stands)
+          if (civicOn(town, 'market')) {
+            const w = kind && !has(kind) ? canBuild(h, kind) : '', st = stockOf(town, 'stone'), wd = stockOf(town, 'wood');
+            const want = matWhy(w) ? (/stone/.test(w) ? 'stone' : 'wood') : tr && tr.id === 'villa' && st < 40 ? 'stone' : tr && (tr.id === 'grow' || tr.id === 'villa' || tr.id === 'furniture') && wd < 25 ? 'wood' : null;
+            if (want) { openTown(town, 'Hall'); if (menuPick(new RegExp('^Buy ' + C.BUY_N + ' ' + want))) bought[want] += C.BUY_N; }
           }
           if (h.horse && !h.riding && !h.rodeOnce) toggleRide(h);
           const foe = S.monsters.filter(m => Math.hypot(m.x - h.x, m.y - h.y) < m.r + 45 && (m.tut || !m.camp)).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
@@ -79,49 +102,69 @@ const {chromium} = require('playwright');
             const pn = poiNear(h), act = pn && poiAct(h), want = pn && (pn.k === 'shrine' && tutOpen('shrine') || (pn.k === 'spring' || pn.k === 'stones') && tutOpen('rest') || pn.k === 'herb' && h.hp < h.max * .6);
             if (act && !act.why && want) { usePoi(h, pn); closeMenu(); did = true; }
           }
-          if (!did && tutOpen('house') && h.gold >= C.COST.house) { const p = tutGoal('house').target(h); if (Math.hypot(p.x - h.x, p.y - h.y) < 30) { build(h, 'house'); did = true; } }
-          if (!did && tutOpen('barracks') && h.gold >= C.COST.barracks) { const p = tutGoal('barracks').target(h); if (Math.hypot(p.x - h.x, p.y - h.y) < 30) { build(h, 'barracks'); did = true; } }
-          // houses grow by themselves now (RULE 21, 2026-11-30; the old paid raise is gone). The house goal needs a well, a granary
-          // and a bazaar the player has not built, and the chapter needs any 4 of its 5 goals, so when the light points at the
-          // waiting house the player moves it on (N), as a person would
-          if (usePointer && tutOpen('raise') && (tutTracked() || {}).id === 'raise' && S.t - cycledT > 30) { tutCycle(); cycledT = S.t; }
+          // look over your town and tap your house; ask the overseer: both from the town view
+          if (!did && tr && tr.id === 'look' && h.mode === 'ground') { toggleTownView(); const b = tr.target(h); townView.x = b.x; townView.y = b.y; inspectAt(townView); closeMenu(); toggleTownView(); did = true; }
+          if (!did && tr && tr.id === 'overseer' && h.mode === 'ground') { toggleTownView(); openOverseer(); closeMenu(); toggleTownView(); did = true; }
+          // a building goal: at the mark, through the menu and the ghost
+          if (!did && kind && !has(kind) && h.mode === 'ground' && !h.job) {
+            const p = spotFor[tr.id] || tr.target(h);
+            if (Math.hypot(p.x - h.x, p.y - h.y) < 60 && h.tx == null) {
+              const why = canBuild(h, kind);
+              if (!why) { openBuild(buildTabOf(kind)); const it = menu.items.find(i => !i.tab && i.label.toLowerCase().startsWith(bName({k: kind}).toLowerCase() + ' –')); if (it && !it.why) { it.act(); humanAct(h, 'X'); } closeMenu(); did = true; }
+              else if (!/gold|wood|stone|food|Finish/.test(why)) { startPlacing(h, kind); const c = placeCells(h, kind).filter(c => c.ok).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; cancelPlacing(h, true); if (c) spotFor[tr.id] = {x: c.x, y: c.y}; }
+            }
+          }
           if (!did && bar && Math.hypot(bar.x - h.x, bar.y - h.y) < 120) { if (tutOpen('soldier') && h.gold >= ARMY.SOLDIER) { openBarracks(bar); menuPick(/^Train a soldier/); } if (tutOpen('order') && trainedCount(bar)) { openBarracks(bar); menuPick(/^Defend giant/); } }
           if (!did && tutOpen('chain') && h.mode === 'ground' && footChain(h)) { humanAct(h, 'A'); did = true; }
           if (!did && tutOpen('climb') && h.mode === 'ground' && nearFoot(h) >= 0) { humanAct(h, 'B'); did = true; }
           S.autoplay = h.mode === 'climb';
-          if (!did && h.mode === 'ground' && !h.job) {
-            // where to go: the tracked mark (if the pointer is used), else a landmark light, else a visible crystal or beast to earn from, else wander
-            const tr = usePointer ? tutTracked() : null, tg = tr && tr.target(h);
+          if (!did && h.mode === 'ground' && !h.job && !h.order) {
+            // where to go: the tracked mark (unless it costs more than you have), else a landmark light, else a visible crystal or beast to earn from, else wander
+            const tg = tr && (spotFor[tr.id] || tr.target(h));
             const lm = tutLandmarks().sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
             const cr = S.crystals.filter(c => Math.hypot(c.x - h.x, c.y - h.y) < 900).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
-            const need = tutGoals().some(g => g.cost && h.gold < g.cost());
+            const need = tutGoals().some(g => g.cost && !g.side && h.gold < g.cost());
             const prey = need && S.monsters.filter(m => !m.camp && !m.elite && m.kind !== 'troll' && Math.hypot(m.x - h.x, m.y - h.y) < 1500).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
             if (packCount(h) >= packCap(h) - 1 || h.hp < h.max * .35) goTo(town);
             else if (tg && !(tr.cost && h.gold < tr.cost())) goTo(tg);
-            else if (tutOpen('shrine') && placeSeen(h, ['shrine'])) goTo(placeSeen(h, ['shrine'])); else if (tutOpen('rest') && placeSeen(h, ['spring', 'stones'])) goTo(placeSeen(h, ['spring', 'stones']));
-            else if (lm) goTo(lm); else if (cr) goTo(cr); else if (prey) goTo(prey);
-            else if (!usePointer && (tutOpen('job') || h.quest)) goTo(h.quest && !h.quest.done ? tutWolfNear(h) : town);
+            else if (cr) goTo(cr); else if (prey) goTo(prey);
+            else if (lm) goTo(lm);
+            else if (tg) goTo(tg);
             else { if (!wander || Math.hypot(wander.x - h.x, wander.y - h.y) < 60) wander = {x: town.x + Math.cos(S.t) * 1800, y: town.y + Math.sin(S.t) * 1800}; goTo(wander); }
           }
           __col.step(15);
-          if (S.tut && S.tut.lastProgress !== prog) { gap = Math.max(gap, S.tut.lastProgress - prog); prog = S.tut.lastProgress; }
+          if (dbg && S.t % 20 < .26) dbg.push(Math.round(S.t) + ' tr ' + (tr && tr.id) + ' @' + Math.round(h.x) + ',' + Math.round(h.y) + ' tx ' + Math.round(h.tx || 0) + ',' + Math.round(h.ty || 0) + ' gold ' + h.gold + ' job ' + (h.job && h.job.k) + ' order ' + (h.order && h.order.k) + ' placing ' + h.placing + ' mode ' + h.mode + ' why ' + (kind && canBuild(h, kind)));
+          if (S.tut.ch >= 1 && ch1At == null) ch1At = S.t;
+          if (S.tut.ch >= 2 && ch2At == null) ch2At = S.t;
+          if (S.tut && S.tut.lastProgress !== prog) { const d = S.tut.lastProgress - prog; gap = Math.max(gap, d); if (S.tut.ch <= 1 || ch2At === S.t) gapTown = Math.max(gapTown, d); prog = S.tut.lastProgress; }
           loans = Object.keys((S.tut && S.tut.lent) || {}).length;
-          if (S.t >= 180 && S.t < 480) { const mv = Math.hypot(h.x - px, h.y - py) > 1, f = S.monsters.some(m => Math.hypot(m.x - h.x, m.y - h.y) < 250), pl = (S.pois || []).some(p => Math.hypot(p.x - h.x, p.y - h.y) < 160); share[townAt(h) ? 'town' : f ? 'fight' : pl ? 'place' : mv ? 'walk' : 'idle']++; }
-          px = h.x; py = h.y;
-          if (process_debug && Math.floor(S.t) % 30 === 0 && S.t % 1 < .26) dbg.push(Math.round(S.t) + ' @' + Math.round(h.x) + ',' + Math.round(h.y) + ' tx ' + Math.round(h.tx || 0) + ',' + Math.round(h.ty || 0) + ' lm ' + tutLandmarks().length + ' tr ' + (tutTracked() || {}).id + ' mode ' + h.mode + ' job ' + (h.job && h.job.k) + ' hp ' + Math.round(h.hp) + ' over ' + !!S.over + ' goals ' + tutGoals().map(g => g.id).join('/'));
         }
-        S.autoplay = false; tutFinish = of;
-        const tot = Object.values(share).reduce((a, b) => a + b, 0) || 1;
-        res.push({seed, who: who.slice(0, 300), done: Object.entries(S.tut.done_).map(([k, v]) => k + '@' + Math.round(v)).join(' '), finished: !tutActive(), minutes: Math.round(S.t / 6) / 10, longestGapMin: Math.round(Math.max(gap, S.t - prog) / 6) / 10, loans, lvl: h.lvl, min3to8: Object.fromEntries(Object.entries(share).map(([k, v]) => [k, Math.round(v / tot * 100)]))});
+        const dayEnd = S.t, finished = !tutActive(), done = Object.entries(S.tut.done_).map(([k, v]) => k + '@' + Math.round(v)).join(' '), open = tutGoals().map(g => g.id).join('/');
+        if (ch2At == null) gapTown = Math.max(gapTown, S.t - prog);
+        // the rest of the match on autoplay, until the giant wakes
+        S.autoplay = true; let wake = S.g.awake ? S.t : null;
+        while (wake == null && S.t < 5400 && !S.over) { __col.step(150); if (S.g.awake) wake = S.t; }
+        S.autoplay = false; startRaid = sr0;
+        const m = v => v == null ? null : Math.round(v / 6) / 10;
+        res.push({seed, finished, townChapterMin: ch2At == null ? null : m(ch2At - ch1At), townDoneAtMin: m(ch2At), dayMin: m(dayEnd), longestGapTownMin: m(gapTown), longestGapMin: m(Math.max(gap, finished ? 0 : dayEnd - prog)), loans, raidsBeforeGiantChapter: raidsEarly, bought, giantWakesMin: m(wake), over: S.over ? S.over.text : null, open, done});
       }
-      return process_debug ? res.concat(dbg) : res;
-    }, [seeds, usePointer]);
+      return dbg ? res.concat(dbg) : res;
+    }, [seeds, usePointer, debug]);
+    // a full autoplay match with the guided day on: autoplay plays the hero from the start
+    const runAuto = seeds => page.evaluate(seeds => seeds.map(seed => {
+      save.firstDay = 0; save.noFly = 1; start('human', seed, true); closeMenu(); const S = __col.S; S.headless = true; S.autoplay = true;
+      let wake = null, ch2 = null; while (wake == null && S.t < 5400 && !S.over) { __col.step(150); if (ch2 == null && tutChapter() >= 2) ch2 = S.t; if (S.g.awake) wake = S.t; }
+      const m = v => v == null ? null : Math.round(v / 6) / 10;
+      return {seed, giantWakesMin: m(wake), chapterAtWake: tutChapter(), townChapterDoneMin: m(ch2), dayDone: !tutActive()};
+    }), seeds);
     const seeds = process.argv.includes('--one') ? [11] : [11, 12, 13];
-    const play = await runPlay(seeds, true);
-    console.log('pointer on:', JSON.stringify(play.filter(x => typeof x === 'object').map(({who, ...x}) => x)));
-    const off = await runPlay(seeds, false);
-    console.log('pointer off:', JSON.stringify(off.filter(x => typeof x === 'object').map(({who, ...x}) => x)));
-    for (const p of play.filter(x => typeof x === 'object')) assert.ok(p.finished, 'seed ' + p.seed + ' finishes the first day');
+    const play = await runPlay(seeds, true, !!process.env.FD_DEBUG);
+    for (const d of play.filter(x => typeof x === 'string')) console.log(d);
+    play.splice(0, play.length, ...play.filter(x => typeof x === 'object'));
+    for (const p of play) console.log('drawn-cues player:', JSON.stringify(p));
+    if (process.argv.includes('--auto')) console.log('autoplay with the guided day:', JSON.stringify(await runAuto(seeds)));
+    for (const p of play) assert.ok(p.townChapterMin != null, 'seed ' + p.seed + ' finishes the town chapter');
+    for (const p of play) assert.ok(p.finished, 'seed ' + p.seed + ' finishes the first day');
     assert.deepEqual(errors, []);
     console.log('first-day playthroughs finished on ' + play.length + ' seeds');
   } finally { await browser.close(); }

@@ -20,3 +20,5 @@ g3Update=(f=>function(){const now=performance.now(),saved=[];
   cm.updateMatrixWorld()}}
 // from rpg/economy.js: stockpiles, villagers at work and the materials on every building
 wireEconomy();
+// from rpg/labour.js: placing a building with its ghost and overlay (outermost, so it wins over the town view's buttons)
+wirePlacing();

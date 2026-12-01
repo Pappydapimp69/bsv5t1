@@ -101,3 +101,33 @@ function spotNotes(h){const own=S.builds.filter(b=>b.town===h.town&&b.hp!==0),d=
   const water=d('well')<=C.WELL_R,food=d('market')<=C.BAZAAR_R,home=Math.min(d('house'),(t=>t?dist(t,h):1e9)(nearestOwn(h.town,h.x,h.y)));
   return{house:(water?'water ✓':'no well reaches here')+', '+(food?'food ✓':'no bazaar reaches here'),work:home>C.HIRE_R?'no homes within '+C.HIRE_R+' paces: nobody would work here':'nearest home '+Math.round(home)+' paces'+(home>C.NEAR_R?': far from homes, workers commute':' (no commute penalty)')}}
 function payMat(h,q){if(!q||!q.mat)return;const t=firstTown(h.town)||nearestOwn(h.town,h.x,h.y);if(t){giveStock(t,q.mat.k,q.mat.n);if(h.you)toast('+'+q.mat.n+' '+q.mat.k+' to '+t.name+'\u2019s stockpile.')}}
+// ---- placing a building (owner, 2026-12-01): choose it in the Build menu, walk (or pan the town view) with its ghost, and press
+// X again to build there; B cancels. Inside your settlement's limits a coloured overlay shows where it can go (green) and
+// where not (red), and the ghost shows its reach (a well's or bazaar's service ring, a workplace's 1000 paces to homes).
+function placeSpot(h){return townView?{x:townView.x,y:townView.y}:{x:h.x,y:h.y}}
+function canBuildAt(h,k,x,y){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k)}finally{h.x=hx;h.y=hy}}
+function startPlacing(h,k){if(!h||h.dead)return;h.placing=k;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
+  toast(bName({k})+': '+(townView?'pan the view':'walk')+' to a green spot and press '+(device==='pad'?'X':'L')+' to build; '+(device==='pad'?'B':'K')+' cancels.')}
+function cancelPlacing(h,quiet){if(!h||!h.placing)return;h.placing=null;placeGrid=null;if(!quiet)toast('Building cancelled.')}
+function confirmPlacing(h){const k=h.placing;if(!k)return false;const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y);if(why){sayTo(h,why);sfx('warn',true);return true}
+  if(build(h,k)){h.placing=null;placeGrid=null}return true}
+const placeReach=k=>k==='well'?C.WELL_R:k==='market'?C.BAZAAR_R:C.JOBS[k]?C.NEAR_R:0;
+// the overlay: cells of 80 paces over the settlement, each tested with canBuild at its centre, refreshed every half second
+let placeGrid=null;
+function placeCells(h,k){const p=placeSpot(h),t=nearestOwn(h.town,p.x,p.y);if(!t)return[];
+  if(placeGrid&&placeGrid.k===k&&placeGrid.t===t&&performance.now()-placeGrid.at<500)return placeGrid.cells;
+  const R=Math.min(1800,ringR(t)),c=80,cells=[];for(let x=t.x-R;x<=t.x+R;x+=c)for(let y=t.y-R;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;
+    const why=canBuildAt(h,k,x,y);cells.push({x,y,ok:!why||/gold|wood|stone|food|crystal|Finish/.test(why)})}
+  placeGrid={k,t,at:performance.now(),cells};return cells}
+function placeOverlay(p3){const h=S&&S.you;if(!h||!h.placing||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;const k=h.placing,c=40;
+  for(const q of placeCells(h,k)){const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;
+    ctx.fillStyle=q.ok?'rgba(110,255,150,.30)':'rgba(255,70,60,.34)';ctx.strokeStyle=q.ok?'rgba(200,255,210,.35)':'rgba(255,170,160,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.closePath();ctx.fill();ctx.stroke()}
+  const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y),col=why?'rgba(235,90,80,.95)':'rgba(120,230,130,.95)';rangeRing(p.x,p.y,34,col,3);rangeRing(p.x,p.y,40,col,1.5);
+  const r=placeReach(k);if(r)rangeRing(p.x,p.y,r,k==='well'?'rgba(110,170,235,.85)':k==='market'?'rgba(235,180,70,.85)':'rgba(235,235,225,.5)',2);
+  const q=p3(p.x,p.y,40);if(q){ctx.font=(12*UI)+'px sans-serif';ctx.textAlign='center';ctx.fillStyle=col;ctx.fillText(bName({k})+(why?': '+why:': build here'),q.x,q.y-10*UI)}}
+function wirePlacing(){
+  {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(h&&h===S.you&&h.placing&&!h.job&&c))return c;const p=placeSpot(h),why=canBuildAt(h,h.placing,p.x,p.y);
+    return{...c,X:{l:'Place '+bName({k:h.placing}),why,sub:'Build here'},B:{l:'Cancel',why:null,sub:'Stop placing'}}}}
+  {const ha0=humanAct;humanAct=function(h,slot){if(h&&h===S.you&&h.placing&&!h.job){if(slot==='X')return confirmPlacing(h);if(slot==='B'){cancelPlacing(h);return true}}return ha0.apply(this,arguments)}}
+  {const r0=ringsShown;ringsShown=function(){return r0()||!!(S&&S.you&&S.you.placing)}}
+  {const e0=econRings;econRings=function(){e0.apply(this,arguments);try{placeOverlay(typeof p3==='function'?p3:null)}catch(e){}}}}

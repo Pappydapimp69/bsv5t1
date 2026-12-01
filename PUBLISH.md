@@ -9,7 +9,7 @@ the owner can make.
 | 1 | The page loads with no script errors; human and giant roles start | `node tests/load.js` | passes on every commit today |
 | 2 | Phone (360x740, touch and keys): HUD zones do not overlap | `tests/load.js` (RULES 6) | passes |
 | 3 | Every suite passes against today's rules (RULES 26-30) | `node tests/<name>.js` for each file in tests/ | **open**: barracks, economy, firstday and fingerprint fail on intended changes; an independent tester is updating them |
-| 4 | A match fits: the giant wakes well before dusk on the guided first day | `node tools/fullmatch.js SEED SLACK` (colossus-playtest skill) | 6:30-13:58 of 25:00 in 5 runs; every match reached a dusk verdict |
+| 4 | A match fits: the giant wakes well before dusk on the guided first day | `node tools/fullmatch.js SEED SLACK` (colossus-playtest skill) | at 0-90 s a goal, 11 runs: giant awake 6:30-14:32 of 25:00 (the town chapter gives way at 10:00); every match reached a dusk verdict |
 | 5 | First-time players finish one match per role and can say which path won and why (VISION "Done") | Owner and 2-3 first-time players; each sends their First day log (Pause, First day log, Copy) | **open: owner** |
 | 6 | Speed on a phone | the placement overlay peaks at 0.9 ms a frame on a desktop (was 7.4 ms); no phone measured yet | **open**: one real phone run |
 

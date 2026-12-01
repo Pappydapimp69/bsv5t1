@@ -85,7 +85,9 @@ dusk with a verdict (four won). The 30 s is a guess; the first-day log (Pause, F
   by one host.
 - ~~On the guided first day the giant wakes about 3.5 minutes before dusk.~~ Since the town-first first day
   (2026-12-01) it wakes at 6:30–13:58 in bot-finished matches at up to 30 s a goal (see Measured). Slower players
-  (45-90 s a goal) woke it at 15:30, at 21:53 or never; since then the town chapter gives way at 10:00.
+  (45-90 s a goal) woke it at 15:30, at 21:53 or never; since then the town chapter gives way at 10:00, and at 60 and
+  90 s a goal (seeds 3, 11, 22, commit 252e9d8) the giant woke at 12:05-14:32 in all six; every match reached a dusk
+  verdict (2 of 6 won: the three 60 s runs lost to Brindle, a balance question to look at).
   Recheck with the first-day logs of real players.
 - Whether a match still chained at dusk should end there or roll on.
 - Whether the town's wood and stone should pay for work on the body. Today gold is the only link.

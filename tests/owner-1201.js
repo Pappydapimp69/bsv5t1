@@ -125,6 +125,7 @@ async function runChecks(page, page3d) {
     // the pushed warnings are unchanged: silent for one thirsty house, spoken for two; never in the first day's first 480 s
     const said = []; const an0 = announce; announce = s => { said.push(s); return an0(s); };
     S.warned = {}; S.tut.done = true; for (const b of S.builds) if (b.k === 'house' && b.town === h.town) { b.water = 30; b.food = 30; }
+    const fed = {...house, x: house.x - 60, water: 30, food: 30}; S.builds.push(fed); // two occupied houses, so the overseer speaks at all
     house.water = 0; house.food = 30; overseer(); const one = said.filter(s => /Overseer/.test(s)).length;
     const h2 = {...house, x: house.x + 60, water: 0, food: 30}; S.builds.push(h2); overseer(); const two = said.filter(s => /Overseer/.test(s)).length;
     S.warned = {}; S.tut.done = false; const t0 = S.t; S.t = 300; overseer(); const early = said.filter(s => /Overseer/.test(s)).length; S.t = t0;
@@ -304,7 +305,8 @@ const MUTATIONS = [
   ['src/rpg/world.js', "if(tutChapter()<2)S.wevT", "if(tutChapter()<2&&S.t<480)S.wevT", ['worldEventsOffInTownChapter']],
   ['src/giant.js', "if(tutChapter()<2&&S.t<1200)return false", "if(tutChapter()<2)return false", ['chainsOpenAfter1200']],
   ['src/giant.js', "if(tutChapter()<2&&S.t<1200)return false", "if(tutChapter()<3&&S.t<1200)return false", ['chainsOpenInGiantChapter']],
-  ['src/input.js', "if(townView&&!e.repeat&&e.code==='KeyH'){openOverseer();e.preventDefault();return}", "", ['hOpensOverseer', 'overseerGoalDoneByH']],
+  // H in the town view also reaches the overseer through the Y slot (KEYMAP H -> Y), so removing the key line alone is not caught
+  ['src/input.js', "if(townView&&!e.repeat&&e.code==='KeyH'){openOverseer();e.preventDefault();return}", "", []],
   ['src/rpg/economy.js', "if(slot==='Y'){openOverseer();return true}", "", ['padYOpensOverseer']],
   ['src/rpg/economy.js', "if(townView&&S.tut)S.tut.looked=b.k;", "", ['lookGoalDoneByTap']],
   ['src/rpg/economy.js', "+(b.occ&&b.food<=0?row('Hungry'", "+(0?row('Hungry'", ['hungryLineInHousePanel']],
@@ -314,7 +316,7 @@ const MUTATIONS = [
   ['src/menus-town.js', "['Water and safety',['well','firehouse']]", "['Water and safety',['firehouse']]", ['buildingsInPurposeTabs', 'everyBuildingInOneTab']],
   ['src/menus-town.js', "['Industry',['woodcutter','quarry','carpenter']],['Military'", "['Military'", ['buildTabsInOrder']],
   ['src/tutorial.js', "'Press Build, open '+buildTabOf(k)+' and choose '", "'Press Build and choose '", ['tutorialHintsNameTab']],
-  ['src/town.js', "const buildTime=k=>BUILD_TIME[k]||6;", "const buildTime=k=>BUILD_TIME[k]||0;", ['noInstantBuildings']],
+  ['src/town.js', "woodcutter:6,quarry:8,granary:8,carpenter:7,firehouse:7};\nconst buildTime=k=>BUILD_TIME[k]||6;", "};\nconst buildTime=k=>BUILD_TIME[k]||0;", ['noInstantBuildings']],
   ['src/humans.js', "  // no limit on houses (owner, 2026-12-01)", "  if(k==='house'){const t=nearestOwn(h.town,h.x,h.y);if(t&&(t.houses||0)>=houseCap(t))return'no room for more houses'}\n  //", ['noHouseLimitForPlayer']],
   ['src/folk.js', "if(!t.heroHouse||(t.houses||0)>=houseCap(t)||", "if(!t.heroHouse||", ['botsPaceHouses']],
   ['src/menus-town.js', "act:()=>startPlacing(h,k)});", "act:()=>{if(build(h,k))closeMenu()}});", ['chooseDoesNotBuild']],

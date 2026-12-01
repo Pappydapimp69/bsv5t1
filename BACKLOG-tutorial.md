@@ -24,7 +24,7 @@ Commits on z2colossus: e56b925 tutorial, overseer helper, quest pay; 33b778f bui
 41a5cf6 no house limit + RULES 26-30; 0afee66 placement mode; b0975a1 workers at resources + 3D poses; 1297041
 woodcutter lesson near trees; ed8dbef 2D tools; d100620 hints mention placing; c87af54 villa marker; 1ecb134 house
 name; 1d375d2 Quarry no longer greyed out away from an outcrop (tester 1 found it).
-Testing: tester 1 on 0afee66 (before the worker changes) still running, no report yet; tester 2 on 1d375d2.
+Testing: tester 1 on 0afee66 (before the worker changes) still running, no report yet; a second tester for the later commits (workers, poses, quarry fix) was not started, because creating a session asks the owner for approval.
 Own checks: tests/load.js on every commit; a menu-driven smoke (Board, placing with X, town view, overseer; wolf
 kills set by script) reached a villa at 211 s (seed 3) and 201 s (seed 22) with no page errors.
 

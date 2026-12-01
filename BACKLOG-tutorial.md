@@ -47,5 +47,5 @@ DESIGN-tutorial.md. Tester session on 0afee66 running (session_016jrUvHp9rJC9ue6
     favour spots near trees).
 14. [done] 2D fallback view draws each workplace's tool (src/view2d.js workTool2d).
 15. Report to the owner (through /z2), then ask whether to copy the batch to the live colossus page.
-16. Town spire cube over a villa roof (REPORT-town-pharaoh.md "still open"): the cube is the spire top at the town
+16. [done: the house marker cube in drawHouse sat inside the villa roof at z+38; now z+62] Town spire cube over a villa roof (REPORT-town-pharaoh.md "still open"): the cube is the spire top at the town
     centre (src/render3d.js:252); needs a reproduction (where the villa stood) before a fix.

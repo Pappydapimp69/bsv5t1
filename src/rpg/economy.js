@@ -391,7 +391,8 @@ function drawHouse(b,z,B,RF,col){const L=lv(b),x=b.x,y=b.y;houseInit(b);
     const ST='#e4ded0',ST2='#cfc6b2';B(x-8,y,z+18,32,36,36,ST);B(x+16,y+8,z+12,22,24,18,ST2);RF(x-8,y,z+42,24,14,'#b0563a');B(x+16,y+8,z+25,24,3,20,'#b0563a');
     for(const dx of[-16,0])XC(x+dx,y+21,z+12,2.4,24,'#f2eee4');B(x-8,y+21,z+25,26,3,6,'#f2eee4');for(const[dx,dy,w,d]of[[10,-22,30,3],[26,-12,3,22]])B(x+dx,y+dy,z+5,w,10,d,ST2);
     XC(x+20,y-8,z+16,2,32,'#8a6a44');XD(x+20,y-8,z+32,11,7,'#4f7a3a');B(x-8,y+18.5,z+8,9,16,2,DOOR)}
-  B(x,y,z+(L===1?24:L===2?42:38),6,6,6,col);
+  // the town-colour marker floats clear above the roof (it sat inside the villa's roof, REPORT-town-pharaoh.md)
+  if(L>=3)B(x-8,y,z+62,6,6,6,col);else B(x,y,z+(L===1?24:42),6,6,6,col);
   const sh=houseShows(b);for(let i=0;i<sh.jars;i++)XC(x-12+i*7,y+17,z+4,3,8,'#6f8ea8');if(sh.basket)XD(x+10,y+17,z,5,sh.basket,'#e0bc48')}
 // what a house shows by its door: water jars (two when over half full) and a grain basket sized by its food
 function houseShows(b){houseInit(b);return{jars:b.water>0?(b.water>houseMax(b)*.5?2:1):0,basket:b.food>0?(b.food>houseMax(b)*.5?6:3.5):0}}

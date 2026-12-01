@@ -5,7 +5,7 @@
 // Run: node tests/owner-1201.js            (every check)
 //      node tests/owner-1201.js --mutate   (also breaks the code on purpose, once per check group, and confirms the
 //                                           matching checks fail; the broken copies live in a temp folder;
-//                                           --only=<text> runs only the breaks whose text or check names match)
+//                                           --only=<text>[|<text>...] runs only the breaks whose text or check names match)
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -13,6 +13,8 @@ const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 const {chromium} = require('playwright');
 const ROOT = path.resolve(__dirname, '..');
+// checks a tester judged to find a bug (reported, not weakened); still failures, listed apart in the summary
+const KNOWN_BUGS = ['eldersBringGoldAndMaterialsTogether'];
 
 // ---- the checks. Each returns {name: true|false}; a false is a broken rule. Notes go in out._notes.
 async function runChecks(page, page3d) {
@@ -59,22 +61,70 @@ async function runChecks(page, page3d) {
     // barracks, soldier, order optional: the knee ends the day without them
     S.tut.done_.chain = S.t; secs(.2); S.tut.done_.climb = S.t; secs(.2); S.tut.done_.knee = S.t; secs(.2);
     o.barracksOptional = !tutActive() && !S.tut.done_.barracks;
-    // the town chapter is required: everything but one town goal does not open the giant chapter
+    // the town chapter is required until 10:00 of the match (C.TUT_TOWN_EXIT, intent changed 2026-12-01 on 252e9d8): with
+    // every town goal but one done, chapter 1 stays open up to then; at 10:00 the giant chapter opens and the town goals
+    // left stay in the journal as optional ones
     S = day(4); h = S.you; secs(.2); h.crystals += 1; secs(.2);
     for (const id of TOWN.concat('harvest', LAND)) if (id !== 'villa') { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
-    secs(.5); o.townChapterRequired = S.tut.ch === 1;
-    // waves and world events stay off for chapters 0-1, however long they take; chains closed before chapter 2 until 1200 s
+    secs(.5); const stillTown = S.tut.ch === 1;
+    // waves, world events and the wealth raid on your town stay off while chapter 1 runs (here 6:00 to 9:50, past the old
+    // 8:00 hold), and the chains stay closed; at 10:00 they come back
     let fired = 0; const we0 = worldEvent; worldEvent = function () { fired++; return we0.apply(this, arguments); };
-    S.t = 900; secs(200);
+    const raids = []; const sr0 = startRaid; startRaid = function (tt) { if (tt && tt.i === h.town) raids.push(Math.round(S.t)); return sr0.apply(this, arguments); };
+    S.t = 360; S.towns[h.town].houses = 4; secs(230);
+    o.townChapterRequired = stillTown && S.tut.ch === 1 && S.t < C.TUT_TOWN_EXIT && C.TUT_TOWN_EXIT === 600;
     o.wavesOffInTownChapter = S.tut.ch === 1 && (S.waves || []).every(w => w.n === 0);
     o.worldEventsOffInTownChapter = fired === 0;
-    worldEvent = we0;
-    // nor does the wealth raid fall on your town in the town chapter (four houses, now that houses are unlimited)
-    S.towns[h.town].houses = 4; const ev0 = S.events.length; secs(3);
-    o.noWealthRaidInTownChapter = S.tut.ch === 1 && !S.events.slice(ev0).some(e => e.k === 'raid');
-    S.humans.find(x => x !== h).horn = 1; S.t = 1100; o.chainsShutBefore1200 = !chainsOpen();
-    S.t = 1300; o.chainsOpenAfter1200 = chainsOpen();
-    S.t = 400; S.tut.ch = 2; o.chainsOpenInGiantChapter = chainsOpen();
+    o.noWealthRaidInTownChapter = S.tut.ch === 1 && raids.length === 0;
+    S.humans.find(x => x !== h).horn = 1; o.chainsShutBefore1200 = S.tut.ch === 1 && !chainsOpen();
+    secs(15);
+    o.giantChapterAt10 = S.tut.ch === 2 && Math.abs((S.tut.exitT || 0) - C.TUT_TOWN_EXIT) < 1 && tutOpen('chain') && tutOpen('barracks');
+    save.qOpen = 1; const jOpen = tutJournal(h); save.qOpen = 0;
+    o.leftTownGoalsStayOptional = tutOpen('villa') && (tutTracked() || {}).id === 'chain' && /class="jg old" data-goal="villa"/.test(jOpen);
+    o.chainsOpenInGiantChapter = chainsOpen();
+    secs(60);
+    o.wavesAndRaidsAfterTownChapter = ((S.waves || []).some(w => w.n > 0) || nightLock()) && raids.length > 0 && raids[0] >= C.TUT_TOWN_EXIT;
+    worldEvent = we0; startRaid = sr0;
+    // the old tail of the rule: in chapter 1 the chains would also open at 1200 s
+    S.tut.ch = 1; S.t = 1300; o.chainsOpenAfter1200 = chainsOpen(); S.tut.ch = 2;
+    // the giant chapter opens at 10:00 even with most of the town undone; a goal finished after that still counts
+    S = day(8); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.t = 595; secs(1); const before10 = S.tut.ch === 1; secs(5);
+    const at10 = S.tut.ch === 2 && tutOpen('charter'); takeQuest(h, 'charter'); secs(.2);
+    o.giantChapterAt10Regardless = before10 && at10 && !!S.tut.done_.charter && S.tut.ch === 2;
+    // a building goal short of wood or stone says what it lacks (journal, collapsed and open); after 3 minutes stuck the
+    // elders bring exactly that into the store, once a chapter (tutMatNeed, T.lentMat)
+    S = day(7); h = S.you; let tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
+    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t;
+    S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1}); secs(.2);
+    const setStock = (k, n) => { for (const u of linked(tw)) u[k] = 0; tw[k] = n; };
+    const strip = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
+    const matNeed = C.RES_COST.woodcutter.stone; setStock('stone', matNeed - 10); h.gold = 999;
+    save.qOpen = 0; const jc = strip(tutJournal(h)); save.qOpen = 1; const jo = strip(tutJournal(h)); save.qOpen = 0;
+    setStock('stone', matNeed); const jEnough = strip(tutJournal(h));
+    o.journalShowsMaterialNeed = (tutTracked() || {}).id === 'woodcutter' && /Build a woodcutter \(need 10 stone\)/.test(jc) && /Build a woodcutter \(need 10 stone\)/.test(jo) && !/\(need/.test(jEnough);
+    o._journalNeed = jc;
+    setStock('stone', matNeed - 10); S.tut.lastProgress = S.t; S.t += 170; secs(.1); const matEarly = stockOf(tw, 'stone') === matNeed - 10;
+    S.t += 15; secs(.1); const matBrought = stockOf(tw, 'stone') === matNeed && (S.tut.lentMat || {})[1] && S.tut.lentMat[1].stone === 10;
+    // (a second 3-minute stall, still before 10:00 so the woodcutter is still the town chapter's goal)
+    setStock('stone', 0); S.tut.lastProgress = S.t; S.t += 200; secs(.1); const matOnce = S.tut.ch === 1 && S.t < C.TUT_TOWN_EXIT && (tutTracked() || {}).id === 'woodcutter' && stockOf(tw, 'stone') === 0;
+    o.eldersBringMaterials = matEarly && matBrought;
+    o.eldersBringMaterialsOnce = matOnce;
+    o._eldersMat = {matEarly, matBrought, matOnce, lentMat: JSON.stringify(S.tut.lentMat || {})};
+    // nothing is brought for a building that already stands, nor when nothing is missing
+    S = day(9); h = S.you; tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
+    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t;
+    S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1});
+    S.builds.push({k: 'woodcutter', x: tw.x - 300, y: tw.y, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, staff: 0, present: 0}); secs(.2);
+    setStock('stone', 0); h.gold = 999; const jBuilt = strip(tutJournal(h)); S.tut.lastProgress = S.t; S.t += 200; secs(.1);
+    o.noMaterialsForStandingBuilding = !/\(need/.test(jBuilt) && stockOf(tw, 'stone') === 0 && !(S.tut.lentMat || {})[1];
+    // (judged a bug) stuck for both gold and stone: after 3 minutes both helps should come; the materials reset the
+    // count, so the gold comes only 3 minutes later
+    S = day(10); h = S.you; tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
+    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t;
+    S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1}); secs(.2);
+    setStock('stone', 0); h.gold = 0; S.tut.lastProgress = S.t; S.t += 185; secs(.1);
+    o.eldersBringGoldAndMaterialsTogether = stockOf(tw, 'stone') === matNeed && h.gold === C.COST.woodcutter;
+    o._eldersBoth = {stone: stockOf(tw, 'stone'), gold: h.gold, lent: JSON.stringify(S.tut.lent), lentMat: JSON.stringify(S.tut.lentMat || {})};
     // the stuck loan: 3 minutes without progress lends the gap to the cheapest open building goal, once a chapter
     S = day(5); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.tut.done_.charter = S.t; secs(.2);
     h.gold = 0; S.tut.lastProgress = S.t; S.t += 170; secs(.1); const early = h.gold === 0;
@@ -288,16 +338,31 @@ async function openGame(browser, root, three) {
 
 // the deliberate breaks: file, text to find (exactly once), replacement, and the checks that must then fail
 const MUTATIONS = [
-  ['src/tutorial.js', "{id:'woodcutter',ch:1,appear:tutAfter('job')", "{id:'woodcutter',ch:1,appear:tutAfter('rent')", ['townGoalsOneAfterAnother']],
+  // (texts updated for later commits: goals carry bk since b8f43ca, the gold loan line has a twin for materials since 252e9d8,
+  // the overlay tests cells in turn since dc00f16, the menu greys with whyNotSpot since 1d375d2)
+  ['src/tutorial.js', "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job')", "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('rent')", ['townGoalsOneAfterAnother']],
   ['src/tutorial.js', "{id:'job',ch:1,appear:tutAfter('rent')", "{id:'job',ch:1,start:true", ['onlyCharterAtFirst']],
   ['src/tutorial.js', "{id:'shrine',ch:1,start:true,side:true", "{id:'shrine',ch:1,start:true", ['landGoalsOpenAsSide', 'landGoalsNeverGate']],
-  ['src/tutorial.js', "{id:'barracks',ch:2,start:true", "{id:'barracks',ch:1,start:true", ['noGiantGoalsInTown']],
+  ['src/tutorial.js', "{id:'barracks',bk:'barracks',ch:2,start:true", "{id:'barracks',bk:'barracks',ch:1,start:true", ['noGiantGoalsInTown']],
   ['src/tutorial.js', "if(T.done_.knee){tutFinish()", "if(T.done_.knee&&T.done_.barracks){tutFinish()", ['barracksOptional']],
   ['src/tutorial.js', "const req=gs.find(g=>", "const req=gs.slice().reverse().find(g=>", ['harvestNeverHoldsLight']],
   ['src/tutorial.js', "{id:'harvest',ch:1,appear:tutAfter('farm')", "{id:'harvest',ch:1,appear:tutAfter('villa')", ['harvestAppearsWithFarm']],
   ['src/tutorial.js', "need:'all',rule:", "need:3,rule:", ['townChapterRequired']],
   ['src/tutorial.js', "S.tut.cardDue=true}", "S.tut.cardDue=true;h.gold+=40}", ['noFreeGoldOrBuildings']],
-  ['src/tutorial.js', "if(S.t-T.lastProgress>180&&", "if(S.t-T.lastProgress>120&&", ['stuckLoanAfter3Min']],
+  ['src/tutorial.js', "if(S.t-T.lastProgress>180&&!T.lent[T.ch])", "if(S.t-T.lastProgress>120&&!T.lent[T.ch])", ['stuckLoanAfter3Min']],
+  // the town chapter's 10:00 limit, the goals left over, the materials in the journal and from the elders (252e9d8)
+  ['src/tutorial.js', "C.TUT_TOWN_EXIT=600;", "C.TUT_TOWN_EXIT=300;", ['townChapterRequired']],
+  ['src/tutorial.js', "if(T.ch===1&&S.t>=C.TUT_TOWN_EXIT&&!T.exitT)", "if(T.ch===1&&S.t>=C.TUT_TOWN_EXIT*2&&!T.exitT)", ['giantChapterAt10', 'giantChapterAt10Regardless', 'wavesAndRaidsAfterTownChapter']],
+  ['src/tutorial.js', "return FIRST_DAY.filter(g=>S.tut.open[g.id]&&!S.tut.done_[g.id])}", "return FIRST_DAY.filter(g=>S.tut.open[g.id]&&!S.tut.done_[g.id]&&(g.ch>=S.tut.ch||g.side))}", ['leftTownGoalsStayOptional', 'giantChapterAt10Regardless']],
+  ['src/tutorial.js', "return m?'(need '+matTxt(m)+')':''}", "return''}", ['journalShowsMaterialNeed']],
+  ['src/tutorial.js', "if(m){const t=firstTown(h.town);for(const k in m)giveStock(t,k,m[k]);", "if(0){const t=firstTown(h.town);for(const k in m)giveStock(t,k,m[k]);", ['eldersBringMaterials']],
+  ['src/tutorial.js', "if(S.t-T.lastProgress>180&&!(T.lentMat||{})[T.ch])", "if(S.t-T.lastProgress>180)", ['eldersBringMaterialsOnce']],
+  ['src/tutorial.js', "if(S.t-T.lastProgress>180&&!(T.lentMat||{})[T.ch])", "if(S.t-T.lastProgress>120&&!(T.lentMat||{})[T.ch])", ['eldersBringMaterials']],
+  ['src/tutorial.js', "m=g&&g.bk&&!tutHas(h,g.bk)?tutMatNeed(h,g.bk):null", "m=g&&g.bk?tutMatNeed(h,g.bk):null", ['noMaterialsForStandingBuilding']],
+  // the three fixes of 96c165e
+  ['src/folk.js', "&&!(S.you&&i===S.you.town&&tutChapter()<2)", "", ['noWealthRaidInTownChapter']],
+  ['src/view2d.js', "try{placeOverlay(proj)}catch(e){}", "", ['overlayDrawnIn2DFallback']],
+  ['src/tutorial.js', "get hint(){return tutBuildHint('barracks',", "get hint(){return'Press Build and choose Barracks.'+(", ['tutorialHintsNameTab']],
   ['src/tutorial.js', "return tutHouses(h).some(b=>b.occ>0)", "return tutHouses(h).length>0", ['houseGoalNeedsSettlers']],
   ['src/tutorial.js', "(crewOf(b)||0)>0)}},", "true)}},", ['woodcutterNeedsWorker']],
   ['src/folk.js', "if(tutChapter()<2){W.next", "if(tutChapter()<2&&S.t<480){W.next", ['wavesOffInTownChapter']],
@@ -322,10 +387,10 @@ const MUTATIONS = [
   ['src/rpg/labour.js', "if(why){sayTo(h,why);sfx('warn',true);return true}\n  if(build(h,k))", "if(build(h,k))", []],
   ['src/input.js', "if(townView&&!e.repeat&&e.code==='KeyL'){if(S.you&&S.you.placing)confirmPlacing(S.you);else openBuild();", "if(townView&&!e.repeat&&e.code==='KeyL'){openBuild();", ['townViewLBuildsAtViewMiddle']],
   ['src/input.js', "else if(townView&&i===2){if(S.you&&S.you.placing)confirmPlacing(S.you);else openBuild()}", "else if(townView&&i===2){openBuild()}", ['padXBuildsInTownView']],
-  ['src/rpg/labour.js', "cells.push({x,y,ok:!why||", "cells.push({x,y,ok:true||", ['overlayGreenWhereBuildable']],
+  ['src/rpg/labour.js', "q.ok=!why||whyNotSpot(why)", "q.ok=true||whyNotSpot(why)", ['overlayGreenWhereBuildable']],
   ['src/rpg/labour.js', "const placeReach=k=>k==='well'?C.WELL_R:", "const placeReach=k=>k==='well'?0:", ['ghostShowsWellReach']],
   ['src/rpg/labour.js', "try{placeOverlay(typeof p3", "try{0&&placeOverlay(typeof p3", ['overlayDrawnIn3D']],
-  ['src/menus-town.js', "why:(w=>w&&/gold|wood|stone|food|crystal|Finish|Only|room for/.test(w)?w:null)(canBuild(h,k,placement))", "why:canBuild(h,k,placement)", ['menuEnabledWhenOnlySpotWrong']],
+  ['src/menus-town.js', "why:(w=>whyNotSpot(w)?w:null)(canBuild(h,k,placement))", "why:canBuild(h,k,placement)", ['menuEnabledWhenOnlySpotWrong']],
 ];
 
 function mutatedCopy(file, from, to) {
@@ -348,7 +413,8 @@ function mutatedCopy(file, from, to) {
     const notes = Object.fromEntries(Object.entries(r).filter(([k]) => k.startsWith('_')));
     const bad = Object.entries(r).filter(([k, v]) => !k.startsWith('_') && v !== true).map(([k]) => k);
     console.log('notes:', JSON.stringify(notes));
-    console.log((Object.keys(r).length - Object.keys(notes).length - bad.length) + ' passed; failed: ' + (bad.join(', ') || 'none'));
+    const known = bad.filter(k => KNOWN_BUGS.includes(k)), unexpected = bad.filter(k => !KNOWN_BUGS.includes(k));
+    console.log((Object.keys(r).length - Object.keys(notes).length - bad.length) + ' passed; failed: ' + (unexpected.join(', ') || 'none') + (known.length ? '; failed, judged bugs (see the comment by each): ' + known.join(', ') : ''));
     if (errors.length) { console.log('page errors:', errors); failed = true; }
     if (bad.length) failed = true;
     await page.close();
@@ -356,7 +422,7 @@ function mutatedCopy(file, from, to) {
       let caught = 0;
       const only = (process.argv.find(a => a.startsWith('--only=')) || '').slice(7);
       const shard = ((process.argv.find(a => a.startsWith('--shard=')) || '--shard=0/1').slice(8)).split('/').map(Number); // --shard=i/n runs every n-th break
-      for (const [file, from, to, mustFail] of MUTATIONS.filter((m, i) => (!only || m[1].includes(only) || m[3].some(k => k.includes(only))) && i % shard[1] === shard[0])) {
+      for (const [file, from, to, mustFail] of MUTATIONS.filter((m, i) => (!only || only.split('|').some(o => m[1].includes(o) || m[3].some(k => k.includes(o)))) && i % shard[1] === shard[0])) {
         const dir = mutatedCopy(file, from, to);
         const {page: mp, errors: me} = await openGame(browser, dir);
         const {page: mp3} = await openGame(browser, dir, true);

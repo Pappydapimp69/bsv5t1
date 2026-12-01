@@ -1,6 +1,6 @@
 # Colossus: what I did with the game today, and why (2026-12-01)
 
-Play: https://raw.githack.com/Pappydapimp69/bsv5t1/9ab82dae8a287e1a1ea564f9e45634fb60513230/index.html (click "Open the page"). The live `colossus`
+Play: https://raw.githack.com/Pappydapimp69/bsv5t1/2958634b139855b4566d6dd276218ee71a89ee75/index.html (click "Open the page"). The live `colossus`
 page is unchanged; copying this to it is your call (it uses your Actions minutes).
 
 ## The one decision you may want to reverse

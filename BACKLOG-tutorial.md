@@ -17,23 +17,33 @@ something visible. Giant goals stay last (owner's rule).
 - Hall's 6 people work (`economy.js:22,92-93`); farm+granary+bazaar+well = 17 jobs, so ~3 huts to staff fully.
 - Bug: tutorial hint says "House (40 gold)", cost is 30 (`tutorial.js:39` vs `economy.js:17`).
 
+## Status (2026-12-01)
+Done and pushed on z2colossus: tutorial rework e56b925; build tabs 33b778f; build times 6fad067; no house limit +
+RULES 26-30 41a5cf6; placement mode 0afee66; workers at resources + work poses b0975a1. Owner decisions in
+DESIGN-tutorial.md. Tester session on 0afee66 running (session_016jrUvHp9rJC9ue6dUYqf2Y).
+
 ## Backlog
-1. [waiting on owner] Three questions: town chapter order/required; head start vs real speed; move barracks/soldier/horse.
-2. Probe: charter quest handed at town-chapter start; confirm gold never short of the next building; time each visible beat.
-3. Rewrite town chapter goals in `FIRST_DAY` (gold/rent, house+settlers, workplace, well → jars, farm → granary → bazaar
+1. [done] Three questions: town chapter order/required; head start vs real speed; move barracks/soldier/horse.
+2. [done] Probe: charter quest handed at town-chapter start; confirm gold never short of the next building; time each visible beat.
+3. [done] Rewrite town chapter goals in `FIRST_DAY` (gold/rent, house+settlers, workplace, well → jars, farm → granary → bazaar
    → basket, house grows, carpenter → furniture → villa) with town-view (U) and overseer hooks.
 4. Update `tests/firstday.js` drawn-cues player and rule checks; check the N-of-M threshold pitfall (memory d2bbc472).
-5. Fix the house-cost hint.
+5. [done] Fix the house-cost hint.
 6. node --check + tests/load.js each commit; smoke run; fresh tester session on a fixed commit at the milestone.
 7. Record lessons in z2 memory; report to the owner (reviewed by /z2).
 
 ## Owner's building requests (2026-12-01, mid-task), after the tutorial
-8. Placement mode: choose a building in the Build menu, then walk about with a ghost; press X (pad) again to place.
+8. [done 0afee66] Placement mode: choose a building in the Build menu, then walk about with a ghost; press X (pad) again to place.
    Inside the village boundary, a coloured overlay shows where it can go and its area of influence (well 650,
    bazaar 700 paces, `C.WELL_R`/`C.BAZAAR_R`). Search every caller of `openBuild`/`build` first (town view's L builds
    at the view centre today, `src/rpg/economy.js:274-277`).
-9. No instant builds: woodcutter, quarry, granary, carpenter, firehouse have no `BUILD_TIME` (`src/town.js:14`) and
+9. [done 6fad067] No instant builds: woodcutter, quarry, granary, carpenter, firehouse have no `BUILD_TIME` (`src/town.js:14`) and
    finish in 0 s (probe log "built granary in 0s"). Give every building a time and a visible construction site.
-10. Workers at quarries and woodcutters walk to the outcrop or trees and work there, not at the building
+10. [done b0975a1] Workers at quarries and woodcutters walk to the outcrop or trees and work there, not at the building
     (check what `noIdleWalkers`, RULES 12, and labour.js expect first).
-11. A different worker animation for each building kind.
+11. [done b0975a1, 3D only] A different worker animation for each building kind.
+12. Act on the tester's report for 0afee66; then a second tester round on b0975a1 (workers, poses) and anything fixed.
+13. Woodcutters with no tree within 520 paces fall back to working at the yard; consider placing guidance (overlay could
+    favour spots near trees).
+14. 2D fallback view (src/view2d.js) still draws one work pose for every building.
+15. Report to the owner (through /z2), then ask whether to copy the batch to the live colossus page.

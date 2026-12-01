@@ -128,5 +128,5 @@ function canBuild(h,k,placement=k==='barracks'?barracksPlacement(h):null){if(!h.
   if(k==='outpost')return !outpostSiteOpen(h.x,h.y)?'Too near a settlement':S.outposts[h.town]+pendingSettlers(h.town)>=3?'Your people have already founded three outposts':S.events.some(e=>e.k==='caravan'&&e.site&&Math.hypot(e.site.x-h.x,e.site.y-h.y)<C.OUTPOST_GAP)?'Settlers are already on their way near here':!firstTown(h.town)?'No town to send settlers from':null;
   if(k==='barracks')return null;
   if(CIVIC[k])return civicWhy(h,k);
-  if(k==='house'){const t=nearestOwn(h.town,h.x,h.y);if(t&&(t.houses||0)>=houseCap(t))return t.name+' (level '+lv(t)+') has room for '+houseCap(t)+' houses: raise it for more'}
+  // no limit on houses (owner, 2026-12-01): a town's age no longer caps how many you build
   return inTerritory(h.town,h.x,h.y)?null:'Outside your build area: build nearer your homes'}

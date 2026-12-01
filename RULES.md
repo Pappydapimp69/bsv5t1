@@ -95,3 +95,16 @@ they come up.
 25. A settlement may have up to 3 bazaars, as in Pharaoh: one trader carries 100 food a trip, so a big town needs more
     than one. A woodcutter makes 18 wood a cycle (was 12). (`tests/rpg.js`: marketsUpToThree;
     `tests/economy.js`: woodcutterMakes18)
+
+## First day, quests and building (owner, 2026-12-01)
+
+26. The first day's town chapter comes right after the crystal and is required; it teaches the economy one visible
+    step at a time (DESIGN-tutorial.md). Giant goals stay last; barracks and soldiers wait for the giant chapter.
+    The overseer is a helper opened from the town view (H, pad Y). (tests: pending, fresh tester on 33b778f)
+27. Board quests pay wood and stone as well as gold: half the old gold value as gold, a quarter each as wood and
+    stone at the bazaar's buying price. (tests: pending)
+28. The build menu is sorted by purpose, as in Pharaoh: Housing, Food, Water and safety, Industry, Military,
+    Expansion. (tests: pending)
+29. No building goes up at once: each has a build time (`BUILD_TIME`, default 6 s). (tests: pending)
+30. No limit on how many houses the player builds; a town's age does not cap them. The town bots still pace their
+    own houses by age. (tests: pending)

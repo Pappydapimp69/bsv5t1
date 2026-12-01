@@ -53,6 +53,12 @@ None rolled into a second day, and none ended with the Heart-stone shattered. Wi
 woke at 5:36–6:56. With it, the giant woke at 21:30–21:36 in every seed, which left about 3.5 minutes for fell or
 favour. These were bots on the first town only. People will play differently.
 
+**Measured again after the town-first first day (2026-12-01, 5 matches):** a script played the town chapter through
+the menus, then the bot played on. Played efficiently (seeds 3, 11): town chapter done at 3:10–3:31, first day at
+5:00–5:31, giant awake at 6:30–6:51. With 30 s of slack after every goal, standing in for a person reading and walking
+(seeds 3, 11, 22): town chapter at 9:37–9:42, first day at 10:37–11:42, giant awake at 11:37–13:58. All five reached
+dusk with a verdict (four won). The 30 s is a guess; the first-day log (Pause, First day log) gives real times.
+
 ## Pillars
 - **The giant is the centre.** Each system has to get you onto the giant or keep your work there.
 - **The town is half the game.** It runs on the owner's rules, is played like a city builder, and pays for the climb.
@@ -77,7 +83,8 @@ favour. These were bots on the first town only. People will play differently.
 - Whether giant mode ships at launch.
 - Online: the brief left it open. I suggest it comes after publish, because the deterministic sim suits a version run
   by one host.
-- On the guided first day the giant wakes about 3.5 minutes before dusk, which leaves almost no time for the
-  afternoon. Should the first day end at the wake, or should the wake come earlier?
+- ~~On the guided first day the giant wakes about 3.5 minutes before dusk.~~ Since the town-first first day
+  (2026-12-01) it wakes at 6:30–13:58 in bot-finished matches (see Measured), leaving 11–18 minutes of afternoon.
+  Recheck with the first-day logs of real players.
 - Whether a match still chained at dusk should end there or roll on.
 - Whether the town's wood and stone should pay for work on the body. Today gold is the only link.

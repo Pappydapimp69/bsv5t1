@@ -99,7 +99,10 @@ they come up.
 ## First day, quests and building (owner, 2026-12-01)
 
 26. The first day's town chapter comes right after the crystal and is required; it teaches the economy one visible
-    step at a time (DESIGN-tutorial.md). Giant goals stay last; barracks and soldiers wait for the giant chapter.
+    step at a time (DESIGN-tutorial.md). Required until 10:00 of the match: then the giant chapter opens and the town
+    goals left stay as optional (session decision 2026-12-01, so a slow first-time player still reaches the giant; the
+    owner may reverse it). A building goal short of wood or stone shows what it lacks, and after 3 minutes stuck the
+    elders bring it. Giant goals stay last; barracks and soldiers wait for the giant chapter.
     The overseer is a helper opened from the town view (H, pad Y). (`tests/owner-1201.js`: townChapterAfterCrystal, onlyCharterAtFirst, townGoalsOneAfterAnother, landGoalsNeverGate,
     townChapterRequired, noGiantGoalsInTown, barracksOptional, harvestNeverHoldsLight, wavesOffInTownChapter,
     worldEventsOffInTownChapter, chainsShutBefore1200, stuckLoanAfter3Min, hOpensOverseer, padYOpensOverseer,

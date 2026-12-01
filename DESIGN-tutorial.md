@@ -18,6 +18,13 @@ Chapter indices change (the giant was 3, now 2), so `chainsOpen` (`src/giant.js:
 Waves (`src/folk.js:221`) and world events (`src/rpg/world.js:78`) keep `tutChapter()<2&&S.t<480`: held through the
 town chapter until 8 minutes.
 
+## Time limit (2026-12-01)
+At 10:00 of the match the giant chapter opens even if town goals remain; they stay in the journal as optional.
+Evidence (tools/fullmatch.js, before the limit): 45 s a goal woke the giant at 15:29-15:45; 60 s stalled one seed on
+the carpenter (wood 1-29 for 4 minutes) and woke it at 21:53 via the 20-minute fallback; 90 s left every seed in the
+town chapter at dusk. A building goal short of materials shows `(need N wood)` in the journal, and after 3 minutes
+stuck the elders bring the materials (as they lend gold). Reverse if the owner wants the chapter strictly required.
+
 ## Town goals, in order (each appears when the one before is done)
 | id | Goal | Visible end | Check |
 |---|---|---|---|

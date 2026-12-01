@@ -104,6 +104,9 @@ function payMat(h,q){if(!q||!q.mat)return;const t=firstTown(h.town)||nearestOwn(
 // ---- placing a building (owner, 2026-12-01): choose it in the Build menu, walk (or pan the town view) with its ghost, and press
 // X again to build there; B cancels. Inside your settlement's limits a coloured overlay shows where it can go (green) and
 // where not (red), and the ghost shows its reach (a well's or bazaar's service ring, a workplace's 1000 paces to homes).
+// a reason that holds wherever you stand (gold, materials, a build under way), as opposed to one about the spot;
+// matched on the message's start, since spot reasons can name materials too ("beside a stone outcrop")
+const whyNotSpot=w=>!!w&&/^(Need \d+ more |Finish your current build|Only town heroes)/.test(w);
 function placeSpot(h){return townView?{x:townView.x,y:townView.y}:{x:h.x,y:h.y}}
 function canBuildAt(h,k,x,y){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k)}finally{h.x=hx;h.y=hy}}
 function startPlacing(h,k){if(!h||h.dead)return;h.placing=k;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
@@ -117,7 +120,7 @@ let placeGrid=null;
 function placeCells(h,k){const p=placeSpot(h),t=nearestOwn(h.town,p.x,p.y);if(!t)return[];
   if(placeGrid&&placeGrid.k===k&&placeGrid.t===t&&performance.now()-placeGrid.at<500)return placeGrid.cells;
   const R=Math.min(1800,ringR(t)),c=80,cells=[];for(let x=t.x-R;x<=t.x+R;x+=c)for(let y=t.y-R;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;
-    const why=canBuildAt(h,k,x,y);cells.push({x,y,ok:!why||/gold|wood|stone|food|crystal|Finish/.test(why)})}
+    const why=canBuildAt(h,k,x,y);cells.push({x,y,ok:!why||whyNotSpot(why)})}
   placeGrid={k,t,at:performance.now(),cells};return cells}
 function placeOverlay(p3){const h=S&&S.you;if(!h||!h.placing||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;const k=h.placing,c=40;
   for(const q of placeCells(h,k)){const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;

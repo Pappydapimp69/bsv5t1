@@ -115,13 +115,16 @@ function cancelPlacing(h,quiet){if(!h||!h.placing)return;h.placing=null;placeGri
 function confirmPlacing(h){const k=h.placing;if(!k)return false;const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y);if(why){sayTo(h,why);sfx('warn',true);return true}
   if(build(h,k)){h.placing=null;placeGrid=null}return true}
 const placeReach=k=>k==='well'?C.WELL_R:k==='market'?C.BAZAAR_R:C.JOBS[k]?C.NEAR_R:0;
-// the overlay: cells of 80 paces over the settlement, each tested with canBuild at its centre, refreshed every half second
+// the overlay: cells of 80 paces over the settlement, each tested with canBuild at its centre. The cells are laid out once
+// per building kind and settlement, then re-tested 60 a frame in turn, so a phone never pays for the whole grid at once
+// (a grown town has several hundred cells; testing them all took 7 ms on a desktop, measured 2026-12-01)
 let placeGrid=null;
 function placeCells(h,k){const p=placeSpot(h),t=nearestOwn(h.town,p.x,p.y);if(!t)return[];
-  if(placeGrid&&placeGrid.k===k&&placeGrid.t===t&&performance.now()-placeGrid.at<500)return placeGrid.cells;
-  const R=Math.min(1800,ringR(t)),c=80,cells=[];for(let x=t.x-R;x<=t.x+R;x+=c)for(let y=t.y-R;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;
-    const why=canBuildAt(h,k,x,y);cells.push({x,y,ok:!why||whyNotSpot(why)})}
-  placeGrid={k,t,at:performance.now(),cells};return cells}
+  if(!placeGrid||placeGrid.k!==k||placeGrid.t!==t||Math.abs(placeGrid.R-Math.min(1800,ringR(t)))>40){const R=Math.min(1800,ringR(t)),c=80,cells=[];
+    for(let x=t.x-R;x<=t.x+R;x+=c)for(let y=t.y-R;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;cells.push({x,y,ok:null})}
+    placeGrid={k,t,R,cells,i:0}}
+  const G=placeGrid;for(let n=0;n<60&&G.cells.length;n++){const q=G.cells[G.i];const why=canBuildAt(h,k,q.x,q.y);q.ok=!why||whyNotSpot(why);G.i=(G.i+1)%G.cells.length}
+  return G.cells.filter(q=>q.ok!=null)}
 function placeOverlay(p3){const h=S&&S.you;if(!h||!h.placing||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;const k=h.placing,c=40;
   for(const q of placeCells(h,k)){const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;
     ctx.fillStyle=q.ok?'rgba(110,255,150,.30)':'rgba(255,70,60,.34)';ctx.strokeStyle=q.ok?'rgba(200,255,210,.35)':'rgba(255,170,160,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.closePath();ctx.fill();ctx.stroke()}

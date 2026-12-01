@@ -19,7 +19,7 @@ the owner can make.
 | 7 | ~~The corner label reads "dev build"~~ | now "build 2026-12-01" | bump the date at each publish |
 | 8 | ~~No favicon~~ | an inline SVG giant icon in index.html | done |
 | 9 | ~~No page description~~ | `<meta name="description">` from VISION.md | done |
-| 10 | Three.js loads from jsDelivr (pinned 0.150.1) with no integrity hash | index.html line 24 | add an SRI hash, or keep: if the CDN fails, the game falls back to its 2D view (the tests run that way) |
+| 10 | ~~Three.js from jsDelivr with no integrity hash~~ | now pinned 0.150.1 with a sha384 integrity hash (checked: it loads, REVISION 150, no console errors); if the CDN fails or changes the file, the game falls back to its 2D view | done |
 
 ## Already true
 - No network calls besides the Three.js CDN: no fetch, XMLHttpRequest, sendBeacon or WebSocket in src/ (grep).

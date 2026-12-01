@@ -46,7 +46,7 @@ while loading may only use what earlier files define. The wrappers that extend f
 
 Styles: `src/style.css`. Tests: `tests/*.js` (Playwright, Three.js blocked, 2D fallback). `tests/fingerprint.js` hashes
 four seeded runs; run it after any change that should not alter gameplay, and `--record` only when gameplay is meant
-to change. `tests/firstday.js` checks the first day's rules and plays it with a player that follows only what is drawn. `tests/load.js` checks every script loads with no errors and both roles start. `tests/economy.js` checks the town economy and the quest Board and tracker; `tests/labour.js` the workforce, demolition, supply and building looks.
+to change. `tests/firstday.js` checks the first day's rules and plays it with a player that follows only what is drawn. `tests/load.js` checks every script loads with no errors and both roles start. `tests/economy.js` checks the town economy and the quest Board and tracker; `tests/labour.js` the workforce, demolition, supply and building looks. `tests/owner-1201.js` checks the owner's requests of 2026-12-01 (the town chapter, the overseer helper, quest pay, build tabs, build times, no house limit, placement mode); `--mutate` breaks the code on purpose and confirms the checks catch it.
 
 Where to look:
 - **Human RPG layer** (talents, skills, charms, places, quests, civic buildings, mounts, renown): `src/rpg/`.

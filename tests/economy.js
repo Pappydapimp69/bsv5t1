@@ -209,9 +209,11 @@ const {chromium} = require('playwright');
           setStock({food: 500, wood: 500, stone: 50}); gate(); const qEarly = want() === 'quarry'; setStock({food: 500, wood: 500, stone: 70}); gate(); const qLater = want() !== 'quarry';
           out.botQuarryEarly = qNear && qEarly && qLater; }
         // RULE 6 (stated intent): the first-day goal and the Board quest say houses grow on their own
-        { const g = FIRST_DAY.find(x => x.id === 'raise'); const st = QUESTS.charter.steps.find(s => /house/i.test(s.t) && /grow/i.test(s.t));
-          out.firstDayHintNamesGranary = !!g && /granary/i.test(g.hint) && new RegExp(C.EVOLVE_COST[1].wood + ' wood').test(g.hint) && C.EVOLVE_COST[1].wood === 20;
-          out.textSaysHousesGrow = !!g && /grow by themselves|grow on their own/i.test(g.hint + ' ' + g.name) && !/crystal/i.test(g.hint) && !!st && !/crystal|raise/i.test(st.t); }
+        // (2026-12-01: the first day's town chapter teaches the granary as its own goal before the house grows; the grow
+        // goal names the well carrier, the bazaar trader and the 20 wood)
+        { const g = FIRST_DAY.find(x => x.id === 'grow'), ids = FIRST_DAY.map(x => x.id); const st = QUESTS.charter.steps.find(s => /house/i.test(s.t) && /grow/i.test(s.t));
+          out.firstDayHintNamesGranary = !!g && ids.indexOf('granary') >= 0 && ids.indexOf('granary') < ids.indexOf('grow') && /well/i.test(g.hint) && /bazaar/i.test(g.hint) && new RegExp(C.EVOLVE_COST[1].wood + ' wood').test(g.hint) && C.EVOLVE_COST[1].wood === 20;
+          out.textSaysHousesGrow = !!g && /grows? by (themselves|itself)|grows? on (their|its) own/i.test(g.hint + ' ' + g.name) && !/crystal/i.test(g.hint) && !!st && !/crystal|raise/i.test(st.t); }
         S = __col.newGame('human', 3); h = S.you; home = S.towns[h.town]; S.monsters = []; S.events = []; }
       // a farm grows 60 s, harvests 10 s, only with workers; the harvest is carried to the granary (owner)
       const fp = botSite(home, 'farm', () => .5), farm = {k: 'farm', x: fp.x, y: fp.y, town: h.town, settlementId: home.id, cd: 0, staff: 6};
@@ -318,6 +320,7 @@ const {chromium} = require('playwright');
       return out;
     });
     assert.deepEqual(errors, []);
+    { const bad = Object.entries(r).filter(([, v]) => v === false).map(([k]) => k); if (bad.length) console.log('failing:', bad.join(', ')); }
     for (const [k, v] of Object.entries(r)) if (typeof v === 'boolean') assert.ok(v, k + ' ' + JSON.stringify(Object.fromEntries(Object.entries(r).filter(([, x]) => typeof x !== 'boolean'))));
     console.log(Object.keys(r).filter(k => typeof r[k] === 'boolean').length + ' economy and quest checks passed ');
     // ---- the overseer, town sounds, building info, the town view and building from it (owner, 2026-11-30: batches 3-4),

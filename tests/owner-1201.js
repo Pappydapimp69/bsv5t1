@@ -381,7 +381,7 @@ const MUTATIONS = [
   ['src/tutorial.js', "'Press Build, open '+buildTabOf(k)+' and choose '", "'Press Build and choose '", ['tutorialHintsNameTab']],
   ['src/town.js', "const buildTime=k=>BUILD_TIME[k]||6;", "const buildTime=k=>BUILD_TIME[k]||0;", ['noInstantBuildings']],
   ['src/humans.js', "  // no limit on houses (owner, 2026-12-01)", "  if(k==='house'){const t=nearestOwn(h.town,h.x,h.y);if(t&&(t.houses||0)>=houseCap(t))return'no room for more houses'}\n  //", ['noHouseLimitForPlayer']],
-  ['src/folk.js', "if(!t.heroHouse||(t.houses||0)>=houseCap(t)||", "if(!t.heroHouse||", ['botsPaceHouses']],
+  ['src/folk.js', "if(!t.heroHouse||(t.houses||0)+risingHouses(t)>=houseCap(t)||", "if(!t.heroHouse||", ['botsPaceHouses']],
   ['src/menus-town.js', "act:()=>startPlacing(h,k)});", "act:()=>{if(build(h,k))closeMenu()}});", ['chooseDoesNotBuild']],
   ['src/rpg/labour.js', "if(slot==='B'){cancelPlacing(h);return true}", "", ['bCancels']],
   ['src/rpg/labour.js', "if(why){sayTo(h,why);sfx('warn',true);return true}\n  if(build(h,k))", "if(build(h,k))", []],

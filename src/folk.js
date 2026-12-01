@@ -74,11 +74,13 @@ function spendPool(t,c){for(const u of linked(t)){const d=Math.min(c,u.crystals|
 function storeNear(h){if(!h||h.mode==='climb')return null;let best=null;for(const t of aliveTowns())if(t.i===h.town&&withinLimits(t,h.x,h.y)&&(!best||dist(t,h)<dist(best,h)))best=t;return best}
 function folkRaiseTown(h,t){const c=upCost('town',t);if(c==null||poolOf(t)<c)return false;if(lv(t)>=2&&!t.outpost&&!(civicIn(t,'well')&&civicIn(t,'market')))return false;const m=upMat('town',t);if(matWhy(t,m))return false;if(m)for(const k in m)spendStock(t,k,m[k]);spendPool(t,c);const promote=t.outpost;t.lvl=lv(t)+1;t.max+=600;t.hp+=600;t.r+=20;if(promote)t.outpost=false;else startCaravan(t);
   if(S.you&&S.role==='human'&&S.you.town===t.i)toast(t.name+'\u2019s foragers raised it to level '+t.lvl+' with the town\u2019s crystals'+(promote?': it is now a town.':'.'));return true}
-function folkBuildHouse(h,t){if(!t.heroHouse||(t.houses||0)>=houseCap(t)||h.gold<C.COST.house+15||resWhy(t,'house'))return false;
+// houses still rising count toward the bots' pace, so two foragers do not both start the last one
+const risingHouses=t=>S.humans.filter(x=>x.job&&x.job.k==='house'&&x.job.kind==='ground'&&nearestOwn(x.town,x.job.x,x.job.y)===t).length;
+function folkBuildHouse(h,t){if(!t.heroHouse||(t.houses||0)+risingHouses(t)>=houseCap(t)||h.gold<C.COST.house+15||resWhy(t,'house'))return false;
   for(let k=0;k<12;k++){const a=rr(0,6.28),d=t.r+rr(50,170),x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;
     if(!withinLimits(t,x,y)||inSolid(x,y,30)||S.builds.some(b=>Math.hypot(b.x-x,b.y-y)<50)||S.prints.some(p=>Math.hypot(p.x-x,p.y-y)<C.FOOT_R*1.2))continue;
-    h.gold-=C.COST.house;payRes(t,'house');const hx=h.x,hy=h.y;h.x=x;h.y=y;finishBuild0(h,'house');h.x=hx;h.y=hy;
-    if(S.you&&S.role==='human'&&S.you.town===t.i&&nearPlayer(t))toast('A forager of '+t.name+' built a house.');return true}
+    if(h.job)return false;h.gold-=C.COST.house;payRes(t,'house');startJob(h,{kind:'ground',k:'house',x,y});// it rises over its build time (RULES 29)
+    if(S.you&&S.role==='human'&&S.you.town===t.i&&nearPlayer(t))toast('A forager of '+t.name+' is building a house.');return true}
   return false}
 function folkLayRoad(h,t){if(h.gold<C.ROAD_COST)return false;S.links=S.links||[];
   const mine=new Set(linked(t).map(u=>u.id)),to=aliveTowns().filter(u=>u.i===t.i&&!mine.has(u.id)).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!to)return false;

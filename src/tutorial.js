@@ -27,7 +27,7 @@ function tutSpot(h,dx,dy){const t=S.towns[h.town],b=tutHouses(h)[0],o=b||{x:t.x+
 function tutWoodSpot(h){const t=S.towns[h.town],o=tutSpot(h,0,0);if(S.tut.base.woodSpot)return S.tut.base.woodSpot;const tr=(S.trees||[]).filter(r=>withinLimits(t,r.x,r.y)&&Math.hypot(r.x-t.x,r.y-t.y)>t.r+60).sort((a,c)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(c.x-o.x,c.y-o.y))[0];
   return S.tut.base.woodSpot=tr?{x:tr.x+(t.x-tr.x)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y)),y:tr.y+(t.y-tr.y)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y))}:tutSpot(h,-260,10)}
 function tutFarmSpot(h){const t=S.towns[h.town];return botSite(t,'farm',()=>.37)||tutSpot(h,-200,140)}
-const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'), then walk to a green spot (the light marks a good one) and press Build again. '+what;
+const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'), then walk to a green spot (the light marks a good one) and press Place. '+what;
 const tutAfter=id=>()=>tutDone(id);
 const FIRST_DAY=[
   {id:'crystal',ch:0,start:true,get name(){const h=S.you;return h&&h.pack.crystals>tutBase(h,'pack0',0)?'Bank the crystal in Ashville':'Pick up the glowing crystal'},
@@ -58,11 +58,11 @@ const FIRST_DAY=[
   {id:'bazaar',bk:'market',ch:1,appear:tutAfter('granary'),get name(){return S.you&&tutHas(S.you,'market')?'Food reaches your house':'Build a bazaar near your houses'},
    get hint(){return tutBuildHint('market','Its trader fills the houses he passes: a grain basket shows at the door. A house with no food loses a settler every 45 s.')},cost:()=>C.COST.market,
    target(h){return tutHas(h,'market')?tutHouses(h)[0]:tutSpot(h,40,-130)},check(h){return tutHouses(h).some(b=>b.fedT!=null)}},
-  {id:'look',ch:1,appear:tutAfter('bazaar'),name:'Look over your town (U) and tap your house',get hint(){return(device==='touch'?'In the Hall, choose Look over the town':device==='pad'?'Press Back':'Press U')+' to rise over the town, then tap your house'+(device==='keys'?' or press J':'')+': it shows its people, food, water, what it needs to grow, and when a hungry settler would leave.'},
+  {id:'look',ch:1,appear:tutAfter('bazaar'),get name(){return'Look over your town'+(device==='keys'?' (U)':device==='pad'?' (Back)':'')+' and '+(device==='pad'?'look at':'tap')+' your house'},get hint(){return(device==='touch'?'In the Hall, choose Look over the town':device==='pad'?'Press Back':'Press U')+' to rise over the town, then '+(device==='pad'?'move your house to the middle of the view and press A':device==='touch'?'tap your house':'tap your house or press J')+': it shows its people, food, water, what it needs to grow, and when a hungry settler would leave.'},
    target:h=>tutHouses(h)[0],check(){return S.tut.looked==='house'}},
   {id:'grow',ch:1,appear:tutAfter('look'),name:'See your house grow into a cottage',hint:'A house kept half full of food and water by a well carrier and a bazaar trader grows by itself after 20 s; the builders take 20 wood from the store. A cottage pays twice the rent.',
    target:h=>tutHouses(h)[0],check(h){return tutHouses(h).some(b=>lv(b)>=2)}},
-  {id:'overseer',ch:1,appear:tutAfter('grow'),name:'Ask the overseer (U, then H)',get hint(){return'In the town view '+(device==='touch'?'tap Overseer':device==='pad'?'press Y':'press H')+' for the overseer: what your town lacks and what to build.'},
+  {id:'overseer',ch:1,appear:tutAfter('grow'),get name(){return'Ask the overseer'+(device==='keys'?' (U, then H)':device==='pad'?' (Back, then Y)':' (town view, Overseer)')},get hint(){return'In the town view '+(device==='touch'?'tap Overseer':device==='pad'?'press Y':'press H')+' for the overseer: what your town lacks and what to build.'},
    target:h=>tutHouses(h)[0],check(){return!!S.tut.askedOverseer}},
   {id:'carpenter',bk:'carpenter',ch:1,appear:tutAfter('overseer'),get name(){return S.you&&tutHas(S.you,'carpenter')?'Your carpenter makes furniture':'Build a carpenter'},
    get hint(){return tutBuildHint('carpenter','It turns 10 wood into 10 furniture every 20 s with a full crew: the town’s first goods.')},cost:()=>C.COST.carpenter,
@@ -114,7 +114,7 @@ function tutTracked(){if(!tutActive()||!S.you)return null;const h=S.you,gs=tutGo
 function tutStep(){return tutTracked()}
 function tutCycle(){const h=S.you,gs=tutGoals().filter(g=>g.target&&g.target(h));if(!gs.length)return;const i=gs.findIndex(g=>g===tutTracked()),n=gs[(i+1)%gs.length];S.tut.track=n.id;toast('The light follows: '+n.name+'.')}
 function tutOpenGoal(g,h,quiet){if(S.tut.open[g.id]||g.only&&!g.only(h))return;S.tut.open[g.id]=S.t;if(g.setup)g.setup(h);if(!quiet&&!S.headless){toast('New goal: '+g.name+'. '+g.hint)}}
-function tutOpenChapter(ch,h){S.tut.ch=ch;S.tut.chT=S.t;S.tut.lastProgress=S.t;if(ch===1)tutBase(h,'found0',tutFound());for(const g of FIRST_DAY)if(g.ch===ch&&g.start)tutOpenGoal(g,h,true);S.tut.cardDue=true}
+function tutOpenChapter(ch,h){S.tut.ch=ch;S.tut.chT=S.t;S.tut.lastProgress=S.t;if(S.tut.progT==null)S.tut.progT=S.t;if(ch===1)tutBase(h,'found0',tutFound());for(const g of FIRST_DAY)if(g.ch===ch&&g.start)tutOpenGoal(g,h,true);S.tut.cardDue=true}
 function tutMain(ch){return FIRST_DAY.filter(g=>g.ch===ch&&!g.lesson&&!g.side)}
 function tutChapterDone(ch){const C2=CHAPTERS[ch],gs=tutMain(ch),n=gs.filter(g=>S.tut.done_[g.id]).length;return(C2.req||[]).every(id=>S.tut.done_[id])&&n>=(C2.need==='all'?gs.length:C2.need)}
 function tutFinish(){if(!S.tut.done_.knee)S.tut.skipped=S.t;S.tut.done=true;tutLogSave();save.firstDay=1;persist();const h=S.you;if(h&&h.quest&&h.quest.tut&&!h.quest.done)h.quest=null;for(const m of S.monsters)if(m.tut)m.tut=0;if(!S.headless)announce('The first day is done. The rest is yours.')}
@@ -124,7 +124,8 @@ function stepTutorial(dt){if(!tutActive())return;const h=S.you;if(!h||h.dead||S.
   if(tutOpen('job')&&S.t%2<dt)tutWolves(h);
   // goals that appear when you meet what they are about (this chapter and earlier ones)
   for(const g of FIRST_DAY)if(g.ch<=T.ch&&g.ch>0&&!T.open[g.id]&&g.appear&&g.appear(h))tutOpenGoal(g,h);
-  for(const g of tutGoals())if(g.check(h)){if(S.t-T.lastProgress>(T.maxGap||0)){T.maxGap=S.t-T.lastProgress;T.maxGapAt=g.id}T.done_[g.id]=S.t;T.lastProgress=S.t;tutLogSave();if(!S.headless){sfx('coin');toast('Goal done: '+g.name.replace(/^./,c=>c.toUpperCase())+'.')}if(T.track===g.id)T.track=null}
+  for(const g of tutGoals())if(g.check(h)){const p0=T.progT??T.lastProgress;if(S.t-p0>(T.maxGap||0)){T.maxGap=S.t-p0;T.maxGapAt=g.id}T.done_[g.id]=S.t;T.lastProgress=S.t;T.progT=S.t;tutLogSave();if(!S.headless){sfx('coin');toast('Goal done: '+g.name.replace(/^./,c=>c.toUpperCase())+'.')}if(T.track===g.id)T.track=null}
+  if(S.t%30<dt)tutLogSave();
   if(T.done_.knee){tutFinish();return}
   if(tutChapterDone(T.ch)&&T.ch<CHAPTERS.length-1)tutOpenChapter(T.ch+1,h);
   // stuck: 3 minutes without progress and the cheapest open building goal out of reach: the elders lend the gap, once a chapter
@@ -134,19 +135,20 @@ function stepTutorial(dt){if(!tutActive())return;const h=S.you;if(!h||h.dead||S.
   if(T.ch===1&&S.t>=C.TUT_TOWN_EXIT&&!T.exitT){T.exitT=S.t;tutOpenChapter(2,h);if(!S.headless)announce('The day is getting on: the giant chapter opens. Your other town goals stay in the journal.')}
   // stuck for want of wood or stone: the elders bring what the tracked building goal lacks, once a chapter
   if(S.t-T.lastProgress>180&&!(T.lentMat||{})[T.ch]){const g=tutTracked(),m=g&&g.bk&&!tutHas(h,g.bk)?tutMatNeed(h,g.bk):null;
-    if(m){const t=firstTown(h.town);for(const k in m)giveStock(t,k,m[k]);(T.lentMat=T.lentMat||{})[T.ch]=m;T.lastProgress=S.t;if(!S.headless)announce(TOWNS[h.town].name+'\u2019s elders bring '+matTxt(m)+' for your '+bName({k:g.bk}).toLowerCase()+'.')}}
-  if(S.t-T.lastProgress>180&&!T.lent[T.ch]){const costs=tutGoals().filter(g=>g.cost).map(g=>g.cost()).sort((a,b)=>a-b);if(costs.length&&h.gold<costs[0]){const gap=costs[0]-h.gold;h.gold+=gap;T.lent[T.ch]=gap;T.lastProgress=S.t;if(!S.headless)announce(TOWNS[h.town].name+'’s elders lend you '+gap+' gold to build with.')}}}
+    if(m){const t=firstTown(h.town);for(const k in m)giveStock(t,k,m[k]);(T.lentMat=T.lentMat||{})[T.ch]=m;if(!S.headless)announce(TOWNS[h.town].name+'\u2019s elders bring '+matTxt(m)+' for your '+bName({k:g.bk}).toLowerCase()+'.')}}
+  if(S.t-T.lastProgress>180&&!T.lent[T.ch]){const costs=tutGoals().filter(g=>g.cost&&!g.side).map(g=>g.cost()).sort((a,b)=>a-b);if(costs.length&&h.gold<costs[0]){const gap=costs[0]-h.gold;h.gold+=gap;T.lent[T.ch]=gap;if(!S.headless)announce(TOWNS[h.town].name+'’s elders lend you '+gap+' gold to build with.')}}}
 // the first day's log (a playtest funnel, as Unity and Roblox advise for tutorials): when each goal was done, the longest
 // stretch without progress and what ended it; the last five days stay in the save, shown under Pause, First day log
 function tutLogSave(){if(!S||!S.tut||S.headless&&!S.tut.logHeadless)return;const T=S.tut,id=T.logId||(T.logId=Date.now());
-  const rec={id,seed:S.seed,t:Math.round(S.t),ch:T.ch,done:Object.fromEntries(Object.entries(T.done_).map(([k,v])=>[k,Math.round(v)])),gap:Math.round(T.maxGap||0),gapAt:T.maxGapAt||null,lent:T.lent,skipped:T.skipped!=null?Math.round(T.skipped):null,finished:!!T.done};
+  const cur=T.done?0:S.t-(T.progT??S.t),still=cur>(T.maxGap||0),tr=!T.done&&tutTracked();
+  const rec={id,seed:S.seed,t:Math.round(S.t),ch:T.ch,done:Object.fromEntries(Object.entries(T.done_).map(([k,v])=>[k,Math.round(v)])),gap:Math.round(still?cur:T.maxGap||0),gapAt:still?'still on '+(tr?tr.id:'?'):T.maxGapAt||null,lent:T.lent,skipped:T.skipped!=null?Math.round(T.skipped):null,finished:!!T.done};
   const L=(save.dayLog||[]).filter(r=>r.id!==id);L.push(rec);save.dayLog=L.slice(-5);persist()}
 const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 function dayLogText(r){const rows=Object.entries(r.done).sort((a,b)=>a[1]-b[1]);let prev=OPENING.len+1;
   const lines=rows.map(([k,v])=>{const g=tutGoal(k),d=v-prev;prev=v;return mmss(v)+'  (+'+mmss(Math.max(0,d))+')  '+(g?g.name.replace(/<[^>]*>/g,''):k)});
   return'First day, seed '+r.seed+' · '+(r.finished?(r.skipped!=null?'skipped at '+mmss(r.skipped):'finished at '+mmss(r.t)):'in progress, chapter '+r.ch+' at '+mmss(r.t))+'\n'+
     'Longest stretch without progress: '+mmss(r.gap)+(r.gapAt?' (ended by: '+r.gapAt+')':'')+(Object.keys(r.lent||{}).length?' · elders lent gold':'')+'\n'+lines.join('\n')}
-function openDayLog(back){const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const r=L[L.length-1],txt=dayLogText(r);
+function openDayLog(back){if(tutActive())tutLogSave();const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const r=L[L.length-1],txt=dayLogText(r);
   openMenu({title:'First day log',body:'<p class="dim">For playtests: when each goal was done (and how long after the one before), and where the day stalled. Copy it and send it to the developer.</p><pre style="white-space:pre-wrap;font-size:12px">'+txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>',
     items:[{label:'Copy to clipboard',act:()=>{try{navigator.clipboard.writeText(txt).then(()=>toast('Copied.'),()=>toast('Copy failed: select the text instead.'))}catch(e){toast('Copy failed: select the text instead.')}}},{label:'Back',act:()=>{closeMenu();if(back)back()}}],back:()=>{closeMenu();if(back)back()}})}
 // what a building goal still lacks in wood and stone (null when nothing), for the journal and the elders' help

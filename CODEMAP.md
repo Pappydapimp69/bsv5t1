@@ -56,4 +56,6 @@ Where to look:
 - **The town economy** (settlers, workplaces, stockpiles, fires, worn roads, ages, resource bar; since 2026-11-30 also houses that grow by themselves, the carpenter and furniture, wood and stone costs for ages and towers, the overseer, building info and building from the town view): `src/rpg/economy.js`; the town view camera (U) in `src/input.js` and `src/main.js`; the Hall tab in `src/menus-town.js`; the owner's rules in `RULES.md`; tests in `tests/economy.js`.
 - **Quests and the tracker**: `src/rpg/questlog.js` (Board quests, tracker); tasks (board jobs, bounties, the elders' tale) stay in `src/rpg/quests.js`; the Board tab in `src/menus-town.js`.
 - **The first day**: `src/tutorial.js` (open chapters: a goal table drives the journal in `src/hud.js`, the marks in `src/view2d.js` and the landmark lights in `src/atmosphere.js`; tests in `tests/firstday.js`). **Menus**: `src/menus.js`, `src/menus-town.js`, `src/rpg/meta.js`.
+- **Measuring play** (beat timing, first-day flow, overlay cost): `tools/fullmatch.js SEED [SLACK]` and the
+  `colossus-playtest` skill (`.claude/skills/colossus-playtest/SKILL.md`); players' first-day logs under Pause.
 - **Sim step order**: `src/step.js`. **Frame loop and test hook**: `src/main.js`.

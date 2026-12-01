@@ -16,8 +16,11 @@ node tools/fullmatch.js 3 0      # efficient player, seed 3
 node tools/fullmatch.js 11 30    # 30 s of slack after each goal, standing in for a person
 ```
 
-Run at least seeds 3, 11 and 22, each with slack 0 and 30 (runs take 2-4 minutes each; run them one after another,
-in the background). Read the lines `town chapter over`, `first day finished`, `giant awake` and `match end`.
+Run seeds 3, 11 and 22 at slack 0, 30, 60 and 90 (runs take 2-4 minutes each; run them one after another, in the
+background). Sweep the slack: first-time players are the slow case, and a single guessed pace hid a cliff once
+(at 30 s everything fit; at 60-90 s the giant woke late or never, before the town chapter's 10:00 limit). Report the
+slowest pace at which the giant still wakes before about 15:00. Read the lines `town chapter over`, `first day
+finished`, `giant awake` and `match end`.
 
 Baseline (2026-12-01, commit 3603c42, VISION.md "Measured again"): town chapter 3:10-3:31 (slack 0) and
 9:37-9:42 (slack 30); giant awake 6:30-6:51 and 11:37-13:58; every match reached dusk with a verdict.

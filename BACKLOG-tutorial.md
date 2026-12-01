@@ -37,7 +37,7 @@ DESIGN-tutorial.md. Tester session on 0afee66 running (session_016jrUvHp9rJC9ue6
    Inside the village boundary, a coloured overlay shows where it can go and its area of influence (well 650,
    bazaar 700 paces, `C.WELL_R`/`C.BAZAAR_R`). Search every caller of `openBuild`/`build` first (town view's L builds
    at the view centre today, `src/rpg/economy.js:274-277`).
-9. [done 6fad067] No instant builds: woodcutter, quarry, granary, carpenter, firehouse have no `BUILD_TIME` (`src/town.js:14`) and
+9. [done 6fad067; site already drawn: rising block render3d.js:253, bar atmosphere.js:230] No instant builds: woodcutter, quarry, granary, carpenter, firehouse have no `BUILD_TIME` (`src/town.js:14`) and
    finish in 0 s (probe log "built granary in 0s"). Give every building a time and a visible construction site.
 10. [done b0975a1] Workers at quarries and woodcutters walk to the outcrop or trees and work there, not at the building
     (check what `noIdleWalkers`, RULES 12, and labour.js expect first).
@@ -47,3 +47,5 @@ DESIGN-tutorial.md. Tester session on 0afee66 running (session_016jrUvHp9rJC9ue6
     favour spots near trees).
 14. [done] 2D fallback view draws each workplace's tool (src/view2d.js workTool2d).
 15. Report to the owner (through /z2), then ask whether to copy the batch to the live colossus page.
+16. Town spire cube over a villa roof (REPORT-town-pharaoh.md "still open"): the cube is the spire top at the town
+    centre (src/render3d.js:252); needs a reproduction (where the villa stood) before a fix.

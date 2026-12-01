@@ -23,7 +23,7 @@ const tutHouses=h=>S.builds.filter(b=>b.k==='house'&&b.town===h.town&&b.hp!==0);
 const tutHas=(h,k)=>S.builds.find(b=>b.k===k&&b.town===h.town&&b.hp!==0)||null;
 function tutSpot(h,dx,dy){const t=S.towns[h.town],b=tutHouses(h)[0],o=b||{x:t.x+t.r+170,y:t.y+40};return{x:o.x+dx,y:o.y+dy}}
 function tutFarmSpot(h){const t=S.towns[h.town];return botSite(t,'farm',()=>.37)||tutSpot(h,-200,140)}
-const tutBuildHint=(k,what)=>'Press Build and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'). '+what;
+const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'). '+what;
 const tutAfter=id=>()=>tutDone(id);
 const FIRST_DAY=[
   {id:'crystal',ch:0,start:true,get name(){const h=S.you;return h&&h.pack.crystals>tutBase(h,'pack0',0)?'Bank the crystal in Ashville':'Pick up the glowing crystal'},

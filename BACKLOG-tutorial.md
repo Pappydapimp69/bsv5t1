@@ -17,10 +17,16 @@ something visible. Giant goals stay last (owner's rule).
 - Hall's 6 people work (`economy.js:22,92-93`); farm+granary+bazaar+well = 17 jobs, so ~3 huts to staff fully.
 - Bug: tutorial hint says "House (40 gold)", cost is 30 (`tutorial.js:39` vs `economy.js:17`).
 
-## Status (2026-12-01)
-Done and pushed on z2colossus: tutorial rework e56b925; build tabs 33b778f; build times 6fad067; no house limit +
-RULES 26-30 41a5cf6; placement mode 0afee66; workers at resources + work poses b0975a1. Owner decisions in
-DESIGN-tutorial.md. Tester session on 0afee66 running (session_016jrUvHp9rJC9ue6dUYqf2Y).
+## Status (2026-12-01, 20:30 UTC)
+Play: https://raw.githack.com/Pappydapimp69/bsv5t1/1d375d23a21abc56c92b8dbf4acb4f0c9f28be23/index.html (click "Open the
+page"; checked in Chromium: loads, Three.js, no page errors). The live `colossus` page is unchanged (5da04cd).
+Commits on z2colossus: e56b925 tutorial, overseer helper, quest pay; 33b778f build tabs; 6fad067 build times;
+41a5cf6 no house limit + RULES 26-30; 0afee66 placement mode; b0975a1 workers at resources + 3D poses; 1297041
+woodcutter lesson near trees; ed8dbef 2D tools; d100620 hints mention placing; c87af54 villa marker; 1ecb134 house
+name; 1d375d2 Quarry no longer greyed out away from an outcrop (tester 1 found it).
+Testing: tester 1 on 0afee66 (before the worker changes) still running, no report yet; tester 2 on 1d375d2.
+Own checks: tests/load.js on every commit; a menu-driven smoke (Board, placing with X, town view, overseer; wolf
+kills set by script) reached a villa at 211 s (seed 3) and 201 s (seed 22) with no page errors.
 
 ## Backlog
 1. [done] Three questions: town chapter order/required; head start vs real speed; move barracks/soldier/horse.

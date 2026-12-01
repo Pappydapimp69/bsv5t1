@@ -42,10 +42,7 @@ const FIRST_DAY=[
    count:h=>{const b=tutHouses(h)[0];return b?b.occ+'/'+occCap(b):''},target(h){return tutHouses(h)[0]||tutSpot(h,0,0)},check(h){return tutHouses(h).some(b=>b.occ>0)}},
   {id:'rent',ch:1,appear:tutAfter('house'),name:'Collect your first rent',hint:'Every house pays rent every 15 s: 2 gold a level. Bigger houses pay more.',
    setup(h){tutBase(h,'rent',h.rentGot||0)},target:h=>tutHouses(h)[0],check(h){return(h.rentGot||0)>tutBase(h,'rent',0)}},
-  {id:'job',ch:1,appear:tutAfter('rent'),get name(){const q=S.you&&S.you.quest;return q&&q.tut?(q.done?'Collect your pay in Ashville':'Slay the wolves'):'Take the job on the Board'},
-   hint:'Rent alone comes slowly. In Ashville press Town and take the job on the Board: jobs pay gold when you come home.',
-   setup(h){tutBase(h,'claimed',h.claimed||0)},target(h){const q=h.quest;return q&&q.tut&&!q.done?tutWolfNear(h):S.towns[h.town]},count:tutCount,check(h){return(h.claimed||0)>tutBase(h,'claimed',0)}},
-  {id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
+  {id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('rent'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
    get hint(){return tutBuildHint('woodcutter','Build it near trees: its workers walk out to cut them. Workplaces employ settlers from your houses and make nothing without them; builders need the wood.')},cost:()=>C.COST.woodcutter,
    target(h){return tutHas(h,'woodcutter')||tutWoodSpot(h)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
   {id:'well',bk:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
@@ -71,6 +68,9 @@ const FIRST_DAY=[
    target:h=>tutHouses(h).find(b=>lv(b)>=2)||tutHouses(h)[0],check(h){return tutHouses(h).some(b=>(b.furn||0)>0)}},
   {id:'villa',ch:1,appear:tutAfter('furniture'),name:'Grow a villa',hint:'A cottage with furniture, food and water grows into a villa; the builders take 20 wood and 40 stone. A quarry makes stone. A villa holds more people and pays three times a hut’s rent.',
    target:h=>tutHouses(h).find(b=>lv(b)>=2)||tutHouses(h)[0],check(h){return tutHouses(h).some(b=>lv(b)>=3)}},
+  {id:'job',ch:1,appear:tutAfter('rent'),get name(){const q=S.you&&S.you.quest;return q&&q.tut?(q.done?'Collect your pay in Ashville':'Slay the wolves'):'Take the job on the Board'},
+   hint:'Short of gold? Rent alone comes slowly. In Ashville press Town and take the job on the Board: jobs pay gold when you come home.',
+   setup(h){tutBase(h,'claimed',h.claimed||0)},target(h){const q=h.quest;return q&&q.tut&&!q.done?tutWolfNear(h):S.towns[h.town]},count:tutCount,check(h){return(h.claimed||0)>tutBase(h,'claimed',0)}},
   {id:'harvest',ch:1,appear:tutAfter('farm'),name:'See the first harvest go to the store',hint:'The farm grows for 60 s and harvests for 10 s while its workers tend it; a cart carries the grain home.',
    setup(h){tutBase(h,'harv',S.towns[h.town].harvested||0)},target:h=>tutHas(h,'farm'),check(h){return(S.towns[h.town].harvested||0)>tutBase(h,'harv',0)}},
   // 1 · the land, beside the town: optional side goals
@@ -110,7 +110,7 @@ function tutNewDay(){return{ch:0,open:{},done_:{},base:{},track:null,chT:0,lastP
 // open goals in the current chapter (and earlier chapters' unfinished ones, now optional)
 function tutGoals(){if(!tutActive())return[];return FIRST_DAY.filter(g=>S.tut.open[g.id]&&!S.tut.done_[g.id])}
 function tutTracked(){if(!tutActive()||!S.you)return null;const h=S.you,gs=tutGoals().filter(g=>g.target&&g.target(h));const t=gs.find(g=>g.id===S.tut.track);if(t)return t;
-  const req=gs.find(g=>g.ch===S.tut.ch&&!g.side);if(req)return req;let b=null,bd=1e9;for(const g of gs){const p=g.target(h);const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<bd){bd=d;b=g}}return b}
+  const req=gs.find(g=>g.ch===S.tut.ch&&!g.side);if(req&&req.cost&&h.gold<req.cost()){const j=gs.find(g=>g.id==='job');if(j)return j}if(req)return req;let b=null,bd=1e9;for(const g of gs){const p=g.target(h);const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<bd){bd=d;b=g}}return b}
 function tutStep(){return tutTracked()}
 function tutCycle(){const h=S.you,gs=tutGoals().filter(g=>g.target&&g.target(h));if(!gs.length)return;const i=gs.findIndex(g=>g===tutTracked()),n=gs[(i+1)%gs.length];S.tut.track=n.id;toast('The light follows: '+n.name+'.')}
 function tutOpenGoal(g,h,quiet){if(S.tut.open[g.id]||g.only&&!g.only(h))return;S.tut.open[g.id]=S.t;if(g.setup)g.setup(h);if(!quiet&&!S.headless){toast('New goal: '+g.name+'. '+g.hint)}}
@@ -148,7 +148,7 @@ function dayLogText(r){const rows=Object.entries(r.done).sort((a,b)=>a[1]-b[1]);
   const lines=rows.map(([k,v])=>{const g=tutGoal(k),d=v-prev;prev=v;return mmss(v)+'  (+'+mmss(Math.max(0,d))+')  '+(g?g.name.replace(/<[^>]*>/g,''):k)});
   return'First day, seed '+r.seed+' · '+(r.finished?(r.skipped!=null?'skipped at '+mmss(r.skipped):'finished at '+mmss(r.t)):'in progress, chapter '+r.ch+' at '+mmss(r.t))+'\n'+
     'Longest stretch without progress: '+mmss(r.gap)+(r.gapAt?' (ended by: '+r.gapAt+')':'')+(Object.keys(r.lent||{}).length?' · elders lent gold':'')+'\n'+lines.join('\n')}
-function openDayLog(back){if(tutActive())tutLogSave();const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const r=L[L.length-1],txt=dayLogText(r);
+function openDayLog(back){if(tutActive())tutLogSave();const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const txt=L.slice().reverse().map(dayLogText).join('\n\n');
   openMenu({title:'First day log',body:'<p class="dim">For playtests: when each goal was done (and how long after the one before), and where the day stalled. Copy it and send it to the developer.</p><pre style="white-space:pre-wrap;font-size:12px">'+txt.replace(/&/g,'&amp;').replace(/</g,'&lt;')+'</pre>',
     items:[{label:'Copy to clipboard',act:()=>{try{navigator.clipboard.writeText(txt).then(()=>toast('Copied.'),()=>toast('Copy failed: select the text instead.'))}catch(e){toast('Copy failed: select the text instead.')}}},{label:'Back',act:()=>{closeMenu();if(back)back()}}],back:()=>{closeMenu();if(back)back()}})}
 // what a building goal still lacks in wood and stone (null when nothing), for the journal and the elders' help

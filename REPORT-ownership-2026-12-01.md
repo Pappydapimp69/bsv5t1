@@ -68,6 +68,7 @@ it only when the next building is short of gold, so a slow player reaches water 
 
 ## Open
 - **Your playtest**: you and 2-3 first-time players, one match each. On a device that has played before, choose
-  "Play the first day again" on the title menu. Each player sends their First day log (Pause, First day log, Copy).
+  "Play the first day again" on the title menu. After the last match, open "First day log" on the end screen or the
+  title menu and press Copy: it holds the last five first days, so one copy per device covers everyone.
 - Balance: the three 60 s-a-goal runs all lost the dusk verdict to Brindle; look again after real playtests.
 - On a 360 px phone the short chapter message still wraps to 3 lines.

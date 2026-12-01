@@ -3,7 +3,7 @@
 // Classic script: shares one global scope with the other src files, loaded in the order index.html lists them.
 
 function openEnd(){if(!S||!S.over)return;const o=S.over;if(S.role==='human'&&S.you&&o.renown==null){const r=renownEarned(S.you,o);o.renown=r.n;o.renownParts=r.parts;save.renown=(save.renown||0)+r.n;persist()}
-  openMenu({title:o.win?'Victory':'Defeat',body:`<p>${o.text}</p>`+(o.renown!=null?`<p><b>Renown +${o.renown}</b> <span class="dim">(${o.renownParts}). Spend it on the title screen.</span></p>`:'')+heroTable()+chronicleHtml()+record(),items:[{label:'Play again',act:()=>start(S.role,null,false,S.you?S.you.town:0)},{label:'Title',act:openTitle}],back:openTitle})}
+  openMenu({title:o.win?'Victory':'Defeat',body:`<p>${o.text}</p>`+(o.renown!=null?`<p><b>Renown +${o.renown}</b> <span class="dim">(${o.renownParts}). Spend it on the title screen.</span></p>`:'')+heroTable()+chronicleHtml()+record(),items:[{label:'Play again',act:()=>start(S.role,null,false,S.you?S.you.town:0)},...((save.dayLog||[]).length?[{label:'First day log',sub:'For playtests: copy it and send it',act:()=>openDayLog(openEnd)}]:[]),{label:'Title',act:openTitle}],back:openTitle})}
 // the build menu sorted by purpose, as in Pharaoh (owner, 2026-12-01): one tab for each kind of building
 const BUILD_TABS=[['Housing',['house']],['Food',['farm','granary','market']],['Water and safety',['well','firehouse']],['Industry',['woodcutter','quarry','carpenter']],['Military',['tower','barracks','smithy','stable']],['Expansion',['outpost']]];
 const buildTabOf=k=>(BUILD_TABS.find(([,ks])=>ks.includes(k))||BUILD_TABS[0])[0];

@@ -145,7 +145,7 @@ function tutLogSave(){if(!S||!S.tut||S.headless&&!S.tut.logHeadless)return;const
   const L=(save.dayLog||[]).filter(r=>r.id!==id);L.push(rec);save.dayLog=L.slice(-5);persist()}
 const mmss=s=>Math.floor(s/60)+':'+String(Math.round(s%60)).padStart(2,'0');
 function dayLogText(r){const rows=Object.entries(r.done).sort((a,b)=>a[1]-b[1]);let prev=OPENING.len+1;
-  const lines=rows.map(([k,v])=>{const g=tutGoal(k),d=v-prev;prev=v;return mmss(v)+'  (+'+mmss(Math.max(0,d))+')  '+(g?g.name.replace(/<[^>]*>/g,''):k)});
+  const lines=rows.map(([k,v])=>{const g=tutGoal(k),d=v-prev;prev=v;let nm=k;try{if(g)nm=g.name.replace(/<[^>]*>/g,'')}catch(e){}return mmss(v)+'  (+'+mmss(Math.max(0,d))+')  '+nm});// names read the match; on the title or end screen there may be none
   return'First day, seed '+r.seed+' · '+(r.finished?(r.skipped!=null?'skipped at '+mmss(r.skipped):'finished at '+mmss(r.t)):'in progress, chapter '+r.ch+' at '+mmss(r.t))+'\n'+
     'Longest stretch without progress: '+mmss(r.gap)+(r.gapAt?' (ended by: '+r.gapAt+')':'')+(Object.keys(r.lent||{}).length?' · elders lent gold':'')+'\n'+lines.join('\n')}
 function openDayLog(back){if(tutActive())tutLogSave();const L=save.dayLog||[];if(!L.length){toast('No first day played yet.');return}const txt=L.slice().reverse().map(dayLogText).join('\n\n');

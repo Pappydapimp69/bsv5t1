@@ -355,7 +355,21 @@ function drawFarm(b,z,B,RF,near){const{g,cut}=farmStage(b);for(let r=0;r<4;r++){
 function workerSpots(b,t){const n=Math.max(0,(crewOf(b)||0)-(b.out?1:0)),out=[];
   for(let i=0;i<n;i++){if(b.k==='farm'){const{cut}=farmStage(b),hv=b.harvT!=null,u=hv?Math.min(.99,cut*4+i*.03)%1:(.5+.45*Math.sin(t*.25+i*1.7)),row=hv?Math.min(3,Math.floor(cut*4)):i%4;
       out.push({x:b.x-36+row*24+(i%2?8:-8),y:b.y-40+u*80,face:hv?Math.PI/2:Math.sin(t+i)})}
+    else if((b.k==='quarry'||b.k==='woodcutter')&&resSpots(b).length){out.push(fetchPos(b,i,n,t))}
     else{const a=i*6.283/n+.6,r=52+(i%2)*8;out.push({x:b.x+Math.cos(a)*r+Math.sin(t*.7+i)*3,y:b.y+Math.sin(a)*r,face:Math.atan2(-Math.sin(a),-Math.cos(a))})}}return out}
+// quarrymen and woodcutters work at the stone and the trees, not at the yard (owner, 2026-12-01): each walks out to its own
+// spot at the outcrop or a tree near the yard, works there, and carries the load back; drawing only, the yield is unchanged
+function resSpots(b){if(b._res&&b._res.n===(S.trees||[]).length)return b._res.p;let p=[];
+  if(b.k==='quarry'){const q=(S.quarries||[]).filter(q=>Math.hypot(q.x-b.x,q.y-b.y)<500).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y))[0];
+    if(q)for(let k=0;k<8;k++){const a=Math.atan2(b.y-q.y,b.x-q.x)+(k-3.5)*.42;p.push({x:q.x+Math.cos(a)*(q.r+16),y:q.y+Math.sin(a)*(q.r+16),fx:q.x,fy:q.y})}}
+  else p=(S.trees||[]).filter(r=>{const d=Math.hypot(r.x-b.x,r.y-b.y);return d>70&&d<520}).sort((a,c)=>Math.hypot(a.x-b.x,a.y-b.y)-Math.hypot(c.x-b.x,c.y-b.y)).slice(0,6).map(r=>{const a=Math.atan2(b.y-r.y,b.x-r.x);return{x:r.x+Math.cos(a)*(r.r+12),y:r.y+Math.sin(a)*(r.r+12),fx:r.x,fy:r.y}});
+  b._res={n:(S.trees||[]).length,p};return p}
+function fetchPos(b,i,n,t){const P=resSpots(b),s=P[i%P.length],u=((t/40)+i/Math.max(1,n))%1,lerp=(k,a,c)=>({x:a.x+(c.x-a.x)*k,y:a.y+(c.y-a.y)*k}),yard={x:b.x+(i%2?18:-18),y:b.y+22};
+  // 0-.15 walk out, .15-.75 work at the resource, .75-.9 carry back, .9-1 drop the load at the yard
+  if(u<.15){const p=lerp(u/.15,yard,s);return{...p,face:Math.atan2(s.y-yard.y,s.x-yard.x),walk:1}}
+  if(u<.75)return{x:s.x,y:s.y,face:Math.atan2(s.fy-s.y,s.fx-s.x),work:b.k==='quarry'?'pick':'axe'};
+  if(u<.9){const p=lerp((u-.75)/.15,s,yard);return{...p,face:Math.atan2(yard.y-s.y,yard.x-s.x),walk:1,carry:b.k==='quarry'?'stone':'log'}}
+  return{x:yard.x,y:yard.y,face:Math.PI/2,carry:b.k==='quarry'?'stone':'log'}}
 // ---- each building its own design (inspired by the way the classic Nile builders make a building's job and stock readable
 // at a glance): extra pools of boxes, cylinders and domes that can tilt, reset every frame
 const E3={box:null,cyl:null,dom:null,nb:0,nc:0,nd:0,MAX:900};

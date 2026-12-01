@@ -110,7 +110,7 @@ const whyNotSpot=w=>!!w&&/^(Need \d+ more |Finish your current build|Only town h
 function placeSpot(h){return townView?{x:townView.x,y:townView.y}:{x:h.x,y:h.y}}
 function canBuildAt(h,k,x,y){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k)}finally{h.x=hx;h.y=hy}}
 function startPlacing(h,k){if(!h||h.dead)return;h.placing=k;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
-  toast(bName({k})+': '+(townView?'pan the view':'walk')+' to a green spot and press '+(device==='pad'?'X':'L')+' to build; '+(device==='pad'?'B':'K')+' cancels.')}
+  toast(bName({k})+': '+(townView?'pan the view':'walk')+' to a green spot and '+(device==='touch'?'tap Place; Cancel stops.':'press '+(device==='pad'?'X':'L')+' to build; '+(device==='pad'?'B':'K')+' cancels.'))}
 function cancelPlacing(h,quiet){if(!h||!h.placing)return;h.placing=null;placeGrid=null;if(!quiet)toast('Building cancelled.')}
 function confirmPlacing(h){const k=h.placing;if(!k)return false;const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y);if(why){sayTo(h,why);sfx('warn',true);return true}
   if(build(h,k)){h.placing=null;placeGrid=null}return true}

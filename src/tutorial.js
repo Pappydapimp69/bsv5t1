@@ -158,7 +158,9 @@ function tutLandmarks(){if(!tutActive()||S.tut.ch!==1||!S.you)return[];const h=S
 // one card per chapter: its story and the goals open at its start; with "Got it" remembered (save.noFly) a toast instead
 function openTutorialCard(){if(!tutActive())return;const T=S.tut,C2=CHAPTERS[T.ch],h=S.you;T.cardDue=false;const gs=FIRST_DAY.filter(g=>g.ch===T.ch&&T.open[g.id]);
   const list=gs.map(g=>'○ '+g.name+(g.req?' (needed)':g.side?' (optional)':'')).join('<br>'),more=T.ch===1?'<p class="dim">More goals appear as you explore. '+C2.rule+'</p>':'';
-  if(save.noFly){if(!S.headless)announce((T.ch?'Chapter '+T.ch+': ':'')+C2.name+'. '+C2.story);return}
+  // with cards off (the player has seen them), a short line: the chapter and its first goal; the story stays on the card,
+  // since a long story in the feed covered the middle of a phone screen
+  if(save.noFly){if(!S.headless){const g0=gs.find(g=>!g.side)||gs[0];announce((T.ch?'Chapter '+T.ch+': ':'')+C2.name+(g0?'. '+g0.name+'.':''))}return}
   openMenu({holdUntil:performance.now()+700,title:'The first day · '+(T.ch?'Chapter '+T.ch+': ':'')+C2.name,body:`<p>${C2.story}</p><p>${list}</p>${more}`,
     items:[{label:'Got it',sub:'Goals stay in the journal on the right; N switches which one the light follows',act:()=>{closeMenu()}},{label:'Got it, and no more cards',sub:'Later chapters open with a message instead',act:()=>{closeMenu();save.noFly=1;persist()}},
       ...(T.ch===0?[{label:'Skip the first day',act:()=>{closeMenu();tutFinish()}}]:[])],back:()=>closeMenu()})}

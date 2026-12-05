@@ -13,16 +13,17 @@
 const MATS=['food','wood','stone'];
 const RES_ICON={food:'\u{1F33E}',wood:'\u{1FAB5}',stone:'\u{1FAA8}',gold:'\u{1FA99}',crystals:'\u{1F48E}',folk:'\u{1F465}',work:'⚒'};
 C.RES_COST={house:{wood:40},tower:{stone:40},barracks:{wood:50,stone:20},farm:{wood:40},market:{wood:60,stone:20},smithy:{wood:30,stone:40},stable:{wood:60},well:{stone:25},outpost:{wood:60},
-  woodcutter:{stone:15},quarry:{wood:30},granary:{wood:50,stone:20},firehouse:{wood:40,stone:30}};
-Object.assign(C.COST,{house:30,farm:25,tower:45,barracks:45,market:40,smithy:55,stable:45,well:20,woodcutter:25,quarry:25,granary:35,firehouse:35});
+  woodcutter:{stone:15},quarry:{wood:30},granary:{wood:50,stone:20},firehouse:{wood:40,stone:30},taxoffice:{wood:20}};
+Object.assign(C.COST,{house:30,farm:25,tower:45,barracks:45,market:40,smithy:55,stable:45,well:20,woodcutter:25,quarry:25,granary:35,firehouse:35,taxoffice:30});
 C.START_RES={food:200,wood:200,stone:100};C.VILLAGE_RES={food:60,wood:60,stone:0};
 // workplaces, how many settlers each employs (owner: different for each), and the order the labour goes in
-C.JOBS={firehouse:3,well:1,farm:5,granary:4,market:3,woodcutter:2,quarry:7,tower:1,barracks:3,smithy:4,stable:2,carpenter:2};
+C.JOBS={firehouse:4,well:2,farm:6,granary:5,market:4,woodcutter:3,quarry:8,tower:2,barracks:4,smithy:5,stable:3,carpenter:3,taxoffice:2};
 C.LABOUR_ORDER=Object.keys(C.JOBS);
 C.HOUSE_CAP=[5,7,9];C.HALL_POP=6;C.OUTPOST_POP=3;C.SETTLER_EVERY=4;C.FOOD_CAP=250;C.GRANARY_CAP=500;
 C.HOUSE_STORE=30;C.CARRY_WATER=100;C.CARRY_FOOD=100;C.CARRY_GRAIN=80;C.SERVE_R=120;C.WELL_R=650;C.BAZAAR_R=700;C.BAZAAR_MAX=300;C.GRAIN_R=2400;
 C.FARM_GROW=60;C.FARM_HARVEST=10;C.FARM_YIELD=150;C.LACK_GRACE=30;C.HUNGER_LEAVE=45;C.MOUNTAIN_H=120;C.WATER_R=260;
 C.HOUSE_FOOD_USE=.5;
+C.TAX_R=700;C.TAX_INTERVAL=15;C.HOUSE_TAX=2;
 C.PROD={quarry:{stone:10}};C.OUTCROP_R=240;C.WORK_REACH=2400;
 C.TREE_CHOP=12;C.TREE_WOOD=9;
 C.RELOAD=10;C.OVERSEE=1.5;C.FIRE_R=700;C.FIRE_SAFE=420;C.FIRE_P=.003;C.ROAD_STEPS=6;C.WALK=55;
@@ -54,11 +55,12 @@ const ageOf=t=>t.outpost?'Outpost':AGES[Math.min(AGES.length,lv(t))-1];
 const nextAge=t=>t.outpost?'Town':AGES[Math.min(AGES.length-1,lv(t))];
 Object.assign(CIVIC,{woodcutter:{n:'Woodcutter',sub:'Workers fell nearby trees and carry wood to the Hall',col:'#7a5a36'},quarry:{n:'Quarry',sub:'Beside a stone outcrop',col:'#9c978c'},
   granary:{n:'Granary',sub:'Receives harvests and carts up to 80 food at a time to bazaars',max:2,col:'#c8a85a'},firehouse:{n:'Fire station',sub:'Puts out fires within 700 paces',col:'#b84a32'}});
-Object.assign(CIVIC.market,{n:'Bazaar',sub:'Traders carry food and furniture to houses within 700 paces; rent +25%; sells surplus',lvl:0,one:false,max:3});
+Object.assign(CIVIC.market,{n:'Bazaar',sub:'Traders carry food and furniture to houses within 700 paces; sells surplus and raises taxes',lvl:0,one:false,max:3});
 // Pharaoh towns run several bazaars: one trader carries 100 food a trip, so a big town needs more than one (owner, 2026-11-30)
 CIVIC.carpenter={n:'Carpenter',sub:'Turns wood into furniture, which bazaar traders take to houses; villas need it',col:'#8a5a2e'};
 Object.assign(CIVIC.farm,{sub:'Beside a river; grows 60 s, harvests 10 s'});
 Object.assign(CIVIC.well,{sub:'Carriers bring water to houses; not on high ground',max:4});
+CIVIC.taxoffice={n:'Tax collector',sub:'Visits occupied houses within '+C.TAX_R+' paces and brings gold to the treasury',col:'#85644b'};
 const occCap=b=>C.HOUSE_CAP[Math.min(C.HOUSE_CAP.length,lv(b))-1];
 const houseMax=b=>C.HOUSE_STORE*lv(b);
 
@@ -140,7 +142,7 @@ function serve(w,res){
   // Extra supplies can go to houses along the way. Keep enough for the intended stop.
   function deliver(b,load,furn){houseInit(b);const room=houseMax(b)-b[res],goods=furnitureRoom(b);
     if(load>0&&room>.5){const g=Math.min(room,load);b[res]+=g;w.load-=g;w.served=(w.served||0)+g;b[suppliedAt(res)]=S.t}
-    if(res==='food'&&furn>0&&goods>.5){const g=Math.min(goods,furn);b.furn=(b.furn||0)+g;w.furn-=g}
+    if(res==='food'&&furn>0&&goods>.5){const g=Math.min(goods,furn);b.furn=(b.furn||0)+g;w.furn-=g;b.furnishedT=S.t}
   }
   let reserve=0,goods=0;
   if(stop){
@@ -152,7 +154,7 @@ function serve(w,res){
     if(b!==stop&&canServe(w,b,range)&&dist(b,w)<=C.SERVE_R)deliver(b,w.load-reserve,w.furn-goods)
   }
 }
-function nextNeedy(w,res){let best=null,shortage=0,nearest=Infinity;
+function nextNeedy(w,res){let best=null,occupied=false,oldest=Infinity,shortage=0,nearest=Infinity;
   const range=serviceRange(res);
   for(const b of S.builds){if(!canServe(w,b,range)||w.seen?.includes(b))continue;houseInit(b);
     const max=houseMax(b),room=max-b[res];
@@ -160,10 +162,29 @@ function nextNeedy(w,res){let best=null,shortage=0,nearest=Infinity;
     const supply=w.load>0&&(room>=max*.2||due&&room>.5)?room/max:0;
     const goods=furnitureRoom(b);
     const furniture=w.furn>0&&goods>=C.FURN_KEEP*.5?goods/C.FURN_KEEP:0;
-    const need=Math.max(supply,furniture),d=dist(b,w);
-    if(need&&(need>shortage||need===shortage&&d<nearest)){best=b;shortage=need;nearest=d}
+    if(!supply&&!furniture)continue;
+    const need=Math.max(supply,furniture),d=dist(b,w),livedIn=b.occ>0;
+    const last=Math.min(supply?(b[suppliedAt(res)]??-Infinity):Infinity,furniture?(b.furnishedT??-Infinity):Infinity);
+    if(!best||livedIn&&!occupied||livedIn===occupied&&(last<oldest||last===oldest&&(need>shortage||need===shortage&&d<nearest))){
+      best=b;occupied=livedIn;oldest=last;shortage=need;nearest=d
+    }
   }
   return best
+}
+const taxDue=(b,w)=>b.k==='house'&&b.hp!==0&&b.settlementId===w.tid&&b.occ>0
+  &&S.t-(b.taxedAt??-Infinity)>=C.TAX_INTERVAL&&dist(b,w.src)<=C.TAX_R&&!w.seen?.includes(b);
+function nextTaxHouse(w){let best=null,oldest=Infinity,nearest=Infinity;
+  for(const b of S.builds){if(!taxDue(b,w))continue;const when=b.taxedAt??-Infinity,d=dist(b,w);
+    if(when<oldest||when===oldest&&d<nearest){best=b;oldest=when;nearest=d}}
+  return best
+}
+function collectTaxes(w,t){
+  let rate;
+  for(const b of S.builds){
+    if(distSq(b,w)>C.SERVE_R**2||!taxDue(b,w))continue;
+    rate??=C.HOUSE_TAX*prospK(t)*(1+.25*civicOn(t,'market'));
+    w.load+=Math.round(lv(b)*rate);b.taxedAt=S.t;w.seen.push(b)
+  }
 }
 function walkerArrive(w,t){const res=w.k==='water'?'water':'food';
   if(w.k==='wood'){
@@ -176,7 +197,12 @@ function walkerArrive(w,t){const res=w.k==='water'?'water':'food';
   }
   if(w.k==='settler'){const b=w.house;if(b&&b.hp!==0&&S.builds.includes(b)){b.inc=Math.max(0,b.inc-1);if(b.occ<occCap(b))b.occ++}return true}
   if(w.k==='leaver')return true;
-  if(w.back){if(w.src&&w.src.out===w){w.src.out=null;w.src.next=S.t+reloadGap(w.src)}return true}
+  if(w.back){
+    if(w.k==='tax'&&w.load>0){t.gold=(t.gold||0)+w.load;t.taxes=(t.taxes||0)+w.load;w.src.made=(w.src.made||0)+w.load;
+      if(t.i===S.you?.town&&S.t-(t.taxNotice??-Infinity)>=60){toast(t.name+' collected '+w.load+' gold in taxes.');t.taxNotice=S.t}}
+    if(w.src&&w.src.out===w){w.src.out=null;w.src.next=S.t+reloadGap(w.src)}return true
+  }
+  if(w.k==='tax'){const house=nextTaxHouse(w);if(!house)return goBack(w);w.tx=house.x;w.ty=house.y;return false}
   if(w.k==='commute')return commuteArrive(w);
   if(w.k==='harvest'){
     const dest=w.to&&S.builds.includes(w.to)&&w.to.hp!==0&&!w.to.fire?settleOf(w.to):null;
@@ -196,7 +222,9 @@ function stepWalkers(dt){const ws=S.walkers||[];for(let i=ws.length-1;i>=0;i--){
     if(w.k==='wood'&&stepChopping(w,t,dt))continue;
     const delivery=!w.back&&(w.k==='water'||w.k==='food');
     if(delivery)serve(w,w.k==='water'?'water':'food');
-    const arrived=Math.hypot(w.tx-w.x,w.ty-w.y)<(delivery?C.SERVE_R:w.k==='wood'?8:24);
+    const collecting=!w.back&&w.k==='tax';
+    if(collecting)collectTaxes(w,t);
+    const arrived=Math.hypot(w.tx-w.x,w.ty-w.y)<= (delivery||collecting?C.SERVE_R:w.k==='wood'?8:24);
     const finished=delivery&&(!(w.load>0||w.furn>0)||w.stop?.hp===0||!S.builds.includes(w.stop));
     if(arrived||finished){if(walkerArrive(w,t))ws.splice(i,1);continue}
     const v=steerSolid(w,w.tx,w.ty,10),sp=C.WALK*(onRoad(w.x,w.y)?C.ROAD_PACE:1);w.x+=v.x*sp*dt;w.y+=v.y*sp*dt;w.fa=Math.atan2(v.y,v.x);footfall(w)}}
@@ -207,8 +235,11 @@ function dispatch(){
   const incoming=new Map();
   for(const w of S.walkers)if(w.k==='grain'&&!w.back)incoming.set(w.to,(incoming.get(w.to)||0)+w.load);
   const expected=m=>(m.store||0)+(incoming.get(m)||0);
-  for(const b of S.builds){if(!['well','market','granary'].includes(b.k)||b.hp===0||b.fire||b.out||!staffed(b)||S.t<(b.next||0))continue;const t=settleOf(b);if(!t)continue;
-    if(b.k==='well'||b.k==='market'){
+  for(const b of S.builds){if(!['well','market','granary','taxoffice'].includes(b.k)||b.hp===0||b.fire||b.out||!staffed(b)||S.t<(b.next||0))continue;const t=settleOf(b);if(!t)continue;
+    if(b.k==='taxoffice'){
+      const stop=nextTaxHouse({x:b.x,y:b.y,tid:t.id,src:b});if(!stop){b.next=S.t+3;continue}
+      b.out=newWalker(t,'tax',b,stop,{src:b,seen:[]})
+    }else if(b.k==='well'||b.k==='market'){
       const water=b.k==='well',res=water?'water':'food',load=water?C.CARRY_WATER:Math.min(C.CARRY_FOOD,b.store||0);
       const furn=water?0:Math.min(C.CARRY_FURN,Math.floor(stockOf(t,'furniture')));
       if(load<=0&&furn<5)continue;
@@ -288,21 +319,64 @@ function overseerAdvice(t){const hs=housesOf(t).filter(b=>b.occ>0),out=[];if(!hs
 function overseer(){const h=S.you;if(!h||S.role!=='human'||S.autoplay)return;const t=firstTown(h.town);if(!t||!t.alive)return;if(S.tut&&!S.tut.done&&S.t<480)return;
   if(housesOf(t).filter(b=>b.occ>0).length<2)return;const say=(k,txt)=>{S.warned=S.warned||{};if(S.t-(S.warned[k]??-1e9)<75)return false;S.warned[k]=S.t;announce('Overseer: '+txt);sfx('warn',true);return true};
   for(const a of overseerAdvice(t))if((a.k!=='water'&&a.k!=='food'||a.n>=2)&&say(a.k,a.txt))return}
+const SERVICE_VIEWS={
+  food:{name:'Food',kind:'market',reach:()=>C.BAZAAR_R},
+  water:{name:'Water',kind:'well',reach:()=>C.WELL_R},
+  tax:{name:'Taxes',kind:'taxoffice',reach:()=>C.TAX_R}
+};
+function serviceProviders(faction,service){
+  const {kind}=SERVICE_VIEWS[service];
+  return S.builds.filter(b=>b.k===kind&&b.town===faction&&b.hp!==0&&settleOf(b))
+}
+function houseService(b,service,providers){
+  const {reach,kind}=SERVICE_VIEWS[service],r2=reach()**2;
+  const local=providers.filter(p=>distSq(p,b)<=r2&&(service!=='tax'||p.settlementId===b.settlementId));
+  if(!local.length)return{status:'blocked',text:'No '+bName({k:kind}).toLowerCase()+' in range.'};
+  if(!local.some(p=>staffed(p)&&!p.fire))return{status:'blocked',text:'The '+bName({k:kind}).toLowerCase()+' in range is idle or on fire.'};
+  if(service==='tax')return S.t-(b.taxedAt??-Infinity)<60?{status:'ready',text:'A collector visited in the last minute.'}:{status:'waiting',text:'Waiting for a tax collector.'};
+  if(S.t-(b[suppliedAt(service)]??-Infinity)>=90||b[service]<houseMax(b)*.5){
+    const empty=service==='food'&&local.every(p=>!(p.store>0)&&!(p.out?.load>0));
+    return{status:'waiting',text:empty?'The bazaar is waiting for grain.':'Waiting for a '+service+' delivery.'}
+  }
+  return{status:'ready',text:'Supplied.'}
+}
+function foodFlow(t,hs){
+  const stalls=serviceProviders(t.i,'food').filter(b=>b.settlementId===t.id).reduce((n,b)=>n+(b.store||0),0);
+  const grain=S.walkers.reduce((n,w)=>n+(w.k==='grain'&&w.to?.settlementId===t.id?w.load:0),0);
+  const low=hs.filter(b=>b.occ>0&&b.food<houseMax(b)*.5).length;
+  return 'Store '+Math.floor(stockOf(t,'food'))+' · on the way to bazaars '+Math.floor(grain)+' · at the stalls '+Math.floor(stalls)+' · '+low+' low '+(low===1?'pantry':'pantries')+'.'
+}
 // the overseer's report, opened from the town view (H, pad Y): people and work, what the town lacks, the first day's next step
-function openOverseer(){const h=S.you;if(!h)return;const t=firstTown(h.town);if(!t)return;if(S.tut)S.tut.askedOverseer=1;
+function openOverseer(){const h=S.you;if(!h)return;const focus=townView||h,t=nearestOwn(h.town,focus.x,focus.y);if(!t)return;if(S.tut)S.tut.askedOverseer=1;
   const hs=housesOf(t),people=hs.reduce((a,b)=>a+(b.occ||0),0),room=hs.reduce((a,b)=>a+occCap(b),0),wp=S.builds.filter(b=>b.settlementId===t.id&&b.hp!==0&&C.JOBS[b.k]),
     jobs=wp.reduce((a,b)=>a+C.JOBS[b.k],0),filled=wp.reduce((a,b)=>a+(crewOf(b)||0),0),idle=wp.filter(b=>!staffed(b)).map(bName);
   const adv=overseerAdvice(t),tg=tutActive()&&tutTracked();const p=s=>'<p>'+s+'</p>';
   const body=p('<b>People</b> '+people+' in '+hs.length+' house'+(hs.length===1?'':'s')+' (room for '+room+'). Settlers come while there is room, and leave a hungry house.')+
     p('<b>Work</b> '+filled+' of '+jobs+' jobs filled'+(idle.length?'; idle for want of workers: '+idle.join(', '):'')+'.')+
-    p('<b>Store</b> food '+Math.floor(stockOf(t,'food'))+', wood '+Math.floor(stockOf(t,'wood'))+', stone '+Math.floor(stockOf(t,'stone'))+(stockOf(t,'furniture')>=1?', furniture '+Math.floor(stockOf(t,'furniture')):''))+
+    p('<b>Food deliveries</b> '+foodFlow(t,hs))+
+    p('<b>Store</b> wood '+Math.floor(stockOf(t,'wood'))+', stone '+Math.floor(stockOf(t,'stone'))+(stockOf(t,'furniture')>=1?', furniture '+Math.floor(stockOf(t,'furniture')):''))+
     (adv.length?adv.map(a=>p('• '+a.txt)).join(''):p(hs.length?'Nothing is lacking. Your houses are fed and watered.':'No houses yet: build one and settlers will come.'))+
     (tg&&tg.ch===1&&!tg.side?p('<b>Next</b> '+tg.name+'. '+tg.hint):'');
-  openMenu({title:'Overseer of '+t.name,body,items:[{label:'Back to the town view',act:()=>closeMenu()}],back:()=>closeMenu()})}
+  const views=townView?Object.entries(SERVICE_VIEWS).map(([service,{name}])=>({label:(townView.service===service?'Hide ':'Show ')+name.toLowerCase()+' coverage',
+    sub:'Green ✓ served · amber ! waiting · red × unavailable',act:()=>{townView.service=townView.service===service?null:service;closeMenu()}})):[];
+  openMenu({title:'Overseer of '+t.name,body,items:[...views,{label:'Back to the town view',act:()=>closeMenu()}],back:()=>closeMenu()})}
 // the hero walking to a site chosen in the town view builds it on arrival
-function stepOrder(){const h=S.you;if(!h||!h.order)return;const o=h.order;if(h.dead||h.mode!=='ground'){h.order=null;return}if(h.job)return;
+function stepOrder(){const h=S.you;if(!h)return;
+  if(h.dead||h.mode!=='ground'){if(h.order?.zone)h.housingQueue.unshift({x:h.order.x,y:h.order.y});h.order=null;return}
+  if(h.job)return;
+  if(!h.order&&h.housingQueue?.length){
+    const p=h.housingQueue[0];
+    if(canBuildAt(h,'house',p.x,p.y,true)){h.housingQueue.shift();return}
+    if(canBuildAt(h,'house',p.x,p.y))return;
+    h.housingQueue.shift();h.order={...p,k:'house',zone:true};h.tx=p.x;h.ty=p.y
+  }
+  const o=h.order;if(!o)return;
   S.fx.push({k:'mark',x:o.x,y:o.y,t:0,life:1,r:40,col:'#ffe08a'});
-  if(Math.hypot(h.x-o.x,h.y-o.y)<32){h.order=null;h.siteBuild=true;try{build(h,o.k)}finally{h.siteBuild=false}}else if(h.tx==null){h.tx=o.x;h.ty=o.y}}
+  if(Math.hypot(h.x-o.x,h.y-o.y)<32){h.order=null;h.siteBuild=true;
+    const{x,y}=h;h.x=o.x;h.y=o.y;
+    try{if(!build(h,o.k)&&o.zone&&!canBuildAt(h,o.k,o.x,o.y,true))h.housingQueue.unshift({x:o.x,y:o.y})}
+    finally{h.x=x;h.y=y;h.siteBuild=false}
+  }else if(h.tx==null){h.tx=o.x;h.ty=o.y}}
 // Hear the axe at the tree and the chisel at a staffed quarry.
 function townSounds(){const h=S.you;if(!h||S.headless||S.role!=='human')return;S.workSnd=(S.workSnd||0)+1;if(S.workSnd%2)return;
   let sound=null,bd=520;for(const b of S.builds){if(b.k!=='quarry'||b.hp===0||b.fire||!staffed(b))continue;const d=dist(b,h);if(d<bd){bd=d;sound='chisel'}}
@@ -325,7 +399,7 @@ function stepEconomy(dt){const tick=p=>Math.floor(S.t/p)!==Math.floor((S.t-dt)/p
   // Quarry output follows the workers who were present for the cycle.
   for(const b of S.builds)if(C.PROD[b.k]&&b.hp!==0&&!b.fire){b.work=(b.work||0)+staffK(b)*(overseen(b)?C.OVERSEE:1)*dt;b.workT=(b.workT||0)+dt}
   stepCarpenters(dt);
-  if(tick(RENT_INTERVAL)){for(const b of S.builds){const P=C.PROD[b.k];if(!P||b.hp===0||b.fire)continue;const t=settleOf(b),k=(b.work||0)/Math.max(1e-6,b.workT||RENT_INTERVAL);b.work=0;b.workT=0;if(!t)continue;if(b.k==='quarry'&&!outcropNear(b.x,b.y))continue;
+  if(tick(PRODUCTION_INTERVAL)){for(const b of S.builds){const P=C.PROD[b.k];if(!P||b.hp===0||b.fire)continue;const t=settleOf(b),k=(b.work||0)/Math.max(1e-6,b.workT||PRODUCTION_INTERVAL);b.work=0;b.workT=0;if(!t)continue;if(b.k==='quarry'&&!outcropNear(b.x,b.y))continue;
       for(const r in P){giveStock(t,r,P[r]*k);b.made=P[r]*k}}
     for(const t of aliveTowns())t.food=Math.min(t.food,foodCap(t))}}
 
@@ -355,13 +429,29 @@ function botWant(t){const has=k=>civicIn(t,k),n=S.builds.filter(b=>b.settlementI
   if(!has('quarry')&&stockOf(t,'stone')<60&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';
   if(stockOf(t,'wood')<60&&has('woodcutter')<2&&hs.length>=4)return'woodcutter';
   if((t.jobs||0)-(t.pop||0)>4)return null;
+  if(!has('taxoffice')&&hs.some(b=>b.occ>0))return'taxoffice';
   if(!has('quarry')&&S.quarries.some(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100))return'quarry';
   return['smithy','stable'].find(k=>!has(k)&&(!CIVIC[k].lvl||lv(t)>=CIVIC[k].lvl))}
-// a spot the placement rule accepts (GPTBS fc6a998c): by water for a farm, flat for a well, beside the outcrop for a quarry
-function botSite(t,k,R=rnd){if(k==='quarry'){const q=S.quarries.filter(q=>Math.hypot(q.x-t.x,q.y-t.y)<C.WORK_REACH-100).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!q)return null;const a=Math.atan2(t.y-q.y,t.x-q.x);return{x:q.x+Math.cos(a)*120,y:q.y+Math.sin(a)*120}}
+// Search around the hall or outcrop for a clear rectangle for a wide building.
+function botWideSite(t,k,origin,heading,distances){
+  for(const d of distances)for(let i=0;i<16;i++){
+    const a=heading+i*Math.PI/8,p=buildSite(k,{x:origin.x+Math.cos(a)*d,y:origin.y+Math.sin(a)*d,town:t.i});
+    if(footprintWhy({...p,town:t.i},k)||S.builds.some(b=>b.hp!==0&&buildOverlap(k,p,b)))continue;
+    if(k!=='quarry'||!placeWhy({...p,town:t.i},k))return p
+  }
+  return null
+}
+function botSite(t,k,R=rnd){if(k==='quarry'){
+    const outcrops=S.quarries.filter(q=>dist(q,t)<C.WORK_REACH-200).sort((a,b)=>dist(a,t)-dist(b,t));
+    for(const q of outcrops){const site=botWideSite(t,k,q,Math.atan2(t.y-q.y,t.x-q.x),[120,180]);if(site)return site}
+    return null
+  }
   if(k==='farm'){if(t.farmSite&&nearRiver(t.farmSite.x,t.farmSite.y)&&!S.builds.some(b=>Math.hypot(b.x-t.farmSite.x,b.y-t.farmSite.y)<80))return t.farmSite;const r0=t.r+60,r1=Math.max(r0+40,ringR(t)-50),ph=R()*6.283;
     for(let i=0;i<48;i++){const a=ph+i*.7,d=r0+(r1-r0)*((i*.37)%1),x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;if(nearRiver(x,y)&&!inSolid(x,y,40)&&withinLimits(t,x,y)&&!S.builds.some(b=>Math.hypot(b.x-x,b.y-y)<80))return t.farmSite={x,y}}return null}
-  const a=R()*6.28,d=k==='house'?t.r+50+R()*160:t.r*.5+R()*120,x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;return k==='well'&&onMountain(x,y)?{x:t.x+Math.cos(a)*t.r*.4,y:t.y+Math.sin(a)*t.r*.4}:{x,y}}
+  const a=R()*6.28,d=k==='house'?t.r+50+R()*160:t.r*.5+R()*120,x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;
+  if(BUILD_FOOTPRINT[k])return botWideSite(t,k,t,a,[d,t.r+100,t.r+240,t.r+370]);
+  if(k==='taxoffice'){const b=housesOf(t).find(h=>h.occ>0);if(b){const dir=Math.atan2(t.y-b.y,t.x-b.x);return{x:b.x+Math.cos(dir)*140,y:b.y+Math.sin(dir)*140}}}
+  return k==='well'&&onMountain(x,y)?{x:t.x+Math.cos(a)*t.r*.4,y:t.y+Math.sin(a)*t.r*.4}:{x,y}}
 
 // fire: a building out of reach of a staffed fire station grows riskier; once it burns it loses health until put out
 function covered(b){return S.builds.some(f=>f.k==='firehouse'&&f.town===b.town&&f.hp!==0&&staffed(f)&&!f.fire&&Math.hypot(f.x-b.x,f.y-b.y)<C.FIRE_R)}
@@ -392,7 +482,8 @@ function wireEconomy(){
   {const ob0=openBuild;openBuild=function(){const h=S.you;if(!townView||!h)return ob0.apply(this,arguments);const hx=h.x,hy=h.y;h.x=townView.x;h.y=townView.y;
     try{ob0.apply(this,arguments)}finally{h.x=hx;h.y=hy}if(menu){menu.title='Build in the middle of the view';S.fx.push({k:'mark',x:townView.x,y:townView.y,t:0,life:1.2,r:40,col:'#ffe08a'})}}}
   {const b0=build;build=function(h,k){if(!(h&&h===S.you&&townView&&!h.siteBuild))return b0.apply(this,arguments);
-    const x=townView.x,y=townView.y,hx=h.x,hy=h.y;h.x=x;h.y=y;let why;try{why=canBuild(h,k)}finally{h.x=hx;h.y=hy}if(why){sayTo(h,why);return false}
+    const {x,y}=placeSpot(h,k),why=canBuildAt(h,k,x,y);if(why){sayTo(h,why);return false}
+    if(h.order?.zone)h.housingQueue.unshift({x:h.order.x,y:h.order.y});
     h.order={k,x,y};h.tx=x;h.ty=y;toast('Your hero sets off to build '+(k==='outpost'?'an outpost':'a '+(CIVIC[k]?CIVIC[k].n:k==='tower'?'watchtower':k).toLowerCase())+' there.');return true}}
   {const g0=upgrade;upgrade=function(h,kind,o){const m=kind==='house'?null:upMat(kind,o),t=m&&upTown(kind,o),ok=g0.apply(this,arguments);if(ok&&m&&t)for(const k in m)spendStock(t,k,m[k]);return ok}}
   // outcrops in the 3D view: a cluster of pale boulders each
@@ -414,7 +505,7 @@ function paintRes(){const h=S&&S.you;if(!h||S.role!=='human'||FILM){if(resSig){r
   const t=resTown(h);const short=t&&t.jobs>t.employed,sig=t?resRow(t)+`<span class="rs" title="Your gold">${RES_ICON.gold}<b>${h.gold}</b></span><span class="rs" title="Sky crystals: yours + the town store">${RES_ICON.crystals}<b>${h.crystals}${storeNear(h)?'+'+poolOf(storeNear(h)):''}</b></span><span class="rs" title="Settlers / room in houses">${RES_ICON.folk}<b>${Math.floor(t.pop||0)}/${popCap(t)}</b></span><span class="rs${short?' short':''}" title="Settlers at work / jobs">${RES_ICON.work}<b>${t.employed||0}/${t.jobs||0}</b></span><span class="rn">${t.name} · ${ageOf(t)}</span>`:'';
   if(sig!==resSig){resSig=sig;resEl.innerHTML=sig;resEl.hidden=!sig}}
 // carriers dress for their load: water blue, food and grain ochre, the harvest gold; newcomers pale, leavers grey
-const WALKER_COL={commute:'#b8a888',water:'#5f9fd8',food:'#d9a441',grain:'#c8a85a',harvest:'#e8c84a',settler:'#e0d2a8',leaver:'#7a6e62'};
+const WALKER_COL={commute:'#b8a888',water:'#5f9fd8',food:'#d9a441',grain:'#c8a85a',harvest:'#e8c84a',settler:'#e0d2a8',leaver:'#7a6e62',tax:'#a57ac5'};
 const bName=b=>CIVIC[b.k]?CIVIC[b.k].n:b.k==='tower'?'Watchtower':b.k==='barracks'?'Barracks':b.k==='house'?'House':b.k==='outpost'?'Outpost':b.k;
 // Pharaoh's building info: in the town view, a tap (or J / A on the building in the middle) shows who lives or works
 // there, what it holds, and what it still needs
@@ -425,11 +516,13 @@ function inspectAt(p){const b=S.builds.filter(b=>b.hp!==0&&Math.hypot(b.x-p.x,b.
     const fed=S.t-(b.fedT??-1e9)<90,wat=S.t-(b.wateredT??-1e9)<90,m=C.EVOLVE_COST[L];
     const recover=Math.ceil(C.REGROW_WAIT-(S.t-(b.fellT??-1e9)));
     const need=L>=C.EVOLVE_MAX?'It is as grand as a house gets.':!b.occ?'It needs settlers before it can grow.':!wat?'A well carrier has not reached it lately. Check for a staffed well in range.':!fed?'A bazaar trader has not reached it lately. Check for a staffed bazaar in range and grain deliveries.':b.food<houseMax(b)*.5||b.water<houseMax(b)*.5?'Its food and water must stay half full.':L>=2&&(b.furn||0)<C.FURN_KEEP*.5?'It needs furniture from a carpenter, carried by the bazaar.':recover>0?'It can grow again in '+recover+' s.':b.growWhy?'The builders wait for materials: '+b.growWhy.toLowerCase()+'.':'Growing: '+Math.min(C.EVOLVE_T,b.good||0)+' of '+C.EVOLVE_T+' s.';
+    if(own&&b.occ&&townView?.service){const service=townView.service;body+=row(SERVICE_VIEWS[service].name+' coverage',houseService(b,service,serviceProviders(b.town,service)).text)}
     body+=row(L>=C.EVOLVE_MAX?'Grown':'Next: a '+HOUSE_NAMES[L],L<C.EVOLVE_MAX?'('+matTxt(m)+(L>=2?', furniture':'')+') '+need:need)}
   else{title=bName(b)+(lv(b)>1?' (level '+lv(b)+')':'');if(C.JOBS[b.k])body+=row('Workers',(crewOf(b)||0)+' of '+C.JOBS[b.k]+(staffed(b)?'':' · it is idle without workers'));
     if(b.k==='farm')body+=row('Field',b.harvT!=null?'harvesting':Math.round(100*(b.grow||0)/C.FARM_GROW)+'% grown')+row('Harvests',b.harvests||0);
     if(b.k==='carpenter')body+=row('Made',(b.made||0)+' furniture')+(b.idle?row('Waiting',b.idle):'');
     if(b.k==='woodcutter')body+=row('Wood delivered',b.made||0)+row('Workers on trips',b.woodOut||0);
+    if(b.k==='taxoffice')body+=row('Taxes delivered',(b.made||0)+' gold')+row('Collector',b.out?b.out.back?'Returning with '+b.out.load+' gold':'Visiting houses':staffed(b)?'At the office':'Waiting for a worker');
     if(b.k==='market')body+=row('Food on the stalls',Math.floor(b.store||0)+' of '+C.BAZAAR_MAX);
     if(b.k==='granary'&&t)body+=row('Town food',Math.floor(stockOf(t,'food')));
     if(b.fire)body+=row('Fire','It is burning!')}
@@ -532,9 +625,12 @@ function drawBarracks(b,z,B,RF,col){const x=b.x,y=b.y;for(const[dx,dy,w,d]of[[0,
   B(x+30,y,z+17,36,34,70,'#9a8a72');RF(x+30,y,z+44,30,22,'#5b4a3a');for(let i=0;i<3;i++){B(x-34+i*14,y-28,z+12,2,24,2,'#6b5a44');B(x-34+i*14,y-28,z+18,8,2,2,'#c0c4cc')}
   for(let i=0;i<3;i++)XC(x-30+i*16,y+16,z+10,3,20,'#8a6a45');B(x+30,y-38,z+40,4,80,4,'#d6d9de');B(x+36,y-38,z+72,10,8,2,col)}
 function drawEconBuild(b,z,B,RF,col,t){const k=b.k;
+  if(BUILD_FOOTPRINT[k]){const [w,h]=BUILD_FOOTPRINT[k];B(b.x,b.y,z+.8,w*BUILD_TILE-4,1.6,h*BUILD_TILE-4,k==='quarry'?'#a8a196':'#b3a076')}
   if(k==='house')drawHouse(b,z,B,RF,col);else if(k==='granary')drawGranary(b,z,B,RF,col);else if(k==='market')drawBazaar(b,z,B,RF,col);else if(k==='well')drawWell(b,z,B,RF,col,t||0);
   else if(k==='woodcutter')drawWoodcutter(b,z,B,RF,col);else if(k==='quarry')drawQuarry(b,z,B,RF,col);else if(k==='firehouse')drawFirehouse(b,z,B,RF,col);else if(k==='tower')drawTower(b,z,B,RF,col);
-  else if(k==='barracks')drawBarracks(b,z,B,RF,col);else if(k==='carpenter')drawCarpenter(b,z,B,RF,col,t||0);else return false;return true}
+  else if(k==='barracks')drawBarracks(b,z,B,RF,col);else if(k==='carpenter')drawCarpenter(b,z,B,RF,col,t||0);
+  else if(k==='taxoffice'){const{x,y}=b;B(x,y,z+14,52,28,44,MUD2);RF(x,y,z+33,36,15,'#634b6e');B(x,y+23,z+8,12,16,4,DOOR);B(x,y+24,z+22,16,6,4,'#dfbb62');B(x,y,z+49,6,6,6,col)}
+  else return false;return true}
 // the carpenter: an open workshop under a lean-to, a sawhorse with a saw that moves while someone works, plank stacks
 // that follow the town's wood, and finished chairs and a chest waiting by the door
 function drawCarpenter(b,z,B,RF,col,t){const x=b.x,y=b.y,st=settleOf(b),wood=st?stockOf(st,'wood'):0,furn=st?stockOf(st,'furniture'):0;
@@ -544,6 +640,17 @@ function drawCarpenter(b,z,B,RF,col,t){const x=b.x,y=b.y,st=settleOf(b),wood=st?
   const n=Math.min(5,Math.floor(wood/40));for(let i=0;i<n;i++)B(x+40,y-14,z+2+i*4,28,3,10,i%2?'#b8895a':'#a87a4a');
   const f=Math.min(3,Math.ceil(furn/10));for(let i=0;i<f;i++){const fx=x-34+i*14;B(fx,y+24,z+5,8,10,8,'#8a5a2e');B(fx,y+20,z+12,8,8,2,'#7a4a24')}
   B(x-14,y-28,z+40,6,6,6,col)}
-// roads the settlers wore in are painted onto the ground as they appear, in either view
-function paintRoads(){if(!S||!ground||!S.roadNew||!S.roadNew.length)return;const g=ground.getContext('2d'),r=LAND.CS/RES*.62;g.fillStyle='rgba(176,150,104,.92)';
-  for(const c of S.roadNew){g.beginPath();g.arc((c%LAND.N)*LAND.CS/RES,Math.floor(c/LAND.N)*LAND.CS/RES,r,0,7);g.fill()}S.roadNew.length=0;G3.groundDirty=true;groundV++}
+// Paint connected tracks as lines. Isolated cells never make a visible dot on the map.
+function paintRoads(){if(!S||!ground||!S.roadNew?.length)return;
+  const g=ground.getContext('2d'),{N,CS}=LAND,step=CS/RES;
+  g.strokeStyle='rgba(176,150,104,.8)';g.lineWidth=step*.38;g.lineCap='round';g.beginPath();
+  for(const c of S.roadNew){
+    const x=c%N,y=Math.floor(c/N);
+    for(const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){
+      const nx=x+dx,ny=y+dy,k=ny*N+nx;
+      if(nx<0||nx>=N||ny<0||ny>=N||S.foot[k]<C.ROAD_STEPS||!S.land.road[k])continue;
+      g.moveTo(x*step,y*step);g.lineTo(nx*step,ny*step)
+    }
+  }
+  g.stroke();S.roadNew.length=0;G3.groundDirty=true;groundV++
+}

@@ -5,7 +5,7 @@
 // The first day, as open chapters (owner: "too linear and fast; it should be more exploratory"). A short guided morning
 // (one crystal, brought home), then Your town, then The giant (giant actions last, the owner's rule).
 // Your town (owner, 2026-12-01: first after the crystal, and required) teaches the economy one goal at a time, each
-// ending in something you can see: settlers walking in, rent, workers at a woodcutter, water jars, the harvest, a grain
+// ending in something you can see: settlers walking in, taxes, workers at a woodcutter, water jars, the harvest, a grain
 // basket, a house that grows, furniture on a trader's shoulder, a villa. It runs at real speed, with no free buildings:
 // the Board's "A town of our own" pays as each building goes up, and the town's starting food feeds the first bazaar.
 // The land's goals (the Board's wolf job, a shrine, a spring, places, the horse, the map) open beside it as optional
@@ -14,7 +14,7 @@
 // hints and the checks (GPTBS demo-disc#E51). Design and evidence: DESIGN-tutorial.md.
 const CHAPTERS=[
   {name:'Morning',story:'On the first day the sky opened over the three towns. A chained giant sleeps at the heart of the land, and at dusk it will judge them: fell it, or win its favour, and Ashville wins. First, a sky crystal glows just outside Ashville: bring it home.',need:1},
-  {name:'Your town',story:'Ashville is a hamlet with no houses. Build homes and settlers come to live in them; they pay rent, work your workplaces, and leave if they go hungry. Feed them, water them, and their houses grow, and their rent buys the kits you will carry onto the giant. Beyond the walls the land waits too, but the town comes first.',need:'all',rule:'Every town goal is needed; the land goals are optional.'},
+  {name:'Your town',story:'Ashville starts with 1,000 gold in its treasury. Build homes to attract settlers who work in town and leave if they go hungry. Feed and water them so their houses grow. A tax collector visits occupied houses and brings gold back for the kits you will carry onto the giant.',need:'all',rule:'Every town goal is needed; the land goals are optional.'},
   {name:'The giant',story:'Now the giant. Its chains hold it at the heart of the land. Go to its feet.',need:99}];
 C.TUT_TOWN_EXIT=600;
 const tutBase=(h,k,v)=>{const b=S.tut.base;if(!(k in b))b[k]=v;return b[k]};
@@ -38,11 +38,12 @@ const FIRST_DAY=[
   {id:'charter',ch:1,start:true,name:'Take “A town of our own” at the Board',hint:'In Ashville press Town, open the Board and take “A town of our own”. Board quests and jobs pay: this one pays gold, wood and stone as each building goes up.',
    target:h=>S.towns[h.town],check(h){return(h.quests||[]).some(q=>q.id==='charter')}},
   {id:'house',bk:'house',ch:1,appear:tutAfter('charter'),get name(){const h=S.you,b=h&&tutHouses(h)[0];return b?'Settlers move into your house':'Build a house'},
-   get hint(){return tutBuildHint('house','Settlers walk in from the land to live in it: nobody is trained by hand.')},cost:()=>C.COST.house,
+   get hint(){return 'Press Build, open Housing and choose Housing zone. Mark two corners in the town view. You can confirm the same tile twice for one house. Your hero builds the marked plots as you can afford them.'},cost:()=>C.COST.house,
    count:h=>{const b=tutHouses(h)[0];return b?b.occ+'/'+occCap(b):''},target(h){return tutHouses(h)[0]||tutSpot(h,0,0)},check(h){return tutHouses(h).some(b=>b.occ>0)}},
-  {id:'rent',ch:1,appear:tutAfter('house'),name:'Collect your first rent',hint:'Every house pays rent every 15 s: 2 gold a level. Bigger houses pay more.',
-   setup(h){tutBase(h,'rent',h.rentGot||0)},target:h=>tutHouses(h)[0],check(h){return(h.rentGot||0)>tutBase(h,'rent',0)}},
-  {id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('rent'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
+  {id:'taxes',bk:'taxoffice',ch:1,appear:tutAfter('house'),get name(){return S.you&&tutHas(S.you,'taxoffice')?'Collect your first taxes':'Build a tax collector'},
+   get hint(){return tutBuildHint('taxoffice','The collector visits occupied houses and brings their taxes back to the town treasury.')},cost:()=>C.COST.taxoffice,
+   target:h=>tutHas(h,'taxoffice')||tutSpot(h,0,160),check:h=>!!S.towns[h.town].taxes},
+  {id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('taxes'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
    get hint(){return tutBuildHint('woodcutter','Build it near trees. Workers fell the nearest trees and bring the wood back to the Hall. Workplaces employ settlers from nearby homes.')},cost:()=>C.COST.woodcutter,
    target(h){return tutHas(h,'woodcutter')||tutWoodSpot(h)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
   {id:'well',bk:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
@@ -57,7 +58,7 @@ const FIRST_DAY=[
    target(h){return tutHas(h,'market')?tutHouses(h)[0]:tutSpot(h,40,-130)},check(h){return tutHouses(h).some(b=>b.fedT!=null)}},
   {id:'look',ch:1,appear:tutAfter('bazaar'),get name(){return'Look over your town'+(device==='keys'?' (U)':device==='pad'?' (Back)':'')+' and '+(device==='pad'?'look at':'tap')+' your house'},get hint(){return(device==='touch'?'In the Hall, choose Look over the town':device==='pad'?'Press Back':'Press U')+' to rise over the town, then '+(device==='pad'?'move your house to the middle of the view and press A':device==='touch'?'tap your house':'tap your house or press J')+': it shows its people, food, water, what it needs to grow, and when a hungry settler would leave.'},
    target:h=>tutHouses(h)[0],check(){return S.tut.looked==='house'}},
-  {id:'grow',ch:1,appear:tutAfter('look'),name:'See your house grow into a cottage',hint:'A house kept half full of food and water by a well carrier and a bazaar trader grows by itself after 20 s; the builders take 20 wood from the store. A cottage pays twice the rent.',
+  {id:'grow',ch:1,appear:tutAfter('look'),name:'See your house grow into a cottage',hint:'A house kept half full of food and water by a well carrier and a bazaar trader grows by itself after 20 s; the builders take 20 wood from the store. A cottage pays twice a hut’s tax when visited.',
    target:h=>tutHouses(h)[0],check(h){return tutHouses(h).some(b=>lv(b)>=2)}},
   {id:'overseer',ch:1,appear:tutAfter('grow'),get name(){return'Ask the overseer'+(device==='keys'?' (U, then H)':device==='pad'?' (Back, then Y)':' (town view, Overseer)')},get hint(){return'In the town view '+(device==='touch'?'tap Overseer':device==='pad'?'press Y':'press H')+' for the overseer: what your town lacks and what to build.'},
    target:h=>tutHouses(h)[0],check(){return!!S.tut.askedOverseer}},
@@ -66,10 +67,10 @@ const FIRST_DAY=[
    target(h){return tutHas(h,'carpenter')||tutSpot(h,150,-60)},check(h){return S.builds.some(b=>b.k==='carpenter'&&b.town===h.town&&(b.made||0)>0)}},
   {id:'furniture',ch:1,appear:tutAfter('carpenter'),name:'See furniture reach a cottage',hint:'Bazaar traders carry furniture with their food to cottages and villas: watch for the crate on a trader’s shoulder.',
    target:h=>tutHouses(h).find(b=>lv(b)>=2)||tutHouses(h)[0],check(h){return tutHouses(h).some(b=>(b.furn||0)>0)}},
-  {id:'villa',ch:1,appear:tutAfter('furniture'),name:'Grow a villa',hint:'A cottage with furniture, food and water grows into a villa; the builders take 20 wood and 40 stone. A quarry makes stone. A villa holds more people and pays three times a hut’s rent.',
+  {id:'villa',ch:1,appear:tutAfter('furniture'),name:'Grow a villa',hint:'A cottage with furniture, food and water grows into a villa; the builders take 20 wood and 40 stone. A quarry makes stone. Villas hold more people and pay more when the tax collector visits.',
    target:h=>tutHouses(h).find(b=>lv(b)>=2)||tutHouses(h)[0],check(h){return tutHouses(h).some(b=>lv(b)>=3)}},
-  {id:'job',ch:1,appear:tutAfter('rent'),get name(){const q=S.you&&S.you.quest;return q&&q.tut?(q.done?'Collect your pay in Ashville':'Slay the wolves'):'Take the job on the Board'},
-   hint:'Short of gold? Rent alone comes slowly. In Ashville press Town and take the job on the Board: jobs pay gold when you come home.',
+  {id:'job',ch:1,appear:tutAfter('taxes'),get name(){const q=S.you&&S.you.quest;return q&&q.tut?(q.done?'Collect your pay in Ashville':'Slay the wolves'):'Take the job on the Board'},
+   hint:'In Ashville press Town and take the job on the Board. Jobs pay gold to your purse when you come home.',
    setup(h){tutBase(h,'claimed',h.claimed||0)},target(h){const q=h.quest;return q&&q.tut&&!q.done?tutWolfNear(h):S.towns[h.town]},count:tutCount,check(h){return(h.claimed||0)>tutBase(h,'claimed',0)}},
   {id:'harvest',ch:1,appear:tutAfter('farm'),name:'See the first harvest go to the store',hint:'The farm grows for 60 s and harvests for 10 s while its workers tend it. Then carts carry the grain to your granaries.',
    setup(h){tutBase(h,'harv',S.towns[h.town].harvested||0)},target:h=>tutHas(h,'farm'),check(h){return(S.towns[h.town].harvested||0)>tutBase(h,'harv',0)}},
@@ -110,7 +111,7 @@ function tutNewDay(){return{ch:0,open:{},done_:{},base:{},track:null,chT:0,lastP
 // open goals in the current chapter (and earlier chapters' unfinished ones, now optional)
 function tutGoals(){if(!tutActive())return[];return FIRST_DAY.filter(g=>S.tut.open[g.id]&&!S.tut.done_[g.id])}
 function tutTracked(){if(!tutActive()||!S.you)return null;const h=S.you,gs=tutGoals().filter(g=>g.target&&g.target(h));const t=gs.find(g=>g.id===S.tut.track);if(t)return t;
-  const req=gs.find(g=>g.ch===S.tut.ch&&!g.side);if(req&&req.cost&&h.gold<req.cost()){const j=gs.find(g=>g.id==='job');if(j)return j}if(req)return req;let b=null,bd=1e9;for(const g of gs){const p=g.target(h);const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<bd){bd=d;b=g}}return b}
+  const req=gs.find(g=>g.ch===S.tut.ch&&!g.side);if(req&&req.cost&&buildGold(h,firstTown(h.town))<req.cost()){const j=gs.find(g=>g.id==='job');if(j)return j}if(req)return req;let b=null,bd=1e9;for(const g of gs){const p=g.target(h);const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<bd){bd=d;b=g}}return b}
 function tutStep(){return tutTracked()}
 function tutCycle(){const h=S.you,gs=tutGoals().filter(g=>g.target&&g.target(h));if(!gs.length)return;const i=gs.findIndex(g=>g===tutTracked()),n=gs[(i+1)%gs.length];S.tut.track=n.id;toast('The light follows: '+n.name+'.')}
 function tutOpenGoal(g,h,quiet){if(S.tut.open[g.id]||g.only&&!g.only(h))return;S.tut.open[g.id]=S.t;if(g.setup)g.setup(h);if(!quiet&&!S.headless){toast('New goal: '+g.name+'. '+g.hint)}}
@@ -136,7 +137,7 @@ function stepTutorial(dt){if(!tutActive())return;const h=S.you;if(!h||h.dead||S.
   // stuck for want of wood or stone: the elders bring what the tracked building goal lacks, once a chapter
   if(S.t-T.lastProgress>180&&!(T.lentMat||{})[T.ch]){const g=tutTracked(),m=g&&g.bk&&!tutHas(h,g.bk)?tutMatNeed(h,g.bk):null;
     if(m){const t=firstTown(h.town);for(const k in m)giveStock(t,k,m[k]);(T.lentMat=T.lentMat||{})[T.ch]=m;if(!S.headless)announce(TOWNS[h.town].name+'\u2019s elders bring '+matTxt(m)+' for your '+bName({k:g.bk}).toLowerCase()+'.')}}
-  if(S.t-T.lastProgress>180&&!T.lent[T.ch]){const costs=tutGoals().filter(g=>g.cost&&!g.side).map(g=>g.cost()).sort((a,b)=>a-b);if(costs.length&&h.gold<costs[0]){const gap=costs[0]-h.gold;h.gold+=gap;T.lent[T.ch]=gap;if(!S.headless)announce(TOWNS[h.town].name+'’s elders lend you '+gap+' gold to build with.')}}}
+  if(S.t-T.lastProgress>180&&!T.lent[T.ch]){const costs=tutGoals().filter(g=>g.cost&&!g.side).map(g=>g.cost()).sort((a,b)=>a-b),gold=buildGold(h,firstTown(h.town));if(costs.length&&gold<costs[0]){const gap=costs[0]-gold;h.gold+=gap;T.lent[T.ch]=gap;if(!S.headless)announce(TOWNS[h.town].name+'’s elders lend you '+gap+' gold to build with.')}}}
 // the first day's log (a playtest funnel, as Unity and Roblox advise for tutorials): when each goal was done, the longest
 // stretch without progress and what ended it; the last five days stay in the save, shown under Pause, First day log
 function tutLogSave(){if(!S||!S.tut||S.headless&&!S.tut.logHeadless)return;const T=S.tut,id=T.logId||(T.logId=Date.now());

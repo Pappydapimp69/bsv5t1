@@ -81,7 +81,7 @@ cv.addEventListener('pointerup',e=>{ptrEnd(e);const td=tapDown;tapDown=null;if(S
   if(S.you&&S.you.mode==='climb'&&!S.you.dead){const cl=S.you.cl;if(cl.grab||cl.fall||cl.move)return;const p=screenToCell(sx,sy);
     let path=bfs(Math.floor(cl.y),Math.floor(cl.x),(rr2,cc)=>Math.abs(rr2-p.r)<=1&&Math.abs(cc-p.c)<=1,12000);
     if(path){cl.path=path;S.fx.push({k:'cellmark',r:p.r,c:p.c,t:0,life:.8})}else toast('No route there.');return}
-  const w=screenToWorld(sx,sy);if(townView){inspectAt(w);return}
+  const w=screenToWorld(sx,sy);if(townView){if(S.you.placing){townView.x=clamp(w.x,0,C.MAP);townView.y=clamp(w.y,0,C.MAP)}else inspectAt(w);return}
   if(S.role==='giant'){S.g.tx=w.x;S.g.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:1,r:70,col:'#ffcf6a'})}
   else if(S.you&&!S.you.dead&&!S.you.job){S.you.tx=w.x;S.you.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:.6,r:18,col:'#ffffff'})}});
 function zoomBy(k){if(!S)return;S.cam.zoom=clamp(S.cam.zoom*k,townView?.28:.5,townView?.9:2.4)}

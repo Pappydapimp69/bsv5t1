@@ -19,6 +19,11 @@ const r=await p.evaluate(([seed,slack])=>{save.firstDay=0;save.noFly=1;start('hu
    for(const id in S.tut.done_)if(!seen[id]){seen[id]=1;say('done '+id);last=S.t;if(slack&&S.tut.ch===1)step(slack*30)}
    if(menu)closeMenu();const g=tutTracked();if(!g)continue;
    if(g.id==='charter'){walkTo(t.x,t.y);openTown(t,'Board');const labs=menu.items.map(x=>x.label);const ok=pick(x=>/town of our own/i.test(x.label));if(!ok){say('Board has no charter: '+labs.join(' | '));break}if(menu)pick(x=>/^Take/i.test(x.label));if(menu)closeMenu();if(!(h.quests||[]).some(q=>q.id==='charter'))say('charter not taken via menu; items: '+labs.join(' | '))}
+   else if(g.id==='roads'){
+     const hall=housingTile(t),end=STREET_SIDES.map(([x,y])=>({x:hall.x+3*x*BUILD_TILE,y:hall.y+3*y*BUILD_TILE}))
+       .find(p=>streetTiles(hall,p).every(tile=>!streetWhy(h,t,tile)));
+     openBuild('Housing');if(end&&pick(x=>/^Road – free/.test(x.label))){townView.x=hall.x;townView.y=hall.y;humanAct(h,'X');townView.x=end.x;townView.y=end.y;humanAct(h,'X');toggleTownView()}else closeMenu()
+   }
    else if(g.id==='job'){if(!h.quest){walkTo(t.x,t.y);openTown(t,'Board');const labs=menu.items.map(x=>x.label);if(!pick(x=>/Slay|beasts/i.test(x.label)))say('no job on Board: '+labs.join(' | '));closeMenu()}else if(!h.quest.done){h.quest.n=h.quest.need;h.quest.done=true}else{walkTo(t.x,t.y)}}
    else if(g.id==='look'){toggleTownView();townView.x=g.target(h).x;townView.y=g.target(h).y;inspectAt(townView);if(menu)closeMenu();toggleTownView()}
    else if(g.id==='overseer'){toggleTownView();const ok=humanAct(h,'Y');if(menu)closeMenu();toggleTownView();if(!S.tut.askedOverseer)say('overseer Y did not open')}

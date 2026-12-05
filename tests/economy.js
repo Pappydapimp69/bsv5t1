@@ -21,11 +21,10 @@ const {chromium} = require('playwright');
       let S = __col.newGame('human', 3), h = S.you, home = S.towns[h.town];
       out.startStock = S.towns.every(t => t.food === C.START_RES.food && t.wood === C.START_RES.wood && t.stone === C.START_RES.stone);
       out.quarries = S.towns.every(t => S.quarries.filter(q => q.town === t.i).length === 2) && S.quarries.every(q => !inSolid(q.x, q.y, 60));
-      // materials: a house takes wood from the nearest stockpile; without the wood it says what is missing
-      h.gold = 500; h.x = home.x + 260; h.y = home.y; const w0 = home.wood;
-      out.housePaysWood = build(h, 'house') && home.wood === w0 - C.RES_COST.house.wood; stepJob(h, 10);
-      home.wood = 10; h.x = home.x - 260; out.noWoodNoHouse = canBuild(h, 'house') === 'Need 30 more wood' && !build(h, 'house');
-      home.wood = 500;
+      h.gold = 500; h.x = home.x + 260; h.y = home.y; const houseFood = home.food, st0 = home.stone;
+      out.housePaysFoodAndStone = build(h, 'house') && home.food === houseFood-5 && home.stone===st0-5 && h.gold===500; stepJob(h, 10);
+      home.food = 3; h.x = home.x - 260; out.noFoodNoHouse = canBuild(h, 'house') === 'Need 2 more food' && !build(h, 'house');
+      home.food=houseFood;home.stone=st0;home.wood = 500;
       // settlers: a level 1 house holds 5 (owner); they walk in to it; nobody is trained or assigned
       const house = S.builds.find(b => b.k === 'house' && b.town === h.town); houseInit(house);
       out.startPop = S.towns.every(t => t.pop === C.HALL_POP) && occCap(house) === 5 && popCap(home) === C.HALL_POP + 5;
@@ -498,15 +497,19 @@ const {chromium} = require('playwright');
         const draw = drawPlacementTile, tiles = [];
         drawPlacementTile = (_p3,p)=>tiles.push(p); try{drawFootprint(()=>null,'granary',a,'','')}finally{drawPlacementTile=draw}
         out.overviewDrawsGranaryTiles = tiles.length === 6 && tiles.every(p=>p.x>bounds.left&&p.x<bounds.right&&p.y>bounds.top&&p.y<bounds.bottom);
-        const near = housingTile(t), far={x:near.x+BUILD_TILE,y:near.y+BUILD_TILE};
+        const hall=housingTile(t),end={x:hall.x+3*BUILD_TILE,y:hall.y},near={x:hall.x,y:hall.y+BUILD_TILE},far={x:hall.x+3*BUILD_TILE,y:near.y};
+        const needed=/road/.test(housingWhy(h,near)), gold=t.gold, food=t.food, stone=t.stone;
+        h.x=hall.x;h.y=hall.y;startPlacing(h,'road');townView.x=hall.x;townView.y=hall.y;confirmPlacing(h);
+        townView.x=end.x;townView.y=end.y;confirmPlacing(h);
+        out.freeRoadEnablesHousing=needed&&townStreets(t).size===4&&!housingWhy(h,near)&&t.gold===gold&&t.food===food&&t.stone===stone
+          && streetRoute(t,near,far).length===4;
         h.x=near.x;h.y=near.y;h.gold=0;startPlacing(h,'house');
         townView.x=near.x;townView.y=near.y;confirmPlacing(h);
         townView.x=far.x;townView.y=far.y;confirmPlacing(h);
         const planned = h.housingQueue?.length === 4 && !h.job;
-        const budget=t.gold;
         for(let i=0;i<55;i++)__col.step(60);
         out.housingZoneBuildsItsPlots = planned && housingTiles(near,far).every(p=>housesOf(t).some(b=>b.x===p.x&&b.y===p.y))
-          && t.gold === budget-4*C.COST.house;
+          && t.gold === gold&&t.food===food-4*5;
         townView=null;
       }
       {

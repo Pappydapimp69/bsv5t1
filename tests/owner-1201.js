@@ -24,7 +24,7 @@ async function runChecks(page, page3d) {
     const o = {}, notes = [];
     const day = seed => { save.firstDay = 0; save.noFly = 1; start('human', seed, true); closeMenu(); const S = __col.S; S.headless = true; S.t = OPENING.len + 2; S.monsters = S.monsters.filter(m => Math.hypot(m.x - S.you.x, m.y - S.you.y) > 900); return S; };
     const secs = s => __col.step(Math.max(1, Math.round(s / C.DT)));
-    const TOWN = ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa'];
+    const TOWN = ['charter', 'roads', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa'];
     const LAND = ['shrine', 'rest', 'discover', 'map'];
     const GIANT = ['chain', 'climb', 'knee', 'barracks', 'soldier', 'order'];
     let S = day(3), h = S.you; secs(.2);
@@ -99,7 +99,7 @@ async function runChecks(page, page3d) {
     // a building goal short of wood or stone says what it lacks (journal, collapsed and open); after 3 minutes stuck the
     // elders bring exactly that into the store, once a chapter (tutMatNeed, T.lentMat)
     S = day(7); h = S.you; let tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
-    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
+    for (const id of ['charter', 'roads', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
     S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1}); secs(.2);
     const setStock = (k, n) => { for (const u of linked(tw)) u[k] = 0; tw[k] = n; };
     const strip = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -117,7 +117,7 @@ async function runChecks(page, page3d) {
     o._eldersMat = {matEarly, matBrought, matOnce, lentMat: JSON.stringify(S.tut.lentMat || {})};
     // nothing is brought for a building that already stands, nor when nothing is missing
     S = day(9); h = S.you; tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
-    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
+    for (const id of ['charter', 'roads', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
     S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1});
     S.builds.push({k: 'woodcutter', x: tw.x - 300, y: tw.y, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, staff: 0, present: 0}); secs(.2);
     setStock('stone', 0); h.gold = 999; const jBuilt = strip(tutJournal(h)); S.tut.lastProgress = S.t; S.t += 200; secs(.1);
@@ -125,19 +125,19 @@ async function runChecks(page, page3d) {
     // (judged a bug) stuck for both gold and stone: after 3 minutes both helps should come; the materials reset the
     // count, so the gold comes only 3 minutes later
     S = day(10); h = S.you; tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
-    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
+    for (const id of ['charter', 'roads', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
     S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1}); secs(.2);
     setStock('stone', 0); h.gold = tw.gold = 0; S.tut.lastProgress = S.t; S.t += 185; secs(.1);
     o.eldersBringGoldAndMaterialsTogether = stockOf(tw, 'stone') === matNeed && h.gold === C.COST.woodcutter;
     o._eldersBoth = {stone: stockOf(tw, 'stone'), gold: h.gold, lent: JSON.stringify(S.tut.lent), lentMat: JSON.stringify(S.tut.lentMat || {})};
     // the stuck loan: 3 minutes without progress lends the gap to the cheapest open building goal, once a chapter
-    S = day(5); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.tut.done_.charter = S.t; secs(.2);
+    S = day(5); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.tut.done_.charter = S.t; S.tut.done_.roads = S.t; S.tut.done_.house = S.t; secs(.2);
     h.gold = S.towns[h.town].gold = 0; S.tut.lastProgress = S.t; S.t += 170; secs(.1); const early = h.gold === 0;
     S.t += 20; secs(.1); const want = Math.min(...tutGoals().filter(g => g.cost).map(g => g.cost()));
-    o.stuckLoanAfter3Min = early && h.gold === want && want === C.COST.house;
+    o.stuckLoanAfter3Min = early && h.gold === want && want === C.COST.taxoffice;
     h.gold = 0; S.t += 400; secs(.1); o.stuckLoanOnce = h.gold === 0;
     // goal checks end in something visible
-    S = day(6); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.tut.done_.charter = S.t; secs(.2);
+    S = day(6); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.tut.done_.charter = S.t; S.tut.done_.roads = S.t; secs(.2);
     const t = S.towns[h.town];
     const house = {k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 0, food: 0, water: 0, lvl: 1};
     S.builds.push(house); house.occ = 0; secs(.1); const emptyHouseNotDone = !S.tut.done_.house;
@@ -156,7 +156,7 @@ async function runChecks(page, page3d) {
     S.monsters = []; const t = S.towns[h.town];
     const house = {k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 2, food: 0, water: 0, lvl: 1, hungry: 10};
     S.builds.push(house);
-    for (const id of ['crystal', 'charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
+    for (const id of ['crystal', 'charter', 'roads', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
     S.tut.ch = 1; await wait(200);
     o.lookGoalOpen = tutOpen('look');
     const key = async c => { window.dispatchEvent(new KeyboardEvent('keydown', {code: c})); window.dispatchEvent(new KeyboardEvent('keyup', {code: c})); await wait(120); };
@@ -211,7 +211,7 @@ async function runChecks(page, page3d) {
     const o = {}; save.firstDay = 1; start('human', 3, false); closeMenu(); const S = __col.S; S.headless = true; const h = S.you; h.gold = 999;
     openBuild(); const tabs = menu.items.filter(i => i.tab).map(i => i.label); closeMenu();
     o.buildTabsInOrder = tabs.join('|') === 'Housing|Food|Water and safety|Industry|Military|Expansion';
-    const where = {}; for (const tab of tabs) { openBuild(tab); for (const it of menu.items) if (!it.tab && /gold/.test(it.label)) (where[it.label.split(' – ')[0]] = where[it.label.split(' – ')[0]] || []).push(tab); closeMenu(); }
+    const where = {}; for (const tab of tabs) { openBuild(tab); for (const it of menu.items) if (!it.tab && / – /.test(it.label)) (where[it.label.split(' – ')[0]] = where[it.label.split(' – ')[0]] || []).push(tab); closeMenu(); }
     const want = {'Housing zone': 'Housing', 'Tax collector': 'Housing', Farm: 'Food', Granary: 'Food', Bazaar: 'Food', Well: 'Water and safety', 'Fire station': 'Water and safety', Woodcutter: 'Industry', Quarry: 'Industry', Carpenter: 'Industry', Watchtower: 'Military', Barracks: 'Military', 'Found an outpost': 'Expansion'};
     o.buildingsInPurposeTabs = Object.entries(want).every(([n, tab]) => (where[n] || []).join() === tab);
     o.everyBuildingInOneTab = Object.values(where).every(v => v.length === 1) && Object.keys(want).every(n => where[n]);
@@ -289,7 +289,9 @@ async function runChecks(page, page3d) {
     const rich = () => { h.gold = 5000; for (const r of ['wood', 'stone', 'food']) giveStock(t, r, 2000); };
     const spot = (k, avoid) => { for (let d = 150; d < 1600; d += 40) for (let a = 0; a < 6.28; a += .25) { const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d; if (avoid && Math.hypot(x - avoid.x, y - avoid.y) < 150) continue; if (!canBuildAt(h, k, x, y)) return {x, y}; } return null; };
     const key = async c => { window.dispatchEvent(new KeyboardEvent('keydown', {code: c})); await wait(80); window.dispatchEvent(new KeyboardEvent('keyup', {code: c})); await wait(150); };
-    rich(); let p = spot('house'); h.x = p.x; h.y = p.y; h.tx = h.ty = null; startPlacing(h, 'house');
+    rich(); const hall=housingTile(t),end={x:hall.x+2*BUILD_TILE,y:hall.y};startPlacing(h,'road');
+    townView.x=hall.x;townView.y=hall.y;confirmPlacing(h);townView.x=end.x;townView.y=end.y;confirmPlacing(h);
+    let p=tutHousingSpot(h);h.x=p.x;h.y=p.y;h.tx=h.ty=null;townView.x=p.x;townView.y=p.y;startPlacing(h,'house');
     await key('KeyK'); o.kCancels = !h.placing && !h.job;
     startPlacing(h, 'house'); await key('KeyL'); await key('KeyL');
     o.lBuildsOnFoot = !h.placing && (!!h.order?.zone || !!h.housingQueue?.length || h.job?.k==='house');

@@ -33,7 +33,7 @@ they come up.
     according to population and deliver it there. With no granary, the local Hall receives the harvest.
     (`tests/economy.js`: farmCycle, harvestSharedByPopulation)
 12. Workers are drawn where they work. Woodcutters walk to the nearest available tree, fell it, and carry nine wood
-    to the Hall before returning to the yard. (`tests/labour.js`: woodDeliveredAfterFelling)
+    back to their woodcutter. (`tests/labour.js`: woodDeliveredAfterFelling)
 
 ## Workers, demolition and materials (owner, 2026-11-28, third pass)
 
@@ -117,11 +117,15 @@ they come up.
     vacant places, including houses under construction. (`tests/owner-1201.js`: noHouseLimitForPlayer, botsPaceHouses)
 31. New outposts connect to an older settlement of the same faction 15 seconds after founding, if a route is open.
     (`tests/economy.js`: outpostsConnectAfter15Seconds)
-32. Buildings, including outposts, cost gold and construction materials. Construction uses no food.
-    (`tests/economy.js`: outpostNeedsNoFood)
+32. Most buildings, including outposts, cost gold and construction materials. Each housing plot costs 5 food and
+    5 stone. (`tests/economy.js`: outpostNeedsNoFood, housePaysFoodAndStone)
 33. Each starting town has 1,000 gold in its treasury. A staffed tax collector visits occupied houses within 700
     paces and deposits the gold after returning. Houses without a visit generate no income. Town construction can
     use the treasury, and the Hall lets the hero withdraw gold for personal purchases.
 34. A granary takes 3 × 2 tiles. Woodcutters and quarries take 2 × 2 tiles. The overview shows the occupied tiles
     before confirmation. Mark two corners to zone housing. The hero builds valid plots one at a time as funds and materials allow.
 35. New settlement roads take a straight route where terrain permits and bend only where they need to go around obstacles.
+36. Local streets cost nothing. Start beside the Hall or a connected street and draw a straight run. Housing plots
+    need a connected street on an adjacent tile. Delivery workers follow connected streets when both ends have access.
+37. Storage yards send workers for excess wood and stone when the settlement's ordinary stockpile is full. A yard
+    holds up to 250 of each, available for construction or trade once delivered.

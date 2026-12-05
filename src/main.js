@@ -14,7 +14,7 @@ function introCamera(){if(!S||!S.introCam||!S.you&&S.role!=='giant')return;const
   cam.pitch=-.55+.25*ease((t-6)/5)+(.12-(-.3))*back;if(t<11)cam.pitch=Math.min(cam.pitch,-.3);
   S.cam.zoom=.75+.25*back+(t>11&&t<17?-.15*Math.sin(Math.PI*(t-11)/6):0);if(t>21.5){S.introCam=false;cam.pitch=.12;S.cam.zoom=1}}
 let FILM=false;
-function frameWork(now){{const f=!!S&&S.t<OPENING.len;if(f!==FILM){FILM=f;document.body.classList.toggle('film',f)}}introCamera();if(S&&S.trumpetsDue&&S.t>.3&&((se&&se!=='starting')||(actx&&!se)||S.t>2.5)){S.trumpetsDue=false;trumpets()}const dt=Math.min(.1,(now-last)/1000);last=now;pollPad();
+function frameWork(now){{const f=openingScene();if(f!==FILM){FILM=f;document.body.classList.toggle('film',f)}}introCamera();if(S&&S.trumpetsDue&&S.t>.3&&((se&&se!=='starting')||(actx&&!se)||S.t>2.5)){S.trumpetsDue=false;trumpets()}const dt=Math.min(.1,(now-last)/1000);last=now;pollPad();
   paintFeed(dt);
   if(S&&S.tut&&S.tut.cardDue&&!menu&&!S.fly)openTutorialCard();
   const fl=S&&S.fly?stepFly(dt):null;
@@ -29,7 +29,7 @@ function frameWork(now){{const f=!!S&&S.t<OPENING.len;if(f!==FILM){FILM=f;docume
     const focus=fl?fl:townView?townView:S.role==='giant'?S.g:(S.you.mode==='climb'?S.g.feet[S.you.leg]:S.you);if(fl){S.cam.zoom=1-.3*fl.k}S.cam.x+=(focus.x-S.cam.x)*Math.min(1,dt*5);S.cam.y+=(focus.y-S.cam.y)*Math.min(1,dt*5)}
   shakeA*=Math.pow(.02,dt);if(shakeA<.3)shakeA=0;
   atmosFrame(dt);
-  seFrame();render();paintHud();paintButtons()}
+  seFrame();render();paintHud();paintButtons();paintSceneControls()}
 // test hook: run whole matches without the screen
 window.__col={newGame:(role,seed)=>{const s=newGame(role,seed);s.headless=true;return s},start,step:n=>{for(let i=0;i<n&&S&&!S.over;i++)step(C.DT)},get S(){return S},C,JOINTS,bfs,set autoplay(v){if(S)S.autoplay=v}};
 openTitle();requestAnimationFrame(frame);

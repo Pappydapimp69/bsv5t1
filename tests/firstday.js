@@ -31,13 +31,13 @@ const {chromium} = require('playwright');
       // the land goals never gate the chapter; every town goal is needed
       for (const id of ['talent', 'dodge', 'rest', 'shrine', 'discover', 'map', 'horse']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
       tick(2); out.townNeeded = S.tut.ch === 1;
-      const TOWN = ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest'];
+      const TOWN = ['charter', 'roads', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest'];
       // goals appear in context: the next town goal only once the one before is done
-      out.houseWaitsForCharter = !tutOpen('house'); S.tut.done_.charter = S.t; tick(2); out.houseAfterCharter = tutOpen('house') && !tutOpen('taxes');
-      // the stuck loan: none before 180 s without progress, then once, for the cheapest building goal's gap (the house)
-      h.gold = S.towns[h.town].gold = 0; S.tut.lastProgress = S.t; S.t += 170; tick(); const early = h.gold === 0;
-      S.t += 20; tick(); const lent = h.gold === C.COST.house;
-      h.gold = 0; S.t += 400; tick(); out.stuckLoan = early && lent && h.gold === 0;
+      out.houseWaitsForCharter = !tutOpen('house'); S.tut.done_.charter = S.t; tick(2);
+      const roadsFirst=tutOpen('roads')&&!tutOpen('house');S.tut.done_.roads=S.t;tick(2);out.houseAfterRoads=roadsFirst&&tutOpen('house')&&!tutOpen('taxes');
+      const town=S.towns[h.town];h.gold=town.gold=town.food=0;S.tut.lastProgress=S.t;S.t+=170;tick();const early=town.food===0;
+      S.t+=20;tick();const lent=town.food===C.RES_COST.house.food;
+      town.food=0;S.t+=400;tick();out.stuckLoan=early&&lent&&town.food===0&&h.gold===0;
       for (const id of TOWN) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
       tick(2); out.giantOpens = S.tut.ch === 2 && tutOpen('chain') && tutOpen('barracks') && h.gold === 0;
       // goals appear in context: the soldier goal only once a barracks stands
@@ -105,6 +105,15 @@ const {chromium} = require('playwright');
           // look over your town and tap your house; ask the overseer: both from the town view
           if (!did && tr && tr.id === 'look' && h.mode === 'ground') { toggleTownView(); const b = tr.target(h); townView.x = b.x; townView.y = b.y; inspectAt(townView); closeMenu(); toggleTownView(); did = true; }
           if (!did && tr && tr.id === 'overseer' && h.mode === 'ground') { toggleTownView(); openOverseer(); closeMenu(); toggleTownView(); did = true; }
+          if(!did&&tr?.id==='roads'&&h.mode==='ground'){
+            const hall=housingTile(town);
+            const end=STREET_SIDES.map(([dx,dy])=>({x:hall.x+dx*3*BUILD_TILE,y:hall.y+dy*3*BUILD_TILE}))
+              .find(p=>streetTiles(hall,p).every(tile=>!streetWhy(h,town,tile)));
+            openBuild('Housing');if(end&&menuPick(/^Road – free/)){
+              townView.x=hall.x;townView.y=hall.y;humanAct(h,'X');townView.x=end.x;townView.y=end.y;humanAct(h,'X');toggleTownView();
+            }
+            did=true;
+          }
           // a building goal: at the mark, through the menu and the ghost
           if (!did && kind && !has(kind) && h.mode === 'ground' && !h.job) {
             const p = spotFor[tr.id] || tr.target(h);
@@ -166,6 +175,7 @@ const {chromium} = require('playwright');
     if (process.argv.includes('--auto')) console.log('autoplay with the guided day:', JSON.stringify(await runAuto(seeds)));
     for (const p of play) assert.ok(p.townChapterMin != null, 'seed ' + p.seed + ' finishes the town chapter');
     for (const p of play) assert.match(p.done, /\btaxes@/, 'seed ' + p.seed + ' delivers the first taxes');
+    for (const p of play) assert.match(p.done, /\broads@/, 'seed ' + p.seed + ' lays a street');
     for (const p of play) assert.ok(p.finished, 'seed ' + p.seed + ' finishes the first day');
     assert.deepEqual(errors, []);
     console.log('first-day playthroughs finished on ' + play.length + ' seeds');

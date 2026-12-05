@@ -25,6 +25,26 @@ const {chromium} = require('playwright');
     assert.deepEqual(errors, []);
     assert.deepEqual(failed, []);
     assert.ok(r.title, 'title menu'); assert.ok(r.human, 'human start'); assert.ok(r.giant, 'giant start');
+    const locked = await page.evaluate(() => {
+      const key = code => window.dispatchEvent(new KeyboardEvent('keydown', {code}));
+      const tap = () => {for(const type of ['pointerdown','pointerup'])cv.dispatchEvent(new PointerEvent(type,{pointerId:1,pointerType:'touch',clientX:350,clientY:350}))};
+      let buttons=Array.from({length:17},()=>({pressed:false,value:0})),axes=[1,1,1,1];
+      const pads=navigator.getGamepads;navigator.getGamepads=()=>[{axes,buttons}];
+      try {
+        start('human',8);S.t=3;buttons[0]={pressed:true,value:1};pollPad();key('KeyW');key('KeyU');key('KeyJ');tap();
+        const intro=openingScene()&&!townView&&!S.you.tx&&!aHeld()&&!takePresses().length&&readMove().x===0;
+        key('Escape');pollPad();const heldStick=readMove().x===0;
+        window.dispatchEvent(new KeyboardEvent('keydown',{code:'KeyW',repeat:true}));
+        const heldKey=readMove().y===0;window.dispatchEvent(new KeyboardEvent('keyup',{code:'KeyW'}));
+        axes=[0,0,0,0];buttons[0]={pressed:false,value:0};pollPad();axes=[1,0,0,0];pollPad();
+        const resumes=!sceneLocked()&&readMove().x>0;
+        startFly({x:S.you.x+300,y:S.you.y});key('KeyL');tap();cv.dispatchEvent(new WheelEvent('wheel',{deltaY:250,cancelable:true}));
+        const fly=S.fly.phase==='out'&&!townView&&!takePresses().length;
+        key('Escape');const returning=S.fly.phase==='back';stepFly(S.fly.dur+1);const released=!sceneLocked();
+        return {intro,heldStick,heldKey,resumes,fly,returning,released};
+      } finally {navigator.getGamepads=pads;}
+    });
+    for(const [check,passed] of Object.entries(locked))assert.ok(passed,check);
     // a 360x740 portrait phone (touch and keys): the skill bar, stats, action buttons and quest line must not cover each other
     const overlaps = [];
     for (const dev of ['touch', 'keys']) {

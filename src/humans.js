@@ -130,6 +130,7 @@ function buildWhyAtFeet(h,k,placement,planOnly){if(!h.hero)return'Only town hero
   if(!planOnly){const gold=buildGold(h,placement?.town||payerFor(h,k));if(gold<C.COST[k])return'Need '+(C.COST[k]-gold)+' more gold';
     const w=resWhy(payerFor(h,k),k);if(w)return w}
   if(onLake)return'Not in the lake';
+  if(buildingOnStreet(h,k))return'This building overlaps a road';
   if(S.builds.some(b=>b.hp!==0&&buildOverlap(k,h,b))||S.humans.some(o=>o.job?.kind==='ground'&&buildOverlap(k,h,o.job)))return'Too close to another building';
   if(k!=='house'&&h.housingQueue?.some(p=>buildOverlap(k,h,{...p,k:'house'})))return'This tile is marked for housing';
   const footprint=footprintWhy(h,k);if(footprint)return footprint;

@@ -156,7 +156,7 @@ function climberWorld(h){const cl=h.cl,p=bodyWorld(cl.x,cl.y,cl.face),grab=cl.gr
   const progress=clamp((S.t-grab.t)/GRAB_TIME,0,1),u=progress*progress*(3-2*progress);
   return{x:grab.x+(p.x-grab.x)*u,y:grab.y+(p.y-grab.y)*u,z:p.z*u}}
 // each workplace's own work, drawn as the tool in the worker's hands (owner, 2026-12-01; the 3D view poses the arms)
-const WORK_POSE2={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard',taxoffice:'lift'};
+const WORK_POSE2={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard',taxoffice:'lift',storageyard:'lift'};
 function workTool2d(p,hpx,pose,t){const hx=p.x+hpx*.28,hy=p.y-hpx*.62,L=hpx*.55;ctx.lineCap='round';
   if(pose==='carry'||pose==='lift'){const b=pose==='lift'?Math.sin(t*1.6)*hpx*.08:0;ctx.fillStyle='#b08850';ctx.fillRect(p.x-hpx*.18,p.y-hpx*1.25+b,hpx*.36,hpx*.22);return}
   const a=pose==='axe'?-.6+Math.sin(t*4.5)*1.1:pose==='pick'?-1.2+Math.abs(Math.sin(t*3.6))*1.6:pose==='hoe'?.6+Math.sin(t*2.6)*.5:pose==='saw'?.9+Math.sin(t*7)*.15:pose==='draw'?-.3+Math.sin(t*2.2)*.5:pose==='brush'?.7+Math.sin(t*6)*.4:pose==='guard'?-1.45:-.4+Math.sin(t*11)*.8;
@@ -257,6 +257,7 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
   for(const bd of S.builds){if(!(bd.staff>0)||bd.hp===0||bd.fire)continue;for(const[i,sp]of workerSpots(bd,S.t).entries()){const p=proj(sp.x,sp.y,0);if(!p||p.d>4500)continue;const T=TOWNS[bd.town],hp=Math.max(11,19*p.s),pose=sp.idle||sp.walk&&!sp.carry?null:sp.carry?'carry':sp.work||WORK_POSE2[bd.k]||'hammer';add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,hp,'#c9b896',T.shape,T.col,false);if(pose)workTool2d(p,hp,pose,S.t+i*.37);ctx.globalAlpha=1})}}
   for(const w of S.walkers||[]){const p=proj(w.x,w.y,0);if(!p||p.d>5000)continue;const T=TOWNS[w.town],hp=Math.max(11,19*p.s);add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,hp,WALKER_COL[w.k]||'#c9b896',T.shape,T.col,false);
     if(w.pose==='axe')workTool2d(p,hp,w.pose,S.t);
+    if(w.k==='storage'&&w.load>0)workTool2d(p,hp,'carry',S.t);
     if(w.k==='wood'&&w.load>0){ctx.fillStyle='#7a5a36';ctx.fillRect(p.x-hp*.36,p.y-hp*1.25,hp*.72,hp*.15)}
     ctx.globalAlpha=1})}
   for(const b of giantBoulders(g)){const p=proj(b.x,b.y,b.z);if(!p)continue;const col=partStone(b.part);add(p.d,()=>{ctx.globalAlpha=(1-clamp((p.d-1200)/5000,0,.62))*(S.role==='giant'?.85:nearFade(p));stone(p.x,p.y,b.r*p.s,col,b.n);ctx.globalAlpha=1})}

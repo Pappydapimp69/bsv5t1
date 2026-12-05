@@ -30,7 +30,7 @@ async function runChecks(root, page, page3d, phone) {
     let S = day(3), h = S.you, t = S.towns[h.town]; tick(); h.crystals += 1; tick();
     const want = {house: ['Housing', 'Housing zone'], woodcutter: ['Industry', 'Woodcutter'], well: ['Water and safety', 'Well'], farm: ['Food', 'Farm'], granary: ['Food', 'Granary'], bazaar: ['Food', 'Bazaar'], carpenter: ['Industry', 'Carpenter']};
     const seen = {}; let ok = true;
-    const order = ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter'];
+    const order = ['charter', 'roads', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter'];
     for (let i = 0; i < order.length; i++) {
       const id = order[i];
       if (want[id]) { const tr = (tutTracked() || {}).id, r = look('Expansion'); seen[id] = tr + '>' + r.tab + '/' + r.sel + '/' + r.marked; if (tr !== id || r.tab !== want[id][0] || r.sel !== want[id][0] || r.marked !== want[id][1]) ok = false; }
@@ -46,14 +46,14 @@ async function runChecks(root, page, page3d, phone) {
     openBuild('Expansion'); const pick = {sel: (menu.items.find(i => i.tab && i.sel) || {}).label, marked: menu.items.some(i => /first-day goal/.test(i.sub || ''))}; closeMenu();
     o.buildMenuOtherTabsStillOpen = pick.sel === 'Expansion' && !pick.marked;
     // the giant chapter: a tracked barracks (N) opens Military
-    for (const id of ['house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
+    for (const id of ['roads', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
     tick(); S.tut.track = 'barracks'; const rB = look('Housing'); o.buildMenuBarracksInGiantChapter = S.tut.ch === 2 && (tutTracked() || {}).id === 'barracks' && rB.tab === 'Military' && rB.marked === 'Barracks';
     // after the first day: no focus, no mark
     tutFinish(); const rA = look('Food'); o.buildMenuPlainAfterDay = !tutActive() && rA.tab === 'Food' && rA.marked === '';
     // (judged a bug) once the goal's building stands and the goal waits for its workers, the menu should not mark the
     // building again as "Your first-day goal": a second woodcutter would waste gold and stone
     S = day(5); h = S.you; t = S.towns[h.town]; tick(); h.crystals += 1; tick();
-    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t; tick();
+    for (const id of ['charter', 'roads', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t; tick();
     S.builds.push({k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 1, food: 30, water: 30, lvl: 1});
     const before = look('Housing');
     S.builds.push({k: 'woodcutter', x: t.x - 300, y: t.y, town: h.town, owner: h.id, cd: 0, settlementId: t.id, staff: 0, present: 0}); tick();
@@ -72,7 +72,7 @@ async function runChecks(root, page, page3d, phone) {
     let S = day(3), h = S.you, t = S.towns[h.town]; tick();
     S.t = 60; h.crystals += 1; tick();
     S.t = 100; takeQuest(h, 'charter'); tick();
-    S.t = 250; S.builds.push({k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 1, food: 30, water: 30, lvl: 1}); tick();
+    S.tut.done_.roads=S.t;tick();S.t = 250; S.builds.push({k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 1, food: 30, water: 30, lvl: 1}); tick();
     const r1 = JSON.parse(JSON.stringify(last() || {}));
     o.dayLogRecordsGoals = r1.seed === 3 && r1.ch === 1 && !r1.finished && r1.done && r1.done.crystal === 60 && r1.done.charter === 100 && r1.done.house === 250 && r1.t === 250;
     o.dayLogLongestStall = r1.gap === 150 && r1.gapAt === 'house';
@@ -123,7 +123,7 @@ async function runChecks(root, page, page3d, phone) {
   Object.assign(out, await page.evaluate(() => {
     const o = {}; const S = __col.newGame('human', 3), h = S.you, t = S.towns[h.town];
     const trees0 = S.trees, yard = {x: t.x + 900, y: t.y + 900};
-    // Each worker takes the nearest available tree and brings its load back to the Hall.
+    // Each worker takes the nearest available tree and brings its load back to the woodcutter.
     const at = (d, a) => ({x: yard.x + Math.cos(a) * d, y: yard.y + Math.sin(a) * d, r: 20});
     S.trees = [at(450, 3), at(150, 1), at(600, 4), at(300, 2)];
     const wc = {k: 'woodcutter', x: yard.x, y: yard.y, town: h.town, settlementId: t.id, cd: 0, staff: 2, present: 2};
@@ -136,7 +136,7 @@ async function runChecks(root, page, page3d, phone) {
       for (const w of S.walkers) phases.get(w)?.add(w.leg);
       stepWalkers(.1);
     }
-    o.woodcuttersWalkToTrees = cutters.length === 2 && noDuplicateCrew && cutters.every(w => w.tree.cut && phases.get(w).size === 4)
+    o.woodcuttersWalkToTrees = cutters.length === 2 && noDuplicateCrew && cutters.every(w => w.tree.cut && phases.get(w).size === 3)
       && t.wood === wood + 2 * C.TREE_WOOD && !S.walkers.some(w => w.k === 'wood');
     S.trees = []; dispatchWoodcutters();
     o.noTreeKeepsCrewIdle = workerSpots(wc, 0).every(p => p.idle && dist(p, yard) < 90) && workerSpots(wc, 0).length === 2;
@@ -300,7 +300,7 @@ async function runChecks(root, page, page3d, phone) {
     save.noFly = 1; save.firstDay = 0; start('human', 8, true); closeMenu(); const S2 = __col.S; S2.headless = false; S2.t = OPENING.len + 2; S2.monsters = []; const h2 = S2.you;
     const step = () => { __col.step(1); if (S2.tut.cardDue) openTutorialCard(); };
     step(); h2.crystals += 1; step();
-    for (const id of ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S2.tut.open[id] = S2.tut.open[id] || S2.t; S2.tut.done_[id] = S2.t; }
+    for (const id of ['charter', 'roads', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S2.tut.open[id] = S2.tut.open[id] || S2.t; S2.tut.done_[id] = S2.t; }
     step(); announce = an0; S2.headless = true;
     const card = lines.filter(s => /^(Morning|Chapter \d)/.test(s));
     o.cardsOffOneLine = card.length === 3 && card[0] === 'Morning. ' + tutGoal('crystal').name + '.' && card[1] === 'Chapter 1: Your town. ' + tutGoal('charter').name + '.' && card[2] === 'Chapter 2: The giant. ' + tutGoal('chain').name + '.' && card.every(s => s.length < 90 && !CHAPTERS.some(c => s.includes(c.story)));

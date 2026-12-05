@@ -46,7 +46,7 @@ const {chromium} = require('playwright');
       // Four barracks employ sixteen settlers out of twenty.
       fresh(45); for (const dx of [300, -300]) for (const dy of [200, -200]) house(dx, dy, 5); const bks = [[500, 0], [-500, 0], [0, 500], [0, -500]].map(([dx, dy]) => mk('barracks', dx, dy)); allocate(t);
       out.barracksEmployFour = bks.every(b => b.staff === 4) && t.jobs === 16 && t.idle === 4; out.barracksStaff = bks.map(b => b.staff).join() + ' jobs ' + t.jobs;
-      out.staffingCaps = JSON.stringify(C.JOBS) === JSON.stringify({firehouse: 4, well: 2, farm: 6, granary: 5, market: 4, woodcutter: 3, quarry: 8, tower: 2, barracks: 4, smithy: 5, stable: 3, carpenter: 3,taxoffice:2});
+      out.staffingCaps = JSON.stringify(C.JOBS) === JSON.stringify({firehouse: 4, well: 2, farm: 6, granary: 5, market: 4, woodcutter: 3, quarry: 8, tower: 2, barracks: 4, smithy: 5, stable: 3, carpenter: 3,taxoffice:2,storageyard:3});
       // a building shows only the workers present, minus one out carrying
       out.drawnMatchesPresent = workerSpots({...farm, present: 1}, 1).length === 1 && workerSpots({k: 'well', x: 0, y: 0, present: 1, out: {}}, 1).length === 0;
       // A short-handed farm finishes on schedule and harvests in proportion to staffing.
@@ -56,9 +56,19 @@ const {chromium} = require('playwright');
       S.trees = [{x: w2.x + 160, y: w2.y, r: 20}, {x: w2.x + 80, y: w2.y, r: 20}]; dispatchWoodcutters();
       const cutter = S.walkers.find(w => w.k === 'wood');
       for (let k = 0; k < 400 && cutter?.leg !== 'carry'; k++) stepWalkers(.1);
-      const felled = cutter?.leg === 'carry' && cutter.tree === S.trees[1] && S.trees[1].cut && t.wood === wood0;
+      const felled = cutter?.leg === 'carry' && cutter.tree === S.trees[1] && S.trees[1].cut && t.wood === wood0
+        && cutter.tx===w2.x&&cutter.ty===w2.y;
       for (let k = 0; k < 400 && S.walkers.includes(cutter); k++) stepWalkers(.1);
       out.woodDeliveredAfterFelling = felled && w2.made === C.TREE_WOOD && t.wood === wood0 + C.TREE_WOOD && !w2.woodOut;
+      const yard=mk('storageyard',100,100,{present:3}),sawmill=mk('woodcutter',260,100),quarry=mk('quarry',100,300);
+      t.wood=t.stone=C.WORKSHOP_STORE;storeWorkshop(t,sawmill,'wood',20);storeWorkshop(t,quarry,'stone',15);
+      const held=sawmill.excess===20&&quarry.excess===15&&stockOf(t,'wood')===C.WORKSHOP_STORE;
+      dispatchStorage();for(let i=0;i<300&&yard.out;i++)stepWalkers(.1);S.t+=20;
+      dispatchStorage();for(let i=0;i<300&&yard.out;i++)stepWalkers(.1);
+      const stored=yard.inventory?.wood===20&&yard.inventory?.stone===15&&!sawmill.excess&&!quarry.excess;
+      spendStock(t,'wood',C.WORKSHOP_STORE+5);
+      out.storageYardHaulsSpendableSurplus=held&&stored&&stockOf(t,'wood')===15;
+      S.builds=S.builds.filter(b=>b!==yard&&b!==sawmill&&b!==quarry);
       // Carriers reload in 10 s with a full crew and take longer with fewer workers.
       const well = mk('well', 300, 300, {present: 1}), baz = mk('market', 200, 300, {present: 1}), gr = mk('granary', 100, 300, {present: 2});
       out.reloadByCrew = reloadGap(well) === 20 && reloadGap(baz) === 40 && reloadGap(gr) === 25;
@@ -94,7 +104,7 @@ const {chromium} = require('playwright');
       out.houseShowsNeeds = a.jars === 0 && a.basket > 0 && b2.jars === 2 && b2.basket === 0;
       const g2 = mk('granary', 0, 700, {present: 5}); t.food = foodCap(t) / 2; out.granaryShowsFill = Math.abs(granaryFill(g2) - .5) < .01;
       // every kind has its own design
-      const noop = () => {}; out.uniqueDesigns = ['house', 'granary', 'market', 'well', 'woodcutter', 'quarry', 'firehouse', 'tower', 'barracks'].every(k => drawEconBuild({k, x: 0, y: 0, town: h.town, settlementId: t.id, lvl: 1}, 0, noop, noop, '#fff', 1));
+      const noop = () => {}; out.uniqueDesigns = ['house', 'granary', 'market', 'well', 'woodcutter', 'quarry', 'firehouse', 'tower', 'barracks', 'storageyard'].every(k => drawEconBuild({k, x: 0, y: 0, town: h.town, settlementId: t.id, lvl: 1}, 0, noop, noop, '#fff', 1));
       // range notes while building, and the rings shown with the Build menu
       fresh(45); house(300, 0, 1); h.x = t.x + 300; h.y = t.y + 150; const n0 = spotNotes(h); mk('well', 300, 300); mk('market', 250, 250); const n1 = spotNotes(h);
       h.x = t.x + 1700; const n2 = spotNotes(h); h.gold = 500; h.x = t.x + 300; openBuild(); const shown = ringsShown(); closeMenu();

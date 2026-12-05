@@ -21,17 +21,19 @@ they come up.
 
 ## Houses, food and water (owner, 2026-11-28, second pass)
 
-7. A level 1 house holds 5 people. Each house keeps food and water, 30 a level, starting at 30; every 10 s both
-   drop by its occupants. (`tests/economy.js`: houseNeeds)
-8. Wells and bazaars send carriers with at most 100 water or food, who refill houses they pass within range; granary
-   carts carry 80 food from the granary to bazaars. (`tests/economy.js`: wellCarries, granaryToBazaar, bazaarFeeds)
+7. A level 1 house holds 5 people. Each house keeps food and water, 30 a level, starting at 30. Every 10 s an
+   occupant uses half a unit of food and one unit of water. (`tests/economy.js`: houseNeeds)
+8. Wells and bazaars send carriers with at most 100 water or food. Carriers prioritize the neediest house in range
+   and use spare supplies to refill houses they pass. Granary carts carry up to 80 food to bazaars.
+   (`tests/economy.js`: wellCarries, granaryToBazaar, bazaarFeeds)
 9. A house needs food and water to level up. (`tests/economy.js`: upgradeNeedsSupply)
-10. Farms are built beside water; wells not on mountains; a woodcutter anywhere in town. (`tests/economy.js`:
-    farmNeedsWater, wellNotOnMountain, woodcutterAnywhere, botSitesPass)
-11. Farms grow for 60 s (animated from bare field to ripe wheat), harvest for 10 s (animated), and the harvest is
-    carried to the granary. (`tests/economy.js`: farmCycle)
-12. Workers stay at their workplace and are drawn working there; nobody walks about without a purpose.
-    (`tests/economy.js`: noIdleWalkers)
+10. Farms stand beside rivers. Wells stay off mountains, and woodcutters can be built anywhere in town.
+    (`tests/economy.js`: farmNeedsRiver, wellNotOnMountain, woodcutterAnywhere, botSitesPass)
+11. Farms grow for 60 s and harvest for 10 s. Carts divide the grain among friendly settlements with granaries
+    according to population and deliver it there. With no granary, the local Hall receives the harvest.
+    (`tests/economy.js`: farmCycle, harvestSharedByPopulation)
+12. Workers are drawn where they work. Woodcutters walk to the nearest available tree, fell it, and carry nine wood
+    to the Hall before returning to the yard. (`tests/labour.js`: woodDeliveredAfterFelling)
 
 ## Workers, demolition and materials (owner, 2026-11-28, third pass)
 
@@ -41,8 +43,8 @@ they come up.
 14. Every workplace gets a first worker before any gets a second, in priority order; a worker moves to a closer job of
     equal or higher priority, never down. (`tests/labour.js`: roundsSpread, priorityFirst, movesCloser, noMoveDown)
 15. A building shows only the workers present. Farms, woodcutters and quarries make less when short-handed, on the same
-    timer; wells, bazaars and granaries carry full loads and reload more slowly (10 s full crew, a well with 1 of 2
-    takes 20 s). (`tests/labour.js`: drawnMatchesPresent, farmHalfCrewHalfYield, woodcutterThirdCrewThird, reloadByCrew)
+    timer. Wells, bazaars and granaries reload in 10 s at full staffing. A bazaar with one of three workers takes 30 s.
+    (`tests/labour.js`: drawnMatchesPresent, farmPartialCrewPartialYield, woodDeliveredAfterFelling, reloadByCrew)
 16. Demolish your own buildings with a confirming second press; nothing comes back and what they held is lost. A
     house's people become homeless and take free places in other houses, else leave; the same when a house burns,
     is crushed or falls a level. (`tests/labour.js`: demolishConfirms, demolishRefundsNothing, homelessRehoused,
@@ -58,8 +60,8 @@ they come up.
 
 ## Barracks (owner, 2026-11-30)
 
-20. Each barracks employs 4 settlers (was 6), so a City's four barracks take 16 jobs, not 24. (`tests/labour.js`:
-    barracksEmployFour) The town bot builds another farm when more than one house has no food (up to one per three
+20. Each barracks employs three settlers, so a City's four barracks take twelve jobs. (`tests/labour.js`:
+    barracksEmployThree) The town bot builds another farm when more than one house has no food (up to one per three
     houses, plus one), even while jobs outnumber settlers. (`tests/economy.js`: hungryHousesGetFarm, farmCapThirdPlusOne,
     oneHungryNoFarm)
 
@@ -79,7 +81,7 @@ they come up.
     (City), plus half the crystals it used to (4, 8, 14); a watchtower raise costs 40 stone, then 20 wood and 60 stone,
     plus 3 and then 5 crystals. (`tests/economy.js`: townAgeCosts, towerRaiseCosts, foragerRaisePaysMaterials,
     towerRaiseSaysStone)
-23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 3; 30 gold, 30 wood, 10 stone)
+23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 2; 30 gold, 30 wood, 10 stone)
     turns 10 wood into 10 furniture every 20 s with a full crew, slower when short-handed. Bazaar traders take up to 20
     furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly (a full villa
     of 9 empties 10 furniture in about 3 minutes). (`tests/economy.js`:
@@ -93,8 +95,7 @@ they come up.
     botSecondWoodcutter, botCarpenterAtCottage, botSecondBazaar, botQuarryEarly, botWellAtTwoHouses,
     foragerRaiseNeedsWellBazaar)
 25. A settlement may have up to 3 bazaars, as in Pharaoh: one trader carries 100 food a trip, so a big town needs more
-    than one. A woodcutter makes 18 wood a cycle (was 12). (`tests/rpg.js`: marketsUpToThree;
-    `tests/economy.js`: woodcutterMakes18)
+    than one. (`tests/rpg.js`: marketsUpToThree)
 
 ## First day, quests and building (owner, 2026-12-01)
 
@@ -112,5 +113,9 @@ they come up.
 28. The build menu is sorted by purpose, as in Pharaoh: Housing, Food, Water and safety, Industry, Military,
     Expansion. (`tests/owner-1201.js`: buildTabsInOrder, buildingsInPurposeTabs, everyBuildingInOneTab, tutorialHintsNameTab)
 29. No building goes up at once: each has a build time (`BUILD_TIME`, default 6 s). (`tests/owner-1201.js`: noInstantBuildings)
-30. No limit on how many houses the player builds; a town's age does not cap them. The town bots still pace their
-    own houses by age. (`tests/owner-1201.js`: noHouseLimitForPlayer, botsPaceHouses)
+30. Town age never limits how many houses can be built. Town bots add housing when there are fewer than three
+    vacant places, including houses under construction. (`tests/owner-1201.js`: noHouseLimitForPlayer, botsPaceHouses)
+31. New outposts connect to an older settlement of the same faction 15 seconds after founding, if a route is open.
+    (`tests/economy.js`: outpostsConnectAfter15Seconds)
+32. Buildings, including outposts, cost gold and construction materials. Construction uses no food.
+    (`tests/economy.js`: outpostNeedsNoFood)

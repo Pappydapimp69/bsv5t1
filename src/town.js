@@ -24,7 +24,7 @@ function build(h,k){const placement=k==='barracks'?barracksPlacement(h):null,why
 function finishBuild(h,j){sfx('build',h.you);if(j.k==='barracks')return finishBarracks(h,j);
   const hx=h.x,hy=h.y;h.x=j.x;h.y=j.y;const built=finishBuild0(h,j.k);h.x=hx;h.y=hy;return built}
 function foundVillage(ti,x,y){S.outposts[ti]++;const n=S.towns.length,names=[['Ashmere','Ashwell','Ashby'],['Brindle Ford','Brindlemoor','Brindlewick'],['Corvel Rest','Corvelmere','Corvel Hollow']];
-  const v={i:ti,id:n,name:names[ti][S.outposts[ti]-1],col:TOWNS[ti].col,shape:TOWNS[ti].shape,x,y,r:100,hp:1500,max:1500,alive:true,outpost:true,born:S.t,crystals:0};
+  const v={i:ti,id:n,name:names[ti][S.outposts[ti]-1],col:TOWNS[ti].col,shape:TOWNS[ti].shape,x,y,r:100,hp:1500,max:1500,alive:true,outpost:true,born:S.t,roadAt:S.t+C.TOWN_ROAD_TIME,crystals:0};
   S.towns.push(v);fillForagerHousing(v);return v}
 function outpostSiteOpen(x,y){return aliveTowns().every(t=>dist(t,{x,y})>=t.r+C.OUTPOST_GAP)}
 // where a caravan of settlers makes camp: open ground a long walk out from the town, clear of stone, other settlements and the giant's feet

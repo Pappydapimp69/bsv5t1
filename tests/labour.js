@@ -43,22 +43,28 @@ const {chromium} = require('playwright');
       fresh(37); const hC = house(0, 0, 1); const farW = mk('woodcutter', 1500, 0); allocate(t); const was = crewAt(farW).length === 1;
       const nearW2 = mk('woodcutter', 300, 0); S.t = 20.5; allocate(t); out.movesCloser = was && crewAt(nearW2).length === 1 && crewAt(farW).length === 0;
       fresh(38); house(0, 0, 1); const farF = mk('farm', 1500, 0); allocate(t); mk('woodcutter', 300, 0); S.t = 30.5; allocate(t); out.noMoveDown = crewAt(farF).length === 1;
-      // owner rule 20 (2026-11-30): each barracks employs 4, so four barracks take 16 jobs; 20 settlers leave 4 idle
+      // Four barracks employ twelve settlers out of twenty.
       fresh(45); for (const dx of [300, -300]) for (const dy of [200, -200]) house(dx, dy, 5); const bks = [[500, 0], [-500, 0], [0, 500], [0, -500]].map(([dx, dy]) => mk('barracks', dx, dy)); allocate(t);
-      out.barracksEmployFour = bks.every(b => b.staff === 4) && t.jobs === 16 && t.idle === 4; out.barracksStaff = bks.map(b => b.staff).join() + ' jobs ' + t.jobs;
+      out.barracksEmployThree = bks.every(b => b.staff === 3) && t.jobs === 12 && t.idle === 8; out.barracksStaff = bks.map(b => b.staff).join() + ' jobs ' + t.jobs;
+      out.staffingCaps = JSON.stringify(C.JOBS) === JSON.stringify({firehouse: 3, well: 1, farm: 5, granary: 4, market: 3, woodcutter: 2, quarry: 7, tower: 1, barracks: 3, smithy: 4, stable: 2, carpenter: 2});
       // a building shows only the workers present, minus one out carrying
-      out.drawnMatchesPresent = workerSpots({...farm, present: 1}, 1).length === 1 && workerSpots({k: 'well', x: 0, y: 0, present: 2, out: {}}, 1).length === 1;
-      // less, not slower: a half-crewed farm keeps its 60 s + 10 s and harvests half
+      out.drawnMatchesPresent = workerSpots({...farm, present: 1}, 1).length === 1 && workerSpots({k: 'well', x: 0, y: 0, present: 1, out: {}}, 1).length === 0;
+      // A short-handed farm finishes on schedule and harvests in proportion to staffing.
       fresh(39); const f2 = mk('farm', 400, 0, {present: 3}); for (let k = 0; k < 70; k++) stepFarms(1); const hv = S.walkers.find(w => w.k === 'harvest');
-      out.farmHalfCrewHalfYield = !!hv && hv.load === Math.round(C.FARM_YIELD / 2);
-      const w2 = mk('woodcutter', 400, 200, {present: 1}); const wood0 = t.wood; S.t = Math.floor(S.t / RENT_INTERVAL + 1) * RENT_INTERVAL + .01; stepEconomy(.02);
-      out.woodcutterThirdCrewThird = Math.abs((t.wood - wood0) - (C.PROD.woodcutter.wood / 3 + (Math.floor(S.t / 10) !== Math.floor((S.t - .02) / 10) ? 2 : 0))) < .05;
-      // carriers keep full loads and reload more slowly when short-handed (owner: 10 s full; a well with 1 of 2, 20 s)
+      out.farmPartialCrewPartialYield = !!hv && hv.load === Math.round(C.FARM_YIELD * 3 / C.JOBS.farm);
+      const w2 = mk('woodcutter', 400, 200, {present: 1}); const wood0 = t.wood;
+      S.trees = [{x: w2.x + 160, y: w2.y, r: 20}, {x: w2.x + 80, y: w2.y, r: 20}]; dispatchWoodcutters();
+      const cutter = S.walkers.find(w => w.k === 'wood');
+      for (let k = 0; k < 400 && cutter?.leg !== 'carry'; k++) stepWalkers(.1);
+      const felled = cutter?.leg === 'carry' && cutter.tree === S.trees[1] && S.trees[1].cut && t.wood === wood0;
+      for (let k = 0; k < 400 && S.walkers.includes(cutter); k++) stepWalkers(.1);
+      out.woodDeliveredAfterFelling = felled && w2.made === C.TREE_WOOD && t.wood === wood0 + C.TREE_WOOD && !w2.woodOut;
+      // Carriers reload in 10 s with a full crew and take longer with fewer workers.
       const well = mk('well', 300, 300, {present: 1}), baz = mk('market', 200, 300, {present: 1}), gr = mk('granary', 100, 300, {present: 2});
-      out.reloadByCrew = reloadGap(well) === 20 && reloadGap(baz) === 40 && reloadGap(gr) === 25 && (well.present = 2, reloadGap(well) === 10);
+      out.reloadByCrew = reloadGap(well) === 10 && reloadGap(baz) === 30 && reloadGap(gr) === 20;
       const wk = {src: well}; well.out = wk; goBack(wk, true); out.reloadAfterReturn = well.next === S.t + 10 && !well.out;
       // the overseer: standing at a staffed workplace, half again the work
-      h.x = f2.x + 40; h.y = f2.y; h.mode = 'ground'; h.dead = 0; f2.present = 6; f2.grow = 0; f2.harvT = null; f2.work = 0; f2.workT = 0; S.walkers = [];
+      h.x = f2.x + 40; h.y = f2.y; h.mode = 'ground'; h.dead = 0; f2.present = C.JOBS.farm; f2.grow = 0; f2.harvT = null; f2.work = 0; f2.workT = 0; S.walkers = [];
       for (let k = 0; k < 70; k++) stepFarms(1); const hv2 = S.walkers.find(w => w.k === 'harvest'); out.overseerHalfAgain = overseen(f2) && !!hv2 && hv2.load === Math.round(C.FARM_YIELD * C.OVERSEE);
       // demolish: a second press (not the same one) is needed; nothing comes back; what it held is lost
       fresh(40); h.x = t.x + 400; h.y = t.y; h.gold = 500; const stall = mk('market', 420, 0, {store: 150}); const before = [t.food, t.wood, t.stone, h.gold].join();

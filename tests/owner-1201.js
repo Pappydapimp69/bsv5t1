@@ -232,20 +232,21 @@ async function runChecks(page, page3d) {
     const times = {}, instant = [];
     for (const k of kinds) {
       rich(); const p = spot(k); if (!p) { notes.push('no spot for ' + k); continue; }
-      h.x = p.x; h.y = p.y; h.tx = h.ty = null; const n0 = S.builds.length;
+      h.x = p.x; h.y = p.y; h.tx = h.ty = null;
+      const finished = () => S.builds.some(b => b.k === k && b.owner === h.id && b.x === p.x && b.y === p.y);
       if (!build(h, k)) { notes.push('build refused ' + k + ': ' + canBuild(h, k)); continue; }
-      secs(.5); if (S.builds.length !== n0) instant.push(k);
+      secs(.5); if (finished()) instant.push(k);
       let s = .5; while (h.job && s < 40) { secs(.25); s += .25; }
-      times[k] = s; if (S.builds.length === n0 && k !== 'barracks') notes.push(k + ' never finished');
+      times[k] = s; if (!finished()) notes.push(k + ' never finished');
     }
-    o.noInstantBuildings = instant.length === 0 && Object.keys(times).length === kinds.length && Object.values(times).every(s => s >= 3.5);
+    o.noInstantBuildings = !notes.length && instant.length === 0 && Object.keys(times).length === kinds.length && Object.values(times).every(s => s >= 3.5);
     o._buildTimes = times; o._instant = instant;
     // 6 · no limit on houses for the player
-    const cap = houseCap(t); let built = 0;
+    const cap = 3 + 2 * (lv(t) - 1); let built = 0;
     for (let i = 0; i < cap + 3; i++) { rich(); const p = spot('house'); if (!p) break; h.x = p.x; h.y = p.y; if (build(h, 'house')) { secs(8); built++; } }
     const nH = S.builds.filter(b => b.k === 'house' && b.town === h.town).length;
-    o.noHouseLimitForPlayer = built === cap + 3 && nH > houseCap(t);
-    o._houses = {cap, built, nH, capNow: houseCap(t)};
+    o.noHouseLimitForPlayer = built === cap + 3 && nH > cap;
+    o._houses = {oldCap: cap, built, nH};
     // 7 · choosing in the menu does not build; walking carries the ghost; X builds at the ghost; B cancels
     rich(); let p = spot('well'); h.x = p.x; h.y = p.y; const g0 = h.gold, n0 = S.builds.length;
     openBuild('Water and safety'); const wellItem = menu.items.find(i => /^Well/.test(i.label)); wellItem.act();
@@ -320,11 +321,19 @@ async function runChecks(page, page3d) {
     startPlacing(h, 'well'); await wait(600); placeOverlay = po; cancelPlacing(h, true);
     return {overlayDrawnIn2DFallback: drawn > 0};
   }));
-  // 6 · the town bots still pace their own houses by age
+  // 6 · foragers can exceed the old age cap, but count unoccupied places and pending builds
   Object.assign(out, await page.evaluate(() => {
-    const S = __col.newGame('human', 22); S.autoplay = true; let over = 0, seen = 0;
-    while (S.t < 900 && !S.over) { __col.step(150); for (const t of S.towns) if (t.alive && t.i !== S.you.town) { const n = S.builds.filter(b => b.k === 'house' && b.settlementId === t.id && b.hp !== 0).length; seen = Math.max(seen, n); if (n > houseCap(t)) over++; } }
-    return {botsPaceHouses: over === 0 && seen > 0, _botHousesMax: seen};
+    const S = __col.newGame('human', 22), t = S.towns[1]; t.heroHouse = true; t.wood = 1000;
+    const folk = S.humans.filter(h => h.town === t.i && isForager(h)), h = folk[0];
+    h.gold = 1000;
+    for (let i = 0; i < 4; i++) {
+      const house = {k: 'house', town: t.i, settlementId: t.id, x: t.x + 70 * i, y: t.y};
+      houseInit(house); house.occ = occCap(house); S.builds.push(house);
+    }
+    t.houses = 4;
+    const started = folkBuildHouse(h, t), pending = !needsHousing(t);
+    h.job = null; housesOf(t)[0].occ -= 3;
+    return {botsPaceHouses: lv(t) === 1 && started && pending && !folkBuildHouse(h, t)};
   }));
   return out;
 }
@@ -385,8 +394,8 @@ const MUTATIONS = [
   ['src/menus-town.js', "['Industry',['woodcutter','quarry','carpenter']],['Military'", "['Military'", ['buildTabsInOrder']],
   ['src/tutorial.js', "'Press Build, open '+buildTabOf(k)+' and choose '", "'Press Build and choose '", ['tutorialHintsNameTab']],
   ['src/town.js', "const buildTime=k=>BUILD_TIME[k]||6;", "const buildTime=k=>BUILD_TIME[k]||0;", ['noInstantBuildings']],
-  ['src/humans.js', "  // no limit on houses (owner, 2026-12-01)", "  if(k==='house'){const t=nearestOwn(h.town,h.x,h.y);if(t&&(t.houses||0)>=houseCap(t))return'no room for more houses'}\n  //", ['noHouseLimitForPlayer']],
-  ['src/folk.js', "if(!t.heroHouse||(t.houses||0)+risingHouses(t)>=houseCap(t)||", "if(!t.heroHouse||", ['botsPaceHouses']],
+  ['src/humans.js', "  // no limit on houses (owner, 2026-12-01)", "  if(k==='house'){const t=nearestOwn(h.town,h.x,h.y);if(t&&(t.houses||0)>=3+2*(lv(t)-1))return'no room for more houses'}\n  //", ['noHouseLimitForPlayer']],
+  ['src/folk.js', "if(!t.heroHouse||!needsHousing(t)||", "if(!t.heroHouse||", ['botsPaceHouses']],
   ['src/menus-town.js', "act:()=>startPlacing(h,k)});", "act:()=>{if(build(h,k))closeMenu()}});", ['chooseDoesNotBuild']],
   ['src/rpg/labour.js', "if(slot==='B'){cancelPlacing(h);return true}", "", ['bCancels']],
   ['src/rpg/labour.js', "if(why){sayTo(h,why);sfx('warn',true);return true}\n  if(build(h,k))", "if(build(h,k))", []],

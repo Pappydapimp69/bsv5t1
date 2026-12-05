@@ -123,27 +123,23 @@ async function runChecks(root, page, page3d, phone) {
   Object.assign(out, await page.evaluate(() => {
     const o = {}; const S = __col.newGame('human', 3), h = S.you, t = S.towns[h.town];
     const trees0 = S.trees, yard = {x: t.x + 900, y: t.y + 900};
-    // synthetic trees around a yard: 40 (too near), 150, 300, 450 (in reach), 600, 900 (too far)
+    // Each worker takes the nearest available tree and brings its load back to the Hall.
     const at = (d, a) => ({x: yard.x + Math.cos(a) * d, y: yard.y + Math.sin(a) * d, r: 20});
-    S.trees = [at(40, 0), at(150, 1), at(300, 2), at(450, 3), at(600, 4), at(900, 5)];
-    const wc = {k: 'woodcutter', x: yard.x, y: yard.y, town: h.town, settlementId: t.id, cd: 0, staff: 3, present: 3};
+    S.trees = [at(450, 3), at(150, 1), at(600, 4), at(300, 2)];
+    const wc = {k: 'woodcutter', x: yard.x, y: yard.y, town: h.town, settlementId: t.id, cd: 0, staff: 2, present: 2};
     const dist = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-    const per = [[], [], []]; let counts = true;
-    for (let s = 0; s < 80; s += .25) { const sp = workerSpots(wc, s); if (sp.length !== 3) counts = false; sp.forEach((p, i) => per[i].push({...p, s})); }
-    const treeOf = p => S.trees.find(r => Math.abs(dist(p, r) - (r.r + 12)) < 1.5);
-    const spotOf = i => { const w = per[i].filter(p => p.work === 'axe'); const s0 = w[0]; return s0 && w.every(p => dist(p, s0) < 1) ? s0 : null; };
-    const spots = [0, 1, 2].map(spotOf), trees = spots.map(p => p && treeOf(p));
-    const phases = per.map(ps => ({walkOut: ps.some(p => p.walk && !p.carry), work: ps.some(p => p.work === 'axe'), carryBack: ps.some(p => p.walk && p.carry === 'log'), atYard: ps.some(p => dist(p, yard) < 30)}));
-    // carrying, the worker comes back: distance to the yard falls through the carry phase
-    const back = per.every(ps => { const c = ps.filter(p => p.walk && p.carry === 'log'); return c.length > 2 && dist(c[0], yard) > dist(c[c.length - 1], yard); });
-    o.woodcuttersWalkToTrees = counts && spots.every(Boolean) && trees.every(Boolean) && new Set(spots.map(p => Math.round(p.x) + ',' + Math.round(p.y))).size === 3 && phases.every(p => p.walkOut && p.work && p.carryBack && p.atYard) && back;
-    o.treesWithinReach = trees.every(r => r && dist(r, yard) > 70 && dist(r, yard) < 520);
-    o._trees = trees.map(r => r && Math.round(dist(r, yard)));
-    // no tree in reach: the crew works at the yard, every one of them drawn
-    S.trees = [at(40, 0), at(600, 4)];
-    const wc2 = {k: 'woodcutter', x: yard.x, y: yard.y, town: h.town, settlementId: t.id, cd: 0, staff: 3, present: 3};
-    let atYard = true; for (let s = 0; s < 40; s += .5) { const sp = workerSpots(wc2, s); if (sp.length !== 3 || sp.some(p => dist(p, yard) > 90)) atYard = false; }
-    o.noTreeInReachWorksAtYard = atYard;
+    S.builds.push(wc); const wood = t.wood; dispatchWoodcutters();
+    const cutters = S.walkers.filter(w => w.k === 'wood'), phases = new Map(cutters.map(w => [w, new Set()]));
+    o.nearestTreesReserved = cutters.map(w => Math.round(dist(w.tree, yard))).join() === '150,300';
+    const noDuplicateCrew = workerSpots(wc, 0).length === 0;
+    for (let i = 0; i < 1500 && S.walkers.length; i++) {
+      for (const w of S.walkers) phases.get(w)?.add(w.leg);
+      stepWalkers(.1);
+    }
+    o.woodcuttersWalkToTrees = cutters.length === 2 && noDuplicateCrew && cutters.every(w => w.tree.cut && phases.get(w).size === 4)
+      && t.wood === wood + 2 * C.TREE_WOOD && !S.walkers.some(w => w.k === 'wood');
+    S.trees = []; dispatchWoodcutters();
+    o.noTreeKeepsCrewIdle = workerSpots(wc, 0).every(p => p.idle && dist(p, yard) < 90) && workerSpots(wc, 0).length === 2;
     S.trees = trees0;
     // quarrymen at the outcrop: picks at its edge, stone carried back
     const q = S.quarries[0], qy = {x: q.x + q.r + 160, y: q.y};
@@ -181,10 +177,13 @@ async function runChecks(root, page, page3d, phone) {
     for (const k of Object.keys(C.JOBS)) {
       S.builds.length = 0; const x = k === 'quarry' ? q.x + q.r + 160 : h.x + 90, y = k === 'quarry' ? q.y : h.y;
       if (k === 'quarry') { h.x = x - 60; h.y = y; S.cam.x = h.x; S.cam.y = h.y; }
-      S.builds.push({k, x, y, town: h.town, settlementId: t.id, cd: 0, staff: C.JOBS[k], present: C.JOBS[k]});
+      const building = {k, x, y, town: h.town, settlementId: t.id, cd: 0, staff: C.JOBS[k], present: C.JOBS[k]};
+      S.builds.push(building);
+      const cutter = k === 'woodcutter' ? newWalker(t, 'wood', building, building, {pose: 'axe'}) : null;
       poses.length = 0; openMenu({title: 'test', items: [{label: 'x', act: () => {}}]}); const t0 = performance.now(); await wait(120);
       while (!poses.length && performance.now() - t0 < 3000) await wait(40); await wait(80); closeMenu();
       got[k] = [...new Set(poses)].sort().join('+');
+      if (cutter) S.walkers.splice(S.walkers.indexOf(cutter), 1);
     }
     workTool2d = w0; S.builds.length = 0; S.builds.push(...keep);
     const ok = Object.keys(C.JOBS).every(k => (got[k] || '').split('+').includes(WORK_POSE2[k]));
@@ -355,10 +354,10 @@ const MUTATIONS = [
   ['src/tutorial.js', 'S.headless&&!S.tut.logHeadless', 'false', ['dayLogQuietHeadless']],
   ['src/menus.js', "...((save.dayLog||[]).length?[{label:'First day log'", "...(0?[{label:'First day log'", ['dayLogInPause']],
   ['src/tutorial.js', 'navigator.clipboard.writeText(txt)', "navigator.clipboard.writeText('')", ['dayLogCopies']],
-  ['src/rpg/economy.js', "else if((b.k==='quarry'||b.k==='woodcutter')&&resSpots(b).length){out.push(fetchPos(b,i,n,t))}", '', ['woodcuttersWalkToTrees', 'quarrymenAtOutcrop']],
-  ['src/rpg/economy.js', 'return d>70&&d<520', 'return d>0&&d<2000', ['treesWithinReach', 'noTreeInReachWorksAtYard']],
-  ['src/rpg/economy.js', "work:b.k==='quarry'?'pick':'axe'", "work:'hammer'", ['woodcuttersWalkToTrees', 'quarrymenAtOutcrop']],
-  ['src/rpg/economy.js', 'const n=Math.max(0,(crewOf(b)||0)-(b.out?1:0))', 'const n=Math.max(1,(crewOf(b)||0)-(b.out?1:0))', ['drawnWorkersEqualPresent']],
+  ['src/rpg/economy.js', "else if(b.k==='quarry'&&resSpots(b).length){out.push(fetchPos(b,i,n,t))}", '', ['quarrymenAtOutcrop']],
+  ['src/rpg/economy.js', 'if(d<nearest){nearest=d;tree=t}', 'if(!tree){nearest=d;tree=t}', ['nearestTreesReserved']],
+  ['src/rpg/economy.js', "work:'pick'", "work:'hammer'", ['quarrymenAtOutcrop']],
+  ['src/rpg/economy.js', 'const n=Math.max(0,(crewOf(b)||0)-(b.out?1:0)-(b.woodOut||0))', 'const n=Math.max(1,(crewOf(b)||0)-(b.out?1:0)-(b.woodOut||0))', ['drawnWorkersEqualPresent']],
   ['src/view2d.js', "carpenter:'saw',", '', ['posesCoverEveryJob', 'workPose3dMatches2d', 'toolsDrawnIn2D']],
   ['src/render3d.js', "quarry:'pick',", "quarry:'axe',", ['workPose3dMatches2d']],
   ['src/view2d.js', 'if(pose)workTool2d(p,hp,pose,S.t+i*.37)', '', ['toolsDrawnIn2D']],

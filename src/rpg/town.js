@@ -1,10 +1,8 @@
 'use strict';
-// Colossus · src/rpg/town.js · house cap, civic buildings, prosperity and festivals
+// Colossus · src/rpg/town.js · civic buildings, prosperity and festivals
 // Classic script: shares one global scope with the other src files, loaded in the order index.html lists them.
 
 // owner's rule: a settlement holds three houses at level 1 and two more per level, and its foragers build only after a hero built the first
-// the town bots' pace for new houses (a planning aid for bots only; the player has no house limit, owner 2026-12-01)
-const houseCap=t=>3+2*(lv(t)-1);
 // ================= the town as a place to grow (owner: more city-builder elements) =================
 // Production buildings beside houses and towers, and a prosperity score per settlement in the Fallout 4 needs-checklist
 // style (food for the houses, walls standing, a market, crafts) with Kingdom Two Crowns' plain coin payoff: prosperity

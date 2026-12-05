@@ -198,7 +198,7 @@ function g3Update(){const g=S.g,t=S.t;
   // the settlers at work: each staffed workplace near the camera shows its workers working at it (they do not wander);
   // kept in G3.villagers, which the speech bubbles read
   {const vs=G3.villagers||(G3.villagers=new Map()),c=S.cam,seen=new Set();for(const bd of S.builds.filter(b=>b.staff>0&&b.hp!==0&&!b.fire&&Math.hypot(b.x-c.x,b.y-c.y)<4000).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))){
-      workerSpots(bd,t).forEach((p,i)=>{const key=(bd.id||(bd.id=S.nextId++))*10+i;let v=vs.get(key);if(!v){v={id:key,x:p.x,y:p.y,fa:0,nobadge:1,job:{},town:bd.town};vs.set(key,v)}seen.add(key);v.x=p.x;v.y=p.y;v.fa=p.face;v.pose=p.walk&&!p.carry?null:p.carry?'carry':p.work||WORK_POSE[bd.k]||'hammer';v.job=p.walk?null:v.job||{};
+      workerSpots(bd,t).forEach((p,i)=>{const key=(bd.id||(bd.id=S.nextId++))*10+i;let v=vs.get(key);if(!v){v={id:key,x:p.x,y:p.y,fa:0,nobadge:1,job:{},town:bd.town};vs.set(key,v)}seen.add(key);v.x=p.x;v.y=p.y;v.fa=p.face;v.pose=p.idle||p.walk&&!p.carry?null:p.carry?'carry':p.work||WORK_POSE[bd.k]||'hammer';v.job=p.idle||p.walk?null:v.job||{};
         fig(v,v.x,v.y,groundH(v.x,v.y),['#c9b896','#a8b4a0','#b8a0a0','#a0a8b8'][i%4],TOWNS[bd.town].col,false,v.fa)})}
     for(const k of vs.keys())if(!seen.has(k))vs.delete(k)}
   // settlers on the move (immigrants, workers going to and from work), nearest the camera first so the pool keeps those in view
@@ -245,6 +245,7 @@ function g3Update(){const g=S.g,t=S.t;
   let bx=0,rf=0,dc=0,ba=0;econ3dStart();const B=(x,y,z,sx,sy,sz,col,ry)=>{if(bx<1800){put(G3.box,bx,x,y,z,sx,sy,sz,ry||0);G3.box.setColorAt(bx++,_c.set(col))}};
     // bazaar traders carrying furniture wear a crate on their shoulders
     for(const w of S.walkers||[])if(w.furn>0&&Math.hypot(w.x-S.cam.x,w.y-S.cam.y)<3000){const wz=groundH(w.x,w.y);B(w.x,w.y,wz+50,13,10,13,'#8a5a2e',w.fa||0);B(w.x,w.y,wz+55.5,14,1.5,14,'#6b4422',w.fa||0)}
+    for(const w of S.walkers||[])if(w.k==='wood'&&w.load>0&&dist(w,S.cam)<3000)B(w.x,w.y,groundH(w.x,w.y)+54,37,10,10,'#7a5a36',w.fa+Math.PI/2);
   const RF=(x,y,z,r,h,col)=>{if(rf<600){put(G3.roof,rf,x,y,z,r,h,r,Math.PI/4);G3.roof.setColorAt(rf++,_c.set(col))}};
   for(const tw of S.towns){const z=groundH(tw.x,tw.y);if(dc<40){put(G3.disc,dc,tw.x,tw.y,z-2,tw.r,8,tw.r,0);G3.disc.setColorAt(dc++,_c.set(tw.alive?'#a58f69':'#4a423b'))}
     const r2=mulberry32(tw.id*97+11),n=tw.alive?(tw.outpost?4:6):5;for(let i=0;i<n;i++){const a=r2()*6.28,dd=r2()*tw.r*.82,hx=tw.x+Math.cos(a)*dd,hy=tw.y+Math.sin(a)*dd,w=20+r2()*12,hh=tw.alive?16+r2()*14:5,roof=i%3?'#8a4a36':'#5a5f6b';

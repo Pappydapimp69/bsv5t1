@@ -78,7 +78,7 @@ function watchFavour(){if(!S.reg||S.g.dead)return;const f=favoredPerson();if(!f|
   if(me!==S.eyeOn&&S.t-(S.eyeSaid||-99)>20){S.eyeSaid=S.t;S.eyeOn=me;toast(me?'The giant\u2019s eye settles on you: you stand first in its regard. Keep it there until dusk.':'The giant\u2019s eye turns from you to '+whoOf(f)+'.')}
   else if(me!==S.eyeOn&&S.t-(S.eyeSaid||-99)<=20){}else S.eyeOn=me}
 const skillEl=document.getElementById('skillbar');let skSig='';
-skillEl.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-sk]');if(!el||!S||!S.you||menu)return;e.preventDefault();e.stopPropagation();const k=el.dataset.sk;if(k==='talent')openTalents();else if(k==='ride')toggleRide(S.you);else useSkill(S.you,k)});
+skillEl.addEventListener('pointerdown',e=>{const el=e.target.closest('[data-sk]');if(!el||!S||!S.you||menu||sceneLocked())return;e.preventDefault();e.stopPropagation();const k=el.dataset.sk;if(k==='talent')openTalents();else if(k==='ride')toggleRide(S.you);else useSkill(S.you,k)});
 function paintSkills(){const h=S&&S.you;if(!h||FILM||S.role!=='human'){if(skSig){skSig='';skillEl.innerHTML=''}return}
   const ic={cry:'\u{1F4E3}',whirl:'\u{1F300}',mend:'\u271A',spear:'\u{1F531}',quake:'\u{1F4A5}'},parts=SKILLS.filter(k=>h.lvl>=k.lvl).map(k=>{const lock=h.lvl<k.lvl,c=Math.max(0,((h.skCd&&h.skCd[k.id])||0)-S.t),tot=k.cd*(1-.25*perk(h,'focus'));
     return `<div class="sk${lock?' off':c<=0&&h.mode==='ground'?' ready':''}" data-sk="${k.id}" title="${k.text}"><span class="ky">${k.key}</span><span class="ic">${ic[k.id]}</span>${lock?'Lv '+k.lvl:k.name}${!lock&&c>0?`<div class="cdv" style="height:${Math.round(c/tot*100)}%"></div><div class="cdn">${Math.ceil(c)}</div>`:''}</div>`});
@@ -109,6 +109,6 @@ function tutJournal(h){const T=S.tut,C2=CHAPTERS[T.ch],tr=tutTracked(),chGoals=t
   const open=!!save.qOpen,qs=questRows(h,open),tog=`<span class="qt" data-q="toggle" title="Journal (O)">${open?'\u25b4':'\u25be'} ${tutGoals().length+trackEntries(h).length}</span>`;
   if(!open)return'<div class="qh"><span>'+head+'</span>'+tog+'</div>'+(tr?'<div class="jg tr" data-goal="'+tr.id+'">\u25b8 '+tr.name+(tr.count&&tr.count(h)?' '+tr.count(h):'')+(tutNeedTxt(tr,h)?' <i>'+tutNeedTxt(tr,h)+'</i>':'')+'</div>':'')+just.join('')+qs;
   return'<div class="qh">'+head+tog+'</div>'+lines.join('')+just.join('')+(T.ch===1&&tutLandmarks().length?'<div class="jg hint">Soft lights mark places you have not found</div>':'')+qs}
-goalEl.addEventListener('pointerdown',e=>{const qe=e.target.closest('[data-q]');if(qe&&S&&S.you&&!menu){e.preventDefault();e.stopPropagation();if(qe.dataset.q==='toggle')questToggle();else{S.you.track=qe.dataset.q;hudSig=''}hudSig='';return}
+goalEl.addEventListener('pointerdown',e=>{if(sceneLocked())return;const qe=e.target.closest('[data-q]');if(qe&&S&&S.you&&!menu){e.preventDefault();e.stopPropagation();if(qe.dataset.q==='toggle')questToggle();else{S.you.track=qe.dataset.q;hudSig=''}hudSig='';return}
   const el=e.target.closest('[data-goal]');if(!el||!tutActive()||menu)return;e.preventDefault();e.stopPropagation();S.tut.track=el.dataset.goal;const g=tutGoal(el.dataset.goal);if(g&&!(g.target&&g.target(S.you)))toast(g.name+': '+g.hint)});
 

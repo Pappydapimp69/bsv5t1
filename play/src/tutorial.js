@@ -21,7 +21,7 @@ const tutBase=(h,k,v)=>{const b=S.tut.base;if(!(k in b))b[k]=v;return b[k]};
 const placeSeen=(h,ks)=>(S.pois||[]).filter(p=>ks.includes(p.k)&&p.found).sort((a,b)=>Math.hypot(a.x-h.x,a.y-h.y)-Math.hypot(b.x-h.x,b.y-h.y))[0]||null;
 // the town goals' helpers: your houses, a building of a kind, the spot each lesson suggests (beside your first house)
 const tutHouses=h=>S.builds.filter(b=>b.k==='house'&&b.town===h.town&&b.hp!==0);
-const tutHas=(h,k)=>S.builds.find(b=>b.k===k&&b.town===h.town&&b.hp!==0)||null;
+const tutHas=(h,k)=>k==='road'?(townStreets(S.towns[h.town]).size>1?housingTile(S.towns[h.town]):null):S.builds.find(b=>b.k===k&&b.town===h.town&&b.hp!==0)||null;
 function tutSpot(h,dx,dy){const t=S.towns[h.town],b=tutHouses(h)[0],o=b||{x:t.x+t.r+170,y:t.y+40};return{x:o.x+dx,y:o.y+dy}}
 // the woodcutter lesson points beside the nearest trees inside the town's limits, so its crew has wood to cut
 function tutWoodSpot(h){const t=S.towns[h.town],o=tutSpot(h,0,0);if(S.tut.base.woodSpot)return S.tut.base.woodSpot;const tr=(S.trees||[]).filter(r=>withinLimits(t,r.x,r.y)&&Math.hypot(r.x-t.x,r.y-t.y)>t.r+60).sort((a,c)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(c.x-o.x,c.y-o.y))[0];
@@ -29,6 +29,13 @@ function tutWoodSpot(h){const t=S.towns[h.town],o=tutSpot(h,0,0);if(S.tut.base.w
 function tutFarmSpot(h){const t=S.towns[h.town];return botSite(t,'farm',()=>.37)||tutSpot(h,-200,140)}
 const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'), then walk to a green spot (the light marks a good one) and press Place. '+what;
 const tutAfter=id=>()=>tutDone(id);
+function tutHousingSpot(h){
+  const t=S.towns[h.town],streets=[...townStreets(t).values()].reverse();
+  for(const p of streets)for(const [dx,dy] of STREET_SIDES){
+    const q={x:p.x+dx*BUILD_TILE,y:p.y+dy*BUILD_TILE};if(!housingWhy(h,q))return q
+  }
+  return tutSpot(h,0,0)
+}
 const FIRST_DAY=[
   {id:'crystal',ch:0,start:true,get name(){const h=S.you;return h&&h.pack.crystals>tutBase(h,'pack0',0)?'Bank the crystal in Ashville':'Pick up the glowing crystal'},
    hint:'Sky crystals glow blue across the land. Walk into one to pick it up, then walk home to bank it.',
@@ -37,14 +44,16 @@ const FIRST_DAY=[
   // 1 · your town: one goal after another, each ending in something visible
   {id:'charter',ch:1,start:true,name:'Take “A town of our own” at the Board',hint:'In Ashville press Town, open the Board and take “A town of our own”. Board quests and jobs pay: this one pays gold, wood and stone as each building goes up.',
    target:h=>S.towns[h.town],check(h){return(h.quests||[]).some(q=>q.id==='charter')}},
-  {id:'house',bk:'house',ch:1,appear:tutAfter('charter'),get name(){const h=S.you,b=h&&tutHouses(h)[0];return b?'Settlers move into your house':'Build a house'},
-   get hint(){return 'Press Build, open Housing and choose Housing zone. Mark two corners in the town view. You can confirm the same tile twice for one house. Your hero builds the marked plots as you can afford them.'},cost:()=>C.COST.house,
-   count:h=>{const b=tutHouses(h)[0];return b?b.occ+'/'+occCap(b):''},target(h){return tutHouses(h)[0]||tutSpot(h,0,0)},check(h){return tutHouses(h).some(b=>b.occ>0)}},
+  {id:'roads',bk:'road',ch:1,appear:tutAfter('charter'),name:'Lay a road from the Hall',hint:'Press Build, open Housing and choose Road. Start at the Hall tile, then mark where the straight street ends. Roads are free.',
+   target:h=>housingTile(S.towns[h.town]),check:h=>!!tutHas(h,'road')},
+  {id:'house',bk:'house',ch:1,appear:tutAfter('roads'),get name(){const h=S.you,b=h&&tutHouses(h)[0];return b?'Settlers move into your house':'Build a house'},
+   get hint(){return 'Press Build, open Housing and choose Housing zone. Mark plots beside your road. Each plot costs 5 food and 5 stone. Confirm the same tile twice to zone one home.'},
+   count:h=>{const b=tutHouses(h)[0];return b?b.occ+'/'+occCap(b):''},target(h){return tutHouses(h)[0]||tutHousingSpot(h)},check(h){return tutHouses(h).some(b=>b.occ>0)}},
   {id:'taxes',bk:'taxoffice',ch:1,appear:tutAfter('house'),get name(){return S.you&&tutHas(S.you,'taxoffice')?'Collect your first taxes':'Build a tax collector'},
    get hint(){return tutBuildHint('taxoffice','The collector visits occupied houses and brings their taxes back to the town treasury.')},cost:()=>C.COST.taxoffice,
    target:h=>tutHas(h,'taxoffice')||tutSpot(h,0,160),check:h=>!!S.towns[h.town].taxes},
   {id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('taxes'),get name(){return S.you&&tutHas(S.you,'woodcutter')?'Workers walk to your woodcutter':'Build a woodcutter'},
-   get hint(){return tutBuildHint('woodcutter','Build it near trees. Workers fell the nearest trees and bring the wood back to the Hall. Workplaces employ settlers from nearby homes.')},cost:()=>C.COST.woodcutter,
+   get hint(){return tutBuildHint('woodcutter','Build it near trees. Workers fell the nearest trees and bring the logs to the woodcutter. Storage yards take overflow from woodcutters and quarries.')},cost:()=>C.COST.woodcutter,
    target(h){return tutHas(h,'woodcutter')||tutWoodSpot(h)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
   {id:'well',bk:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
    get hint(){return tutBuildHint('well','Its carrier fills the houses he passes: water jars show at the door. Not on high ground.')},cost:()=>C.COST.well,
@@ -179,8 +188,8 @@ function openTutorialCard(){if(!tutActive())return;const T=S.tut,C2=CHAPTERS[T.c
     items:[{label:'Got it',sub:'Goals stay in the journal on the right; N switches which one the light follows',act:()=>{closeMenu()}},{label:'Got it, and no more cards',sub:'Later chapters open with a message instead',act:()=>{closeMenu();save.noFly=1;persist()}},
       ...(T.ch===0?[{label:'Skip the first day',act:()=>{closeMenu();tutFinish()}}]:[])],back:()=>closeMenu()})}
 // the camera's flight to a goal and back: sized from the distance, a floor and a cap, the return quicker
-function startFly(tg){const d=Math.hypot(tg.x-S.you.x,tg.y-S.you.y),dur=Math.min(2.4,1.2+d/2000);S.fly={phase:'out',t:0,dur,to:{x:tg.x,y:tg.y}};latchHeld()}
+function startFly(tg){const d=Math.hypot(tg.x-S.you.x,tg.y-S.you.y),dur=Math.min(2.4,1.2+d/2000);S.fly={phase:'out',t:0,dur,to:{x:tg.x,y:tg.y}};latchSceneInput()}
 function flyPress(){const f=S.fly;if(!f)return;if(f.phase==='out'){f.phase='back';f.t=f.dur*.7*(1-Math.min(1,f.t/f.dur));f.dur*=.7}else if(f.phase==='hold'){f.phase='back';f.t=0;f.dur*=.7}}
 function stepFly(dt){const f=S.fly;if(!f)return null;f.t+=dt;const e=u=>u<0?0:u>1?1:u*u*(3-2*u);let k;
-  if(f.phase==='out'){k=e(f.t/f.dur);if(f.t>=f.dur){f.phase='hold';f.t=0}}else if(f.phase==='hold')k=1;else{k=1-e(f.t/f.dur);if(f.t>=f.dur){S.fly=null;latchHeld();return null}}
+  if(f.phase==='out'){k=e(f.t/f.dur);if(f.t>=f.dur){f.phase='hold';f.t=0}}else if(f.phase==='hold')k=1;else{k=1-e(f.t/f.dur);if(f.t>=f.dur){S.fly=null;latchSceneInput();return null}}
   const fr=S.you;return{x:fr.x+(f.to.x-fr.x)*k,y:fr.y+(f.to.y-fr.y)*k,k}}

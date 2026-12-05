@@ -161,7 +161,7 @@ function g3Update(){const g=S.g,t=S.t;
   const tip=(x,y,z,len,face,a)=>({x:x+Math.cos(face)*Math.sin(a)*len,y:y+Math.sin(face)*Math.sin(a)*len,z:z-Math.cos(a)*len});
   const stride=(o,x,y,r)=>{let w=G3.walk.get(o);if(!w){w={x,y,ph:0,sp:0};G3.walk.set(o,w)}const d=Math.hypot(x-w.x,y-w.y);w.x=x;w.y=y;if(d<80)w.ph+=d/r;w.sp+=((d>.2&&d<80?1:0)-w.sp)*.25;return w};
   // each workplace's own work (owner, 2026-12-01): axes at woodcutters, picks at quarries, hoes on farms, saws at the carpenter...
-  const WORK_POSE={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard',taxoffice:'lift'};
+  const WORK_POSE={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard',taxoffice:'lift',storageyard:'lift'};
   const fig=(h,x,y,z,col,badge,you,face)=>{if(hi>=C.FIG_MAX)return;const s=you?1.25:1,w=stride(h,x,y,9*s),sw=Math.sin(w.ph)*.7*w.sp,cl=h.mode==='climb'&&h.cl,fall=cl&&cl.fall;
     let legA=sw,legB=-sw,armL=-sw*.8,armR=sw*.8,bob=Math.abs(Math.sin(w.ph))*3*w.sp,tool=true;
     if(w.sp<.05){armL=.08+Math.sin(t*1.7+h.id)*.05;armR=.08+Math.sin(t*1.7+h.id+1)*.05;bob=Math.sin(t*1.7+h.id)*.6}
@@ -246,6 +246,7 @@ function g3Update(){const g=S.g,t=S.t;
     // bazaar traders carrying furniture wear a crate on their shoulders
     for(const w of S.walkers||[])if(w.furn>0&&Math.hypot(w.x-S.cam.x,w.y-S.cam.y)<3000){const wz=groundH(w.x,w.y);B(w.x,w.y,wz+50,13,10,13,'#8a5a2e',w.fa||0);B(w.x,w.y,wz+55.5,14,1.5,14,'#6b4422',w.fa||0)}
     for(const w of S.walkers||[])if(w.k==='wood'&&w.load>0&&dist(w,S.cam)<3000)B(w.x,w.y,groundH(w.x,w.y)+54,37,10,10,'#7a5a36',w.fa+Math.PI/2);
+    for(const w of S.walkers||[])if(w.k==='storage'&&w.load>0&&dist(w,S.cam)<3000)B(w.x,w.y,groundH(w.x,w.y)+54,22,11,15,w.material==='wood'?'#805534':'#bdb7ab',w.fa||0);
   const RF=(x,y,z,r,h,col)=>{if(rf<600){put(G3.roof,rf,x,y,z,r,h,r,Math.PI/4);G3.roof.setColorAt(rf++,_c.set(col))}};
   for(const tw of S.towns){const z=groundH(tw.x,tw.y);if(dc<40){put(G3.disc,dc,tw.x,tw.y,z-2,tw.r,8,tw.r,0);G3.disc.setColorAt(dc++,_c.set(tw.alive?'#a58f69':'#4a423b'))}
     const r2=mulberry32(tw.id*97+11),n=tw.alive?(tw.outpost?4:6):5;for(let i=0;i<n;i++){const a=r2()*6.28,dd=r2()*tw.r*.82,hx=tw.x+Math.cos(a)*dd,hy=tw.y+Math.sin(a)*dd,w=20+r2()*12,hh=tw.alive?16+r2()*14:5,roof=i%3?'#8a4a36':'#5a5f6b';

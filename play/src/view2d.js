@@ -19,15 +19,16 @@ function screenToWorld(sx,sy){if(G3.active)return g3ScreenToWorld(sx,sy);if(!vie
 function camRelative(m){if(!view.F)return m;return{x:view.R.x*m.x-view.F.x*m.y,y:view.R.y*m.x-view.F.y*m.y}}
 const nearFade=p=>p.d<view.D*.92?.32:1;
 const fogOf=d=>clamp((d-2600)/7000,0,.82);
-let ground=null,groundSeed=-1,groundV=0;const RES=8;
+let ground=null,groundSeed=-1,groundV=0;const RES=12;
 function buildGround(){const M=C.MAP,n=M/RES,c=document.createElement('canvas');c.width=c.height=n;const g=c.getContext('2d'),r=mulberry32(S.seed+7);
   g.fillStyle='#6f7f52';g.fillRect(0,0,n,n);
   for(let i=0;i<3000*WS*WS;i++){const x=r()*n,y=r()*n,s=6+r()*34;g.fillStyle=['#77885a','#66754b','#827f5a','#5f7148'][i%4];g.beginPath();g.arc(x,y,s,0,7);g.fill()}
   landTint(g,n);
   g.fillStyle='#3f5634';for(const t of S.trees){if(t.fell!=null)continue;g.beginPath();g.arc(t.x/RES,t.y/RES,t.r/RES*1.6,0,7);g.fill()}
-  landPlaces(g);landWater(g);
+  landPlaces(g);landWater(g);landCanals(g);
   for(let i=0;i<40*WS*WS;i++){const x=r()*n,y=r()*n,s=40+r()*90,gr=g.createRadialGradient(x,y,0,x,y,s);gr.addColorStop(0,'rgba(140,130,95,.35)');gr.addColorStop(1,'rgba(140,130,95,0)');g.fillStyle=gr;g.fillRect(x-s,y-s,s*2,s*2)}
-  landRoads(g);
+  landRoads(g);g.fillStyle='#bba982';
+  for(const t of aliveTowns())for(const p of townStreets(t).values())g.fillRect((p.x-18)/RES,(p.y-18)/RES,36/RES,36/RES);
   g.globalAlpha=1;ground=c;groundSeed=S.seed;groundV++}
 // ---- the land in the view: high ground, places, smoke over the old giants, the forest the giant flattens, worn trails ----
 // high ground drier and stonier, steep faces rocky, low ground by the water greener: painted once from the height grid
@@ -44,6 +45,7 @@ function landPlaces(g){for(const p of S.places||[]){const x=p.x/RES,y=p.y/RES;
 function landWater(g){g.lineCap='round';g.lineJoin='round';
   for(const rv of S.rivers){const w=rv.w||1;for(const pass of[0,1])for(let i=1;i<rv.length;i++){const u=i/rv.length,lw=(3+5*u)*w;g.strokeStyle=pass?'#4f7f99':'#56663f';g.lineWidth=pass?lw:lw+5;g.beginPath();g.moveTo(rv[i-1].x/RES,rv[i-1].y/RES);g.lineTo(rv[i].x/RES,rv[i].y/RES);g.stroke()}}
   for(const l of S.lakes||[]){g.fillStyle='#56663f';g.beginPath();g.arc(l.x/RES,l.y/RES,l.r/RES+3,0,7);g.fill();g.fillStyle='#4f7f99';g.beginPath();g.arc(l.x/RES,l.y/RES,l.r/RES,0,7);g.fill();g.fillStyle='rgba(190,220,235,.25)';g.beginPath();g.arc(l.x/RES-3,l.y/RES-3,l.r/RES*.55,0,7);g.fill()}}
+function landCanals(g){g.fillStyle='#558eab';for(const p of S.canals?.values()||[])g.fillRect((p.x-40)/RES,(p.y-40)/RES,80/RES,80/RES)}
 function landRoads(g){g.lineCap='round';g.lineJoin='round';for(const pass of[0,1])for(const rd of S.roads||[]){const w=rd.w||1;g.globalAlpha=pass?.85:.45;g.strokeStyle=pass?'#bba982':'#7d6e50';g.lineWidth=(pass?4.2:6.4)*w;g.beginPath();rd.forEach((p,i)=>i?g.lineTo(p.x/RES,p.y/RES):g.moveTo(p.x/RES,p.y/RES));g.stroke()}g.globalAlpha=1}
 // the minimap: the ground with the hills shaded (light from the north-west) and the places marked
 let miniShade=null,miniShadeFor=null,miniG=null,miniGAt=-1;
@@ -270,7 +272,7 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
   items.sort((a,b)=>b.d-a.d);for(const it of items)it.fn();
   econLabels(proj);
   // the placement overlay in the 2D view too (a phone without WebGL still sees where a building can go)
-  try{placeOverlay(proj)}catch(e){}
+  placeOverlay(proj)
   for(const t of S.towns){const p=proj(t.x,t.y,200);if(!p||p.d>9500)continue;lbl(t.name+(t.alive?' \u00b7 '+ageOf(t):' (ruins)'),p.x,p.y-14,12,t.col);if(t.alive)pbar(p.x,p.y,90,t.hp/t.max,'#9be08a')}
   labelRivalHeroes(proj);
   if(g.fallen>0&&!g.dead){const p=proj(g.x+fwd(g).x*700,g.y+fwd(g).y*700,300);if(p)lbl('The giant is down: '+Math.ceil(g.fallen)+' s to strike the Heart-stone',p.x,Math.max(70,p.y),13,'#ffcf6a')}

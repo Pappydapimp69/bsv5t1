@@ -24,6 +24,7 @@ addEventListener('keydown',e=>{if(e.code==='F11'||e.ctrlKey||e.metaKey||e.altKey
   if(sceneKeys.has(e.code)){e.preventDefault();return}
   if(menu){if(!e.repeat)menuKey(e.code);e.preventDefault();return}
   if(!S||S.over)return;
+  if(e.code==='Escape'&&!e.repeat&&S.you?.placing){cancelPlacing(S.you);e.preventDefault();return}
   if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat){openPause();e.preventDefault();return}
   if(e.code==='KeyC'&&!e.repeat)camReset();
   if(e.code==='KeyU'&&!e.repeat&&S.you){toggleTownView();e.preventDefault();return}
@@ -71,7 +72,8 @@ function pollPad(){const pads=navigator.getGamepads?navigator.getGamepads():[];l
   }
   for(const i of now){if(padHeld.has(i)||padLatch.has(i))continue;unlockAudio();
     if(locked){if(i===9)sceneAction();continue}
-    if(menu){const m={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'}[i];if(m)menuKey(m)}
+    if(menu&&(i===4||i===5)){menuTab(i===4?-1:1)}
+    else if(menu){const m={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'}[i];if(m)menuKey(m)}
     else if(S&&!S.over){if(townView&&i===0)inspectAt(townView);else if(townView&&i===2){if(S.you&&S.you.placing)confirmPlacing(S.you);else openBuild()}else if(i===8&&S.you)toggleTownView();else if(i===9||i===8)openPause();else if(i===11)camReset();else if(S.you&&i===10)toggleRide(S.you);else if(S.you&&i>=12&&i<=15)useSkill(S.you,{12:'cry',15:'whirl',13:'mend',14:'spear'}[i]);else{const s={0:'A',1:'B',2:'X',3:'Y',4:'D',5:'D'}[i];if(s)presses.push(s)}}}
   for(const i of padLatch)if(!now.has(i))padLatch.delete(i);
   padHeld.clear();for(const i of now)padHeld.add(i)}
@@ -112,8 +114,9 @@ function camReset(){if(S)S.cam.zoom=1;cam.yaw=0;cam.pitch=.12;townView=null}
 // the town view, as Pharaoh's overhead city: the camera rises over your town and the move keys or stick pan it while the
 // hero stands where they are; the town keeps running. U (or the pad's Back button) goes in and out; a hit on the hero ends it
 let townView=null;
+function leaveTownView(){if(!townView)return;townView=null;S.cam.zoom=1;cam.pitch=.12}
 function toggleTownView(){if(!S||!S.you||S.role!=='human'||S.over)return;
-  if(townView){townView=null;S.cam.zoom=1;cam.pitch=.12;toast('Back to your hero.');return}
+  if(townView){if(S.you.placing)cancelPlacing(S.you);else leaveTownView();return}
   if(S.you.mode!=='ground'){toast('Climb down first to look over your town.');return}
   const t=nearestOwn(S.you.town,S.you.x,S.you.y)||firstTown(S.you.town);if(!t){toast('You have no town to look over.');return}
   townView={x:t.x,y:t.y,pitch:cam.pitch};S.cam.zoom=.5;cam.pitch=1;toast('Town view: move or drag to pan; tap a building (or J) to look at it; L builds in the middle of the view; H asks the overseer; U to go back.')}
@@ -136,7 +139,7 @@ function hintText(){const h=S&&S.you,cl=h&&h.mode==='climb';
   if(device==='touch')return cl?'Tap a hold to climb to it.'+tip:'Tap or drag to walk. Flick to dodge. Pinch to zoom.';
   if(device==='pad')return cl?'Left stick picks a hold.'+tip:'Left stick walks, right stick turns the camera. <kbd>RB</kbd> dodges. D-pad: skills. Press the left stick to ride.';
   return cl?'Click a hold to climb to it.'+tip:'WASD or click to walk. Q and E turn the camera. <kbd>Shift</kbd> dodges. <kbd>1</kbd>-<kbd>5</kbd> skills, <kbd>T</kbd> talents, <kbd>I</kbd> your hero, <kbd>M</kbd> map, <kbd>R</kbd> ride, <kbd>B</kbd> barracks, <kbd>O</kbd> quests.'}
-function paintButtons(){document.body.dataset.dev=device;const info=slotInfo();if(!info)return;const kn=KEYNAMES[device]||KEYNAMES.keys;let sig=device;for(const s of SLOTS)sig+=info[s].l+'|'+info[s].why;if(sig===lastSig)return;lastSig=sig;
+function paintButtons(){document.body.dataset.dev=device;const info=slotInfo();if(!info)return;const kn=KEYNAMES[device]||KEYNAMES.keys;let sig=device;for(const s of SLOTS)sig+=info[s].l+'|'+info[s].why+'|'+info[s].sub;if(sig===lastSig)return;lastSig=sig;
   padEl.querySelectorAll('.ab').forEach(b=>{const i=info[b.dataset.s];b.querySelector('.k').textContent=kn[b.dataset.s];b.querySelector('.l').textContent=i.l;b.querySelector('small').textContent=i.why||i.sub||'';b.classList.toggle('off',!!i.why)})}
 
 // combat input. Attack is a press and a held state on every device (J or Space, pad A, a finger on the Attack button,

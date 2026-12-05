@@ -12,7 +12,7 @@ const clamp=(v,a,b)=>v<a?a:v>b?b:v;
 
 // ================= constants =================
 const C={
-  MAP:18000,DT:1/30,TOWN_RING:6000,MONSTERS:160,CRYSTALS:150,TREES:2600,FORAGE_RANGE:4000,
+  MAP:36000,DT:1/30,TOWN_RING:6000,MONSTERS:160,CRYSTALS:150,TREES:2600,FORAGE_RANGE:4000,
   G_SPEED:55,G_ACCEL:8,G_BRAKE:12,G_PIVOT:.25,G_LAT:4,G_STEP:2.4,FOOT_R:85,FOOT_SPREAD:110,CRUSH:100,CRUSH_TOWN:45,
   STOMP_CD:9,STOMP_WIND:1.1,STOMP_R:240,STOMP_DMG:55,STOMP_TOWN:60,
   SMASH_CD:10,SMASH_WIND:1.4,SMASH_REACH:540,SMASH_R:190,SMASH_DMG:90,SMASH_TOWN:150,
@@ -27,7 +27,8 @@ const C={
   COST:{farm:35,market:90,smithy:80,stable:60,well:30,ladder:25,platform:30,brace:50,house:40,tower:60,outpost:120,anchor:20,wedge:30,cannon:70,potion:15,blade:60,gloves:50},
 };
 // the world's scale against the first 9000-unit map: distances between places scale by it, body-sized things do not
-const WS=C.MAP/9000;
+// Keep the original encounter pacing while expanding the explorable land around it.
+const WS=2;
 const TOWNS=[
   // each town's people treat the giant their own way, and the giant answers each town in kind
   {name:'Ashville',col:'#6fb7ff',shape:'circle',roles:['warden','keeper','raider'],way:'of two minds about the giant'},

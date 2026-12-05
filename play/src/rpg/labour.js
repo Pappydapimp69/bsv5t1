@@ -109,103 +109,229 @@ function payMat(h,q){if(!q||!q.mat)return;const t=firstTown(h.town)||nearestOwn(
 const whyNotSpot=w=>!!w&&/^(Need \d+ more |Finish your current build|Only town heroes)/.test(w);
 const housingTile=p=>({x:(Math.floor(p.x/BUILD_TILE)+.5)*BUILD_TILE,y:(Math.floor(p.y/BUILD_TILE)+.5)*BUILD_TILE});
 const streetKey=p=>p.x+','+p.y;
-function townStreets(t){if(!t.streets){const hall=housingTile(t);t.streets=new Map([[streetKey(hall),hall]])}return t.streets}
+function hallStreet(t){
+  const tiles=adjacentTiles(housingTile(t));
+  return tiles.find(p=>!streetGroundWhy(p))||tiles[0]
+}
+function townStreets(t){if(!t.streets){const p=hallStreet(t);t.streets=new Map([[streetKey(p),p]])}return t.streets}
 const STREET_SIDES=[[0,-1],[1,0],[0,1],[-1,0]];
-function streetAccess(t,p){
-  const q=housingTile(p),streets=townStreets(t);
-  return STREET_SIDES.some(([x,y])=>streets.has(streetKey({x:q.x+x*BUILD_TILE,y:q.y+y*BUILD_TILE})))
+const adjacentTiles=p=>STREET_SIDES.map(([x,y])=>({x:p.x+x*BUILD_TILE,y:p.y+y*BUILD_TILE}));
+function footprintTiles(k,p){
+  const {left,right,top,bottom}=buildBounds(k,p),tiles=[];
+  for(let x=left+40;x<right;x+=BUILD_TILE)for(let y=top+40;y<bottom;y+=BUILD_TILE)tiles.push({x,y});
+  return tiles
+}
+function streetNetwork(i){
+  const towns=aliveTowns().filter(t=>t.i===i),signature=(S.streetRevision||0)+':'+towns.map(t=>t.id).join(',');
+  S.streetNetworks??=[];
+  if(S.streetNetworks[i]?.signature===signature)return S.streetNetworks[i];
+  const tiles=new Map(towns.flatMap(t=>[...townStreets(t)])),groups=new Map();
+  for(const [key,tile] of tiles){
+    if(groups.has(key))continue;
+    const queue=[tile];groups.set(key,key);
+    for(const p of queue)for(const q of adjacentTiles(p)){
+      const k=streetKey(q);
+      if(tiles.has(k)&&!groups.has(k)){groups.set(k,key);queue.push(tiles.get(k))}
+    }
+  }
+  return S.streetNetworks[i]={signature,tiles,groups}
+}
+function streetEntries(i,p){
+  const {tiles}=streetNetwork(i),q=housingTile(p);
+  const adjacent=p.k?footprintTiles(p.k,buildSite(p.k,p)).flatMap(adjacentTiles):[q,...adjacentTiles(q)];
+  return [...new Set(adjacent.map(a=>tiles.get(streetKey(a))).filter(Boolean))]
+}
+function streetAccess(t,p){return !!t&&streetEntries(t.i,p).length>0}
+function shareStreets(i,a,b){
+  const {groups}=streetNetwork(i),from=new Set(streetEntries(i,a).map(p=>groups.get(streetKey(p))));
+  return streetEntries(i,b).some(p=>from.has(groups.get(streetKey(p))))
 }
 function streetRoute(t,from,to){
-  const streets=t.streets;if(!streets||streets.size<2)return[];
-  const entry=p=>{
-    const q=housingTile(p);
-    return streets.get(streetKey(q))||STREET_SIDES.map(([x,y])=>streets.get(streetKey({x:q.x+x*BUILD_TILE,y:q.y+y*BUILD_TILE}))).filter(Boolean).sort((a,b)=>distSq(a,p)-distSq(b,p))[0]
-  };
-  const start=entry(from),end=entry(to);if(!start||!end)return[];
-  const previous=new Map([[start,null]]),queue=[start];
-  for(let i=0;i<queue.length&&!previous.has(end);i++)for(const [dx,dy] of STREET_SIDES){
-    const p=queue[i],n=streets.get(streetKey({x:p.x+dx*BUILD_TILE,y:p.y+dy*BUILD_TILE}));
-    if(n&&!previous.has(n)){previous.set(n,p);queue.push(n)}
+  const net=streetNetwork(t.i),ends=new Set(streetEntries(t.i,to)),groups=new Set([...ends].map(p=>net.groups.get(streetKey(p))));
+  const queue=streetEntries(t.i,from).filter(p=>groups.has(net.groups.get(streetKey(p)))),prev=new Map(queue.map(p=>[p,null]));
+  for(const p of queue){
+    if(ends.has(p)){const route=[];for(let q=p;q;q=prev.get(q))route.push(q);return route.reverse()}
+    for(const q of adjacentTiles(p)){const next=net.tiles.get(streetKey(q));if(next&&!prev.has(next)){prev.set(next,p);queue.push(next)}}
   }
-  if(!previous.has(end))return[];
-  const route=[];for(let p=end;p;p=previous.get(p))route.push(p);return route.reverse()
+  return[]
+}
+const roadAt=p=>[0,1,2].some(i=>streetNetwork(i).tiles.has(streetKey(p)));
+const canalAt=p=>S.canals?.get(streetKey(p));
+const mapTile=p=>p.x>0&&p.y>0&&p.x<C.MAP&&p.y<C.MAP;
+function streetGroundWhy(p){
+  if(!mapTile(p)||inSolid(p.x,p.y,28)||S.land?.wet[landCell(p.x,p.y)]===2||S.prints.some(q=>dist(q,p)<C.FOOT_R*1.2))return'This tile needs open ground';
+  return null
+}
+function tileStructureWhy(p){
+  if(aliveTowns().some(t=>streetKey(housingTile(t))===streetKey(p))||
+    S.builds.some(b=>b.hp!==0&&buildOverlap('house',p,b))||
+    S.humans.some(h=>[h.order,h.job?.kind==='ground'?h.job:null].some(b=>b&&buildOverlap('house',p,b))))return'This tile is occupied by a building';
+  if(aliveTowns().some(t=>t.housing?.some(q=>streetKey(q)===streetKey(p))))return'This tile is reserved for housing';
+  return null
+}
+function buildTileWhy(h,k){
+  for(const p of footprintTiles(k,h)){
+    if(!mapTile(p))return'The entire building must fit inside the map';
+    if(roadAt(p))return'This building overlaps a road';
+    if(naturalRiverNear(p.x,p.y,28))return'This building overlaps a river';
+    if(canalAt(p))return'This building overlaps a canal';
+    if(aliveTowns().some(t=>streetKey(housingTile(t))===streetKey(p)))return'This building overlaps a Town Hall tile';
+  }
+  return null
 }
 function streetWhy(h,t,p){
-  if(!t||!withinLimits(t,p.x,p.y))return'Roads must stay inside your town';
-  if(townStreets(t).has(streetKey(p)))return null;
-  if(inSolid(p.x,p.y,28)||S.land?.wet[landCell(p.x,p.y)]===2||S.prints.some(q=>dist(q,p)<C.FOOT_R*1.2))return'The road needs open ground';
-  const blocked=b=>{const r=buildBounds(b.k,b);return p.x>r.left-39&&p.x<r.right+39&&p.y>r.top-39&&p.y<r.bottom+39};
-  if(S.builds.some(b=>b.hp!==0&&blocked(b))||S.humans.some(b=>b.job?.kind==='ground'&&blocked(b.job)))return'Blocked by a building';
-  if(h.housingQueue?.some(q=>streetKey(q)===streetKey(p)))return'This tile is marked for housing';
-  return null
+  if(!t||!inTerritory(h.town,p.x,p.y))return'Roads must stay inside your territory';
+  if(canalAt(p))return'This tile is a canal';
+  if(streetNetwork(h.town).tiles.has(streetKey(p)))return null;
+  if(roadAt(p))return'This tile is another faction’s road';
+  return streetGroundWhy(p)||tileStructureWhy(p)
 }
 function streetTiles(a,b){
   const dx=b.x-a.x,dy=b.y-a.y,alongX=Math.abs(dx)>=Math.abs(dy),step=Math.round((alongX?dx:dy)/BUILD_TILE),tiles=[];
   for(let i=0;i<=Math.abs(step);i++)tiles.push({x:a.x+(alongX?i*Math.sign(step)*BUILD_TILE:0),y:a.y+(alongX?0:i*Math.sign(step)*BUILD_TILE)});
   return tiles
 }
-function confirmStreet(h,p){
-  if(!h.zoneStart){
-    const t=nearestOwn(h.town,p.x,p.y);
-    if(!t||!townStreets(t).has(streetKey(p))&&!streetAccess(t,p)){sayTo(h,'Start on the Hall tile or beside a connected road');return true}
-    if(streetWhy(h,t,p)){sayTo(h,streetWhy(h,t,p));return true}
-    h.zoneStart={...p,settlement:t};return true
-  }
-  const t=h.zoneStart.settlement,tiles=streetTiles(h.zoneStart,p),blocked=tiles.find(q=>streetWhy(h,t,q));
-  if(blocked){sayTo(h,streetWhy(h,t,blocked));return true}
-  const streets=townStreets(t),before=streets.size;
-  const anchor=streets.has(streetKey(tiles[0]))?tiles[0]:[...streets.values()].find(q=>distSq(q,tiles[0])===BUILD_TILE**2);
-  for(const q of tiles){streets.set(streetKey(q),q);S.land.road[landCell(q.x,q.y)]=1}
-  if(streets.size===before){sayTo(h,'Extend the road onto an open tile');return true}
-  const line=[anchor,...tiles].filter(Boolean);line.w=.68;S.roads.push(line);groundSeed=-1;
-  cancelPlacing(h,true);toast((streets.size-before)+' road tiles placed.');return true
+function addStreets(t,tiles){
+  const roads=townStreets(t);
+  for(const p of tiles){roads.set(streetKey(p),p);if(S.land)S.land.road[landCell(p.x,p.y)]=1}
+  S.streetRevision=(S.streetRevision||0)+1;
+  if(tiles.length>1){tiles.w=.68;S.roads.push(tiles)}
+  groundSeed=-1
 }
-function placeSpot(h,k=h.placing){const p=townView||h;return k==='road'||k==='house'&&h.placing==='house'?housingTile(p):buildSite(k,p)}
-function canBuildAt(h,k,x,y,planOnly=false){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k,undefined,planOnly)}finally{h.x=hx;h.y=hy}}
-function startPlacing(h,k){if(!h||h.dead)return;h.placing=k;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
-  if(k==='house'||k==='road'){
-    h.zoneStart=null;if(!townView){toggleTownView();if(townView){townView.x=h.x;townView.y=h.y}}
-    toast((k==='road'?'Road: start by the Hall or an existing road.':'Housing zone: choose two corners.')+' '+(device==='touch'?'Tap a spot to aim, then tap the action button.':'Pan to a tile and press '+(device==='pad'?'X':'L')+'.'));return
+// Rival towns extend their streets to new buildings. Player settlements use the build tool.
+function connectRivalBuilding(t,b){
+  if(!t||S.you?.town===t.i||streetAccess(t,b))return;
+  const network=streetNetwork(t.i).tiles,starts=[...new Map(footprintTiles(b.k,b).flatMap(adjacentTiles).map(p=>[streetKey(p),p])).values()]
+    .filter(p=>!streetWhy({town:t.i},t,p));
+  const queue=[...starts],previous=new Map(starts.map(p=>[streetKey(p),null]));
+  for(const p of queue){
+    if(network.has(streetKey(p))){
+      const tiles=[];for(let q=p;q;q=previous.get(streetKey(q)))tiles.push(q);
+      if(tiles.length>1)addStreets(t,tiles);return
+    }
+    for(const q of adjacentTiles(p)){
+      const key=streetKey(q);
+      if(previous.has(key)||distSq(b,q)>1400**2||streetWhy({town:t.i},t,q))continue;
+      previous.set(key,p);queue.push(q)
+    }
   }
-  toast(bName({k})+': '+(townView?'pan the view':'walk')+' to a green spot and '+(device==='touch'?'tap Place; Cancel stops.':'press '+(device==='pad'?'X':'L')+' to build; '+(device==='pad'?'B':'K')+' cancels.'))}
-function cancelPlacing(h,quiet){if(!h||!h.placing)return;h.placing=null;h.zoneStart=null;placeGrid=null;if(!quiet)toast('Building cancelled.')}
+}
+function confirmStreet(h,p){
+  const t=nearestOwn(h.town,p.x,p.y);
+  if(!h.zoneStart){const why=streetWhy(h,t,p);if(why){sayTo(h,why);return true}h.zoneStart=p;return true}
+  const tiles=streetTiles(h.zoneStart,p),bad=tiles.map(q=>streetWhy(h,t,q)).find(Boolean);
+  if(bad){sayTo(h,bad);return true}
+  addStreets(t,tiles);cancelPlacing(h,true);toast(tiles.length+' road tiles placed.');return true
+}
+const CANAL_COST={food:5,stone:5,wood:5},CANAL_GOLD=10;
+function canalWhy(h,p,start=false){
+  if(!inTerritory(h.town,p.x,p.y))return'Canals must stay inside your territory';
+  if(roadAt(p))return'This tile is a road';
+  if(canalAt(p)||naturalRiverNear(p.x,p.y,32))return'This tile already carries water';
+  const why=streetGroundWhy(p)||tileStructureWhy(p);
+  if(why)return why;
+  if(start&&![p,...adjacentTiles(p)].some(q=>inTerritory(h.town,q.x,q.y)&&(canalAt(q)?.town===h.town||naturalRiverNear(q.x,q.y,48))))
+    return'Start beside a river or connected canal in your territory';
+  return null
+}
+function confirmCanal(h,p){
+  if(!h.zoneStart){const why=canalWhy(h,p,true);if(why){sayTo(h,why);return true}h.zoneStart=p;return true}
+  const tiles=streetTiles(h.zoneStart,p),bad=tiles.map((q,i)=>canalWhy(h,q,i===0)).find(Boolean);
+  if(bad){sayTo(h,bad);return true}
+  if(h.order){sayTo(h,'Finish your current building order first');return true}
+  h.canalPlan={tiles};cancelPlacing(h,true);leaveTownView();toast('Hold Dig canal to walk the route and dig.');return true
+}
+function stepCanalPlan(h,dt){
+  const plan=h?.canalPlan;
+  if(!plan||h.dead||h.mode!=='ground'||h.job||h.placing||townView||sceneLocked())return;
+  if(!aHeld()&&!plan.tap){if(plan.walking){h.tx=h.ty=null;plan.walking=false}return}
+  const p=plan.tiles[0];
+  if(distSq(h,p)>28**2){h.tx=p.x;h.ty=p.y;plan.walking=true;return}
+  if((plan.dig=(plan.dig||0)+dt)<.25)return;
+  const t=nearestOwn(h.town,p.x,p.y),why=canalWhy(h,p,true);
+  if(why||!t){h.canalPlan=null;h.tx=h.ty=null;sayTo(h,why||'No settlement can supply this canal');return}
+  const lacking=Object.entries(CANAL_COST).find(([k,n])=>stockOf(t,k)<n);
+  if(buildGold(h,t)<CANAL_GOLD||lacking){
+    if(!plan.warned)toast(lacking?'Waiting for '+lacking[0]+' at '+t.name:'Need 10 gold to dig this tile');
+    plan.warned=true;plan.tap=false;return
+  }
+  const fromHero=Math.min(h.gold,CANAL_GOLD);
+  h.gold-=fromHero;t.gold-=CANAL_GOLD-fromHero;
+  for(const [k,n] of Object.entries(CANAL_COST))spendStock(t,k,n);
+  (S.canals??=new Map()).set(streetKey(p),{...p,town:h.town});
+  plan.tiles.shift();plan.tap=plan.walking=plan.warned=false;plan.dig=0;h.tx=h.ty=null;
+  sfx('build',true);
+  if(!plan.tiles.length){h.canalPlan=null;groundSeed=-1;toast('Canal complete. Build farms along its banks.')}
+}
+function placeSpot(h,k=h.placing){const p=townView||h;return ['road','canal','house'].includes(k)?housingTile(p):buildSite(k,p)}
+function canBuildAt(h,k,x,y,planOnly=false){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k,undefined,planOnly)}finally{h.x=hx;h.y=hy}}
+function startPlacing(h,k){
+  if(!h||h.dead||h.mode!=='ground')return;
+  h.placing=k;h.zoneStart=null;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
+  if(!townView){toggleTownView();if(townView){townView.x=h.x;townView.y=h.y}}
+}
+function cancelPlacing(h,quiet){
+  if(!h||!h.placing)return;
+  h.placing=null;h.zoneStart=null;placeGrid=null;
+  if(!quiet){leaveTownView();toast('Building cancelled.')}
+}
 function housingTiles(a,b){const tiles=[];for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x+=BUILD_TILE)
   for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y+=BUILD_TILE)tiles.push({x,y});return tiles}
 function housingWhy(h,p){
   const t=nearestOwn(h.town,p.x,p.y);
-  if(!t||townStreets(t).size<2||!streetAccess(t,p))return'Housing needs a connected road on an adjacent tile';
-  if(townStreets(t).has(streetKey(p)))return'This tile is a road';
-  if(h.housingQueue?.some(q=>q.x===p.x&&q.y===p.y)||h.order?.zone&&h.order.x===p.x&&h.order.y===p.y)return'This tile is already marked for housing';
-  if(inSolid(p.x,p.y,30)||S.land?.wet[landCell(p.x,p.y)]===2)return'Housing needs open ground';
+  if(!t||!streetEntries(t.i,{...p,k:'house'}).length)return'Housing needs a road along an edge';
   return canBuildAt(h,'house',p.x,p.y,true)
 }
-function buildingOnStreet(h,k){
-  const t=nearestOwn(h.town,h.x,h.y);
-  if(!t?.streets||t.streets.size<2)return false;
-  const r=buildBounds(k,h);
-  return [...t.streets.values()].some(p=>p.x>r.left-39&&p.x<r.right+39&&p.y>r.top-39&&p.y<r.bottom+39)
+function housingPrice(t,count){
+  const existing=housesOf(t).length+(t.housing?.length||0);
+  let total=0;for(let i=0;i<count;i++)total+=5+Math.floor((existing+i)/5);
+  return{food:total,stone:total}
+}
+function housingSelection(h,p){
+  const start=h.zoneStart||p,t=nearestOwn(h.town,start.x,start.y);
+  const tiles=housingTiles(start,p).filter(q=>nearestOwn(h.town,q.x,q.y)===t&&!housingWhy(h,q));
+  return {t,tiles,cost:t?housingPrice(t,tiles.length):null}
 }
 function confirmHousing(h,p){
-  if(!h.zoneStart){const why=housingWhy(h,p);if(why){sayTo(h,why);return true}h.zoneStart=p;toast('Choose the opposite corner, then confirm the housing zone.');return true}
-  const tiles=housingTiles(h.zoneStart,p).filter(q=>!housingWhy(h,q)).sort((a,b)=>distSq(a,h)-distSq(b,h));
+  if(!h.zoneStart){const why=housingWhy(h,p);if(why){sayTo(h,why);return true}h.zoneStart=p;return true}
+  const {t,tiles,cost}=housingSelection(h,p);
   if(!tiles.length){sayTo(h,'No open housing tiles in that zone');return true}
-  (h.housingQueue??=[]).push(...tiles);cancelPlacing(h,true);
-  toast('Housing zoned for '+tiles.length+' '+(tiles.length===1?'house':'houses')+'. Your hero builds them as you can afford them.');return true
+  const why=sharedCostWhy(t,cost);
+  if(why){sayTo(h,why);return true}
+  const supply=reserveMaterials(t,cost);
+  (t.housing??=[]).push(...tiles.map(q=>({...q,owner:h.id,supply})));
+  cancelPlacing(h,true);
+  toast(tiles.length+' housing plots paid for. '+(supply.incoming?'Supplies are on the way.':'Migrants will build the homes.'));
+  return true
 }
-function confirmPlacing(h){const k=h.placing;if(!k)return false;const p=placeSpot(h);if(k==='house')return confirmHousing(h,p);if(k==='road')return confirmStreet(h,p);
+function confirmPlacing(h){
+  const k=h.placing;if(!k)return false;const p=placeSpot(h);
+  if(k==='house')return confirmHousing(h,p);
+  if(k==='road')return confirmStreet(h,p);
+  if(k==='canal')return confirmCanal(h,p);
+  if(h.order){sayTo(h,'Finish your current building order first');return true}
   const why=canBuildAt(h,k,p.x,p.y);if(why){sayTo(h,why);sfx('warn',true);return true}
-  if(build(h,k)){h.placing=null;placeGrid=null}return true}
+  if(build(h,k))cancelPlacing(h,true);
+  return true
+}
 const placeReach=k=>k==='well'?C.WELL_R:k==='market'?C.BAZAAR_R:k==='taxoffice'?C.TAX_R:C.JOBS[k]?C.NEAR_R:0;
-// the overlay: cells of 80 paces over the settlement, each tested with canBuild at its centre. The cells are laid out once
-// per building kind and settlement, then re-tested 60 a frame in turn, so a phone never pays for the whole grid at once
-// (a grown town has several hundred cells; testing them all took 7 ms on a desktop, measured 2026-12-01)
+// Refresh a bounded patch around the cursor as the overview moves.
 let placeGrid=null;
-function placeCells(h,k){const p=placeSpot(h),t=nearestOwn(h.town,p.x,p.y);if(!t)return[];
-  if(!placeGrid||placeGrid.k!==k||placeGrid.t!==t||Math.abs(placeGrid.R-Math.min(1800,ringR(t)))>40){const R=Math.min(1800,ringR(t)),c=BUILD_TILE,cells=[],first=housingTile({x:t.x-R,y:t.y-R});
-    for(let x=first.x;x<=t.x+R;x+=c)for(let y=first.y;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;cells.push({x,y,ok:null})}
-    placeGrid={k,t,R,cells,i:0}}
-  const G=placeGrid;for(let n=0;n<60&&G.cells.length;n++){const q=G.cells[G.i];const why=k==='house'?housingWhy(h,housingTile(q)):canBuildAt(h,k,q.x,q.y,true);q.ok=!why||whyNotSpot(why);G.i=(G.i+1)%G.cells.length}
-  return G.cells.filter(q=>q.ok!=null)}
+function placeCells(h,k){
+  const p=placeSpot(h),stride=BUILD_TILE*4,cx=Math.floor(p.x/stride)*stride,cy=Math.floor(p.y/stride)*stride;
+  if(!placeGrid||placeGrid.k!==k||placeGrid.cx!==cx||placeGrid.cy!==cy){
+    const cells=[],radius=BUILD_TILE*12;
+    for(let x=cx-radius+40;x<=cx+radius;x+=BUILD_TILE)for(let y=cy-radius+40;y<=cy+radius;y+=BUILD_TILE)
+      if(mapTile({x,y}))cells.push({x,y,ok:null});
+    placeGrid={k,cx,cy,cells,i:0};
+  }
+  const G=placeGrid;
+  for(let n=0;n<Math.min(60,G.cells.length);n++){
+    const q=G.cells[G.i],why=k==='house'?housingWhy(h,q):canBuildAt(h,k,q.x,q.y,true);
+    q.ok=!why;G.i=(G.i+1)%G.cells.length;
+  }
+  return G.cells.filter(q=>q.ok!=null)
+}
 function drawPlacementTile(p3,p,fill,stroke,width=1){
   const {left,right,top,bottom}=buildBounds('house',p),a=p3(left,top,4),b=p3(right,top,4),c=p3(right,bottom,4),d=p3(left,bottom,4);
   if(!a||!b||!c||!d)return;
@@ -228,40 +354,65 @@ function drawServiceCoverage(p3,h,service){
   }
 }
 function placeOverlay(p3){const h=S&&S.you;if(!h||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;
+  for(const p of S.canals?.values()||[])if(distSq(p,S.cam)<3000**2)drawPlacementTile(p3,p,'rgba(61,123,160,.84)','#75bdd7');
+  for(const p of h.canalPlan?.tiles||[])if(distSq(p,S.cam)<3000**2)drawPlacementTile(p3,p,'rgba(85,181,235,.22)','#89d0ee');
   if(townView){
     for(const t of aliveTowns().filter(t=>t.i===h.town))for(const p of townStreets(t).values())
       if(distSq(p,townView)<2600**2)drawPlacementTile(p3,p,'rgba(180,151,108,.55)','rgba(223,190,140,.72)');
     if(townView.service&&!h.placing)drawServiceCoverage(p3,h,townView.service);
-    for(const p of h.housingQueue||[])drawPlacementTile(p3,p,'rgba(250,206,110,.22)','rgba(255,222,152,.76)');
+    for(const t of aliveTowns().filter(t=>t.i===h.town))for(const p of t.housing||[])if(distSq(p,townView)<2600**2)drawPlacementTile(p3,p,'rgba(250,206,110,.22)','rgba(255,222,152,.76)');
     const pending=h.order||(h.job?.kind==='ground'?h.job:null);
-    if(pending)drawFootprint(p3,pending.k,pending,'rgba(250,206,110,.3)','rgba(255,222,152,.95)')
+    if(pending){
+      drawFootprint(p3,pending.k,pending,'rgba(250,206,110,.3)','rgba(255,222,152,.95)');
+      const q=p3(pending.x,pending.y,55),status=supplyText(pending.supply);if(q&&status)lbl(status,q.x,q.y,14,'#ffe09a')
+    }
+    for(const t of aliveTowns().filter(t=>t.i===h.town)){
+      const waiting=t.housing?.find(p=>p.supply.incoming&&distSq(p,townView)<1800**2);
+      const q=waiting&&p3(waiting.x,waiting.y,55);if(q)lbl(supplyText(waiting.supply),q.x,q.y,14,'#ffe09a')
+    }
   }
-  if(!h.placing)return;const k=h.placing,c=40;
-  if(k==='road'){
-    const p=placeSpot(h),start=h.zoneStart,t=start?.settlement||nearestOwn(h.town,p.x,p.y),tiles=streetTiles(start||p,p);
-    for(const tile of tiles){const bad=streetWhy(h,t,tile)||!start&&!townStreets(t).has(streetKey(tile))&&!streetAccess(t,tile);
-      drawPlacementTile(p3,tile,bad?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',bad?'#ff9689':'#abffd4',2)}
+  if(!h.placing||!townView)return;const k=h.placing,c=40;
+  if(k==='road'||k==='canal'){
+    const p=placeSpot(h),start=h.zoneStart,t=nearestOwn(h.town,p.x,p.y),tiles=streetTiles(start||p,p);
+    const reasons=tiles.map((tile,i)=>k==='road'?streetWhy(h,t,tile):canalWhy(h,tile,i===0));
+    tiles.forEach((tile,i)=>{if(distSq(tile,townView)<3200**2)drawPlacementTile(p3,tile,reasons[i]?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',reasons[i]?'#ff9689':'#abffd4',2)});
+    if(k==='canal'&&start&&!reasons.some(Boolean)){
+      const route=new Set(tiles.map(streetKey));
+      for(const tile of tiles)for(const bank of adjacentTiles(tile)){
+        if(distSq(bank,townView)<3200**2&&!route.has(streetKey(bank))&&inTerritory(h.town,bank.x,bank.y)&&!streetGroundWhy(bank)&&!tileStructureWhy(bank)&&!roadAt(bank)&&!canalAt(bank))
+          drawPlacementTile(p3,bank,'rgba(95,175,230,.20)','#82cbe5');
+      }
+    }
+    const q=p3(p.x,p.y,48),label=reasons.find(Boolean)||(k==='road'?'Free road':tiles.length*CANAL_GOLD+' gold · '+tiles.length*5+' each of food, stone and wood');
+    if(q)lbl(label,q.x,q.y,14,reasons.some(Boolean)?'#ffb6a7':'#c5ffe1');
     return
   }
-  for(const q of placeCells(h,k)){const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;
+  for(const q of placeCells(h,k)){if(distSq(q,townView)>3000**2)continue;const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;
     ctx.fillStyle=q.ok?'rgba(110,255,150,.30)':'rgba(255,70,60,.34)';ctx.strokeStyle=q.ok?'rgba(200,255,210,.35)':'rgba(255,170,160,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.closePath();ctx.fill();ctx.stroke()}
   const p=placeSpot(h),why=k==='house'?housingWhy(h,p):canBuildAt(h,k,p.x,p.y),col=why?'rgba(235,90,80,.95)':'rgba(120,230,130,.95)';
   if(k==='house'){
-    for(const tile of housingTiles(h.zoneStart||p,p)){const blocked=housingWhy(h,tile);
+    const selection=new Set(housingSelection(h,p).tiles.map(streetKey));
+    for(const tile of housingTiles(h.zoneStart||p,p)){const blocked=!selection.has(streetKey(tile));
       drawPlacementTile(p3,tile,blocked?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',blocked?'rgba(255,140,125,.95)':'rgba(175,255,200,.95)',2)}
   }else drawFootprint(p3,k,p,why?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',col);
   const r=placeReach(k);if(r)rangeRing(p.x,p.y,r,k==='well'?'rgba(110,170,235,.85)':k==='market'?'rgba(235,180,70,.85)':k==='taxoffice'?'rgba(192,143,230,.85)':'rgba(235,235,225,.5)',2,p3);
   const q=p3(p.x,p.y,40);if(q){
-    const label=(k==='house'?'Housing zone':bName({k}))+(why?': '+why:k==='house'?(h.zoneStart?': confirm area':': first corner'):': build here');
+    const selection=k==='house'&&h.zoneStart?housingSelection(h,p):null;
+    const label=selection?selection.tiles.length+' plots · '+selection.cost?.food+' food · '+selection.cost?.stone+' stone':
+      (k==='house'?'Housing zone':bName({k}))+(why?': '+why:k==='house'?': first corner':': build here');
     ctx.save();ctx.font='bold '+(12*UI)+'px sans-serif';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=3;
     ctx.strokeStyle='rgba(20,24,28,.94)';ctx.strokeText(label,q.x,q.y-10*UI);ctx.fillStyle=col;ctx.fillText(label,q.x,q.y-10*UI);ctx.restore()
   }}
 function wirePlacing(){
-  {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(h&&h===S.you&&h.placing&&c))return c;const p=placeSpot(h);
+  {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(h&&h===S.you&&c))return c;
+    if(!h.placing&&h.canalPlan&&!townView)return{...c,A:{l:'Dig canal',why:null,sub:h.canalPlan.tiles.length+' tiles left · hold to keep digging'},B:{l:'Stop digging',why:null}};
+    if(!h.placing)return c;const p=placeSpot(h);
     if(h.placing==='house')return{...c,X:{l:h.zoneStart?'Zone housing':'Set corner',why:h.zoneStart?null:housingWhy(h,p),sub:h.zoneStart?'Mark the rectangle':'Choose the first tile'},B:{l:'Cancel',why:null,sub:'Stop zoning'}};
+    if(h.placing==='canal')return{...c,X:{l:h.zoneStart?'Plan canal':'Start canal',why:null,sub:'10 gold and 5 food, wood and stone per tile'},B:{l:'Cancel',why:null}};
     if(h.placing==='road')return{...c,X:{l:h.zoneStart?'Build road':'Start road',why:null,sub:'Free'},B:{l:'Cancel',why:null,sub:'Stop drawing the road'}};
-    if(h.job)return c;const why=canBuildAt(h,h.placing,p.x,p.y);
+    const why=h.order?'Finish your current building order first':canBuildAt(h,h.placing,p.x,p.y);
     return{...c,X:{l:'Place '+bName({k:h.placing}),why,sub:'Build here'},B:{l:'Cancel',why:null,sub:'Stop placing'}}}}
-  {const ha0=humanAct;humanAct=function(h,slot){if(h&&h===S.you&&h.placing&&(!h.job||h.placing==='house'||h.placing==='road')){if(slot==='X')return confirmPlacing(h);if(slot==='B'){cancelPlacing(h);return true}}return ha0.apply(this,arguments)}}
+  {const ha0=humanAct;humanAct=function(h,slot){if(h===S.you&&h?.canalPlan&&!h.placing&&!townView&&(slot==='A'||slot==='B')){if(slot==='A')h.canalPlan.tap=true;else{h.canalPlan=null;h.tx=h.ty=null}return true}
+    if(h&&h===S.you&&h.placing){if(slot==='X')return confirmPlacing(h);if(slot==='B'){cancelPlacing(h);return true}}return ha0.apply(this,arguments)}}
   {const r0=ringsShown;ringsShown=function(){return r0()||!!(S&&S.you&&S.you.placing)}}
-  {const e0=econRings;econRings=function(){e0.apply(this,arguments);try{placeOverlay(typeof p3==='function'?p3:null)}catch(e){}}}}
+  {const e0=econRings;econRings=function(){e0.apply(this,arguments);placeOverlay(typeof p3==='function'?p3:null)}}}

@@ -29,7 +29,7 @@ const SAGA=[{k:'lore',need:2,text:'The elders\u2019 tale: read two standing ston
   {k:'warlord',need:1,text:'The elders\u2019 tale: slay the Rim Warlord',gold:300,xp:200,start:h=>spawnWarlord(h)}];
 function sagaTick(h,k,v){const g=h.saga;if(!g||g.done)return;const st=SAGA[g.i];if(!st||st.k!==k)return;g.n=(g.n||0)+1;sagaDone(h)}
 function sagaDone(h){const g=h.saga;if(!g||g.done)return;const st=SAGA[g.i];if(!st||(g.n||0)<st.need)return;
-  h.gold+=st.gold;gainXp(h,st.xp);g.i++;g.n=0;if(h.you){announce('Tale step done: +'+st.gold+' gold.'+(SAGA[g.i]?' Next: '+SAGA[g.i].text.replace(/^The elders\u2019 tale: /,'')+'.':''));sfx('coin')}
+  h.gold+=st.gold;gainXp(h,st.xp);g.i++;g.n=0;if(h.you){announce('Tale step done: +'+st.gold+' gold.');sfx('coin')}
   if(!SAGA[g.i]){g.done=true;h.picks=(h.picks||0)+1;h.atk+=5;if(h.you)announce('The tale is told. The towns sing of you: +5 damage and a talent (T).')}else if(SAGA[g.i].start)SAGA[g.i].start(h)}
 function spawnWarlord(h){const M=C.MAP,R=mulberry32((S.seed^0xBADA55)>>>0);let x=M/2,y=M/2;for(let k=0;k<80;k++){x=800+R()*(M-1600);y=800+R()*(M-1600);if(!inSolid(x,y,100)&&S.towns.every(t=>Math.hypot(t.x-x,t.y-y)>2200)&&Math.hypot(S.g.x-x,S.g.y-y)>1500)break}
   S.monsters.push({id:S.nextId++,kind:'troll',x,y,hx:x,hy:y,hp:520,max:520,atk:22,gold:120,xp:150,r:30,cd:0,elite:'The Rim Warlord',warlord:1});

@@ -457,18 +457,19 @@ async function main() {
     });
     for (const [check, passed] of Object.entries(housing)) assert.ok(passed, check);
 
-    const rent = await page.evaluate(() => {
+    const taxes = await page.evaluate(() => {
       const state = __col.newGame('human', 1);
       const player = state.you;
       const town = state.towns[player.town];
       const forager = foragersIn(town)[0];
+      const startingTreasuries = state.towns.every(t => t.gold === 1000);
       player.gold = forager.gold = 100;
       player.x = town.x + 250;
       player.y = town.y;
       forager.x = town.x + 320;
       forager.y = town.y;
-      openBuild('Housing'); // the build menu remembers its tab (2026-12-01); houses are under Housing
-      const buildMenuShowsRent = menu.items.find(item => item.label.startsWith('House')).sub.includes('2 gold every 15 s');
+      openBuild('Housing');
+      const buildMenuShowsTaxes = menu.items.some(item => item.label.startsWith('Tax collector'));
       closeMenu();
       build(player, 'house');
       stepJob(player, 6);
@@ -476,15 +477,22 @@ async function main() {
       build(player, 'house');
       stepJob(player, 6);
       const [house, otherHouse] = state.builds;
+      houseInit(house); houseInit(otherHouse); house.occ = otherHouse.occ = 2; otherHouse.lvl = 2;
       const goldBefore = player.gold;
       const foragerGoldBefore = forager.gold;
-      state.t = RENT_INTERVAL - .01;
-      stepBuilds(C.DT);
-      const noEarlyRent = player.gold === goldBefore && forager.gold === foragerGoldBefore;
-      state.t = RENT_INTERVAL + .01;
-      stepBuilds(C.DT);
-      const heroGetsRent = player.gold === goldBefore + 4 && forager.gold === foragerGoldBefore;
-      const playerSeesPayout = feed.some(item => item.text === 'House rent: +4 gold.');
+      const treasury = town.gold;
+      state.t = PRODUCTION_INTERVAL + .01; stepBuilds(C.DT); dispatch();
+      const housesPayOnlyOnVisits = town.gold === treasury && player.gold === goldBefore && forager.gold === foragerGoldBefore;
+      const distant = {...house, x: town.x - 1000}, empty = {...house, x: town.x + 470, occ: 0};
+      const office = {k: 'taxoffice', x: town.x + 450, y: town.y, town: town.i, settlementId: town.id, present: 0};
+      state.builds.push(distant, empty, office); dispatch();
+      const needsStaff = !office.out;
+      office.present = 1; dispatch(); const collector = office.out;
+      for (let i = 0; i < 400 && collector && !collector.back; i++) stepWalkers(.1);
+      const paysOnlyVisitedHouses = !!collector?.back && house.taxedAt === state.t && otherHouse.taxedAt === state.t
+        && distant.taxedAt == null && empty.taxedAt == null && town.gold === treasury && collector.load === 6;
+      for (let i = 0; i < 400 && office.out; i++) stepWalkers(.1);
+      const treasuryReceivesTaxes = town.gold === treasury + 6 && town.taxes === 6 && player.gold === goldBefore;
       town.crystals = 3;
       const outpost = foundVillage(town.i, town.x + 2000, town.y);
       const distantForager = foragersIn(outpost)[0];
@@ -495,23 +503,13 @@ async function main() {
       forager.y = house.y;
       state.monsters = [];
       botHuman(forager, C.DT);
-      // houses grow by themselves now (RULE 21, 2026-11-30): a forager no longer pays crystals to raise one. The house is then
-      // grown by hand to level 2 so the rent checks below still compare a level 2 house with a level 1 one
+      // Houses grow automatically without a forager spending crystals.
       const foragerUpgradesHouse = lv(house) === 1 && town.crystals === 3 &&
         player.crystals === playerCrystals && house.owner === player.id;
-      house.lvl = 2;
-      damageBuild(otherHouse, 999, null);
-      state.t = RENT_INTERVAL * 2 + .01;
-      stepBuilds(C.DT);
-      const upgradedRentPaysMore = player.gold === goldBefore + 8;
-      // owner's rule: a house a forager built in the player's town pays the player, not the forager
-      const fHouse = {k: 'house', x: town.x - 300, y: town.y, town: town.i, owner: forager.id, cd: 0, hp: C.HOUSE_HP, max: C.HOUSE_HP};
-      state.builds.push(fHouse); const pg = player.gold, fg = forager.gold;
-      state.t = RENT_INTERVAL * 3 + .01; stepBuilds(C.DT);
-      const foragerHousePaysPlayer = player.gold === pg + 4 + Math.round(HOUSE_RENT * .5) && forager.gold === fg; // houses you did not build pay half
-      return {foragerHousePaysPlayer, buildMenuShowsRent, noEarlyRent, heroGetsRent, playerSeesPayout, requiresLocalHeroHouse, foragerUpgradesHouse, upgradedRentPaysMore};
+      return {startingTreasuries, buildMenuShowsTaxes, housesPayOnlyOnVisits, needsStaff, paysOnlyVisitedHouses,
+        treasuryReceivesTaxes, requiresLocalHeroHouse, foragerUpgradesHouse};
     });
-    for (const [check, passed] of Object.entries(rent)) assert.ok(passed, check);
+    for (const [check, passed] of Object.entries(taxes)) assert.ok(passed, check);
 
     const supplies = await page.evaluate(() => {
       const state = __col.newGame('human', 1);
@@ -561,7 +559,7 @@ async function main() {
     console.log(`${Object.keys(logistics).length} settlement logistics checks passed`);
     console.log(`${Object.keys(lesson).length} tutorial and house recovery checks passed`);
     console.log(`${Object.keys(housing).length} forager housing checks passed`);
-    console.log(`${Object.keys(rent).length} house rent checks passed`);
+    console.log(`${Object.keys(taxes).length} house tax checks passed`);
     console.log(`${Object.keys(supplies).length} soldier supply checks passed`);
   } finally {
     await browser.close();

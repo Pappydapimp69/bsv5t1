@@ -95,7 +95,7 @@ function rangeRing(x,y,r,col,w,P){P=P||(typeof p3==='function'?p3:null);if(!P||!
 function econRings(){const h=S&&S.you;if(!h||S.role!=='human'||h.mode!=='ground'||!ringsShown())return;if(menu&&menu.title==='Build here')ringsUntil=performance.now()+1e4;
   const near=S.builds.filter(b=>b.town===h.town&&b.hp!==0&&Math.hypot(b.x-h.x,b.y-h.y)<3200);
   near.filter(b=>b.k==='house').sort((a,b)=>dist(a,h)-dist(b,h)).slice(0,20).forEach(b=>rangeRing(b.x,b.y,C.NEAR_R,'rgba(235,235,225,.22)',1));
-  for(const b of near)if(b.k==='well')rangeRing(b.x,b.y,C.WELL_R,'rgba(110,170,235,.8)',2.5);else if(b.k==='market')rangeRing(b.x,b.y,C.BAZAAR_R,'rgba(235,180,70,.8)',2.5)}
+  for(const b of near)if(b.k==='well')rangeRing(b.x,b.y,C.WELL_R,'rgba(110,170,235,.8)',2.5);else if(b.k==='market')rangeRing(b.x,b.y,C.BAZAAR_R,'rgba(235,180,70,.8)',2.5);else if(b.k==='taxoffice')rangeRing(b.x,b.y,C.TAX_R,'rgba(192,143,230,.85)',2.5)}
 // what the Build menu says about the spot you stand on
 function spotNotes(h){const own=S.builds.filter(b=>b.town===h.town&&b.hp!==0),d=k=>own.filter(b=>b.k===k).reduce((m,b)=>Math.min(m,Math.hypot(b.x-h.x,b.y-h.y)),1e9);
   const water=d('well')<=C.WELL_R,food=d('market')<=C.BAZAAR_R,home=Math.min(d('house'),(t=>t?dist(t,h):1e9)(nearestOwn(h.town,h.x,h.y)));
@@ -107,33 +107,91 @@ function payMat(h,q){if(!q||!q.mat)return;const t=firstTown(h.town)||nearestOwn(
 // a reason that holds wherever you stand (gold, materials, a build under way), as opposed to one about the spot;
 // matched on the message's start, since spot reasons can name materials too ("beside a stone outcrop")
 const whyNotSpot=w=>!!w&&/^(Need \d+ more |Finish your current build|Only town heroes)/.test(w);
-function placeSpot(h){return townView?{x:townView.x,y:townView.y}:{x:h.x,y:h.y}}
-function canBuildAt(h,k,x,y){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k)}finally{h.x=hx;h.y=hy}}
+const housingTile=p=>({x:(Math.floor(p.x/BUILD_TILE)+.5)*BUILD_TILE,y:(Math.floor(p.y/BUILD_TILE)+.5)*BUILD_TILE});
+function placeSpot(h,k=h.placing){const p=townView||h;return k==='house'&&h.placing==='house'?housingTile(p):buildSite(k,p)}
+function canBuildAt(h,k,x,y,planOnly=false){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k,undefined,planOnly)}finally{h.x=hx;h.y=hy}}
 function startPlacing(h,k){if(!h||h.dead)return;h.placing=k;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
+  if(k==='house'){
+    h.zoneStart=null;if(!townView){toggleTownView();if(townView){townView.x=h.x;townView.y=h.y}}
+    toast('Housing zone: choose two corners. '+(device==='touch'?'Tap a spot to aim, then tap the action button.':'Pan to a tile and press '+(device==='pad'?'X':'L')+'.'));return
+  }
   toast(bName({k})+': '+(townView?'pan the view':'walk')+' to a green spot and '+(device==='touch'?'tap Place; Cancel stops.':'press '+(device==='pad'?'X':'L')+' to build; '+(device==='pad'?'B':'K')+' cancels.'))}
-function cancelPlacing(h,quiet){if(!h||!h.placing)return;h.placing=null;placeGrid=null;if(!quiet)toast('Building cancelled.')}
-function confirmPlacing(h){const k=h.placing;if(!k)return false;const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y);if(why){sayTo(h,why);sfx('warn',true);return true}
+function cancelPlacing(h,quiet){if(!h||!h.placing)return;h.placing=null;h.zoneStart=null;placeGrid=null;if(!quiet)toast('Building cancelled.')}
+function housingTiles(a,b){const tiles=[];for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x+=BUILD_TILE)
+  for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y+=BUILD_TILE)tiles.push({x,y});return tiles}
+function housingWhy(h,p){
+  if(h.housingQueue?.some(q=>q.x===p.x&&q.y===p.y)||h.order?.zone&&h.order.x===p.x&&h.order.y===p.y)return'This tile is already marked for housing';
+  if(inSolid(p.x,p.y,30)||S.land?.wet[landCell(p.x,p.y)]===2)return'Housing needs open ground';
+  return canBuildAt(h,'house',p.x,p.y,true)
+}
+function confirmHousing(h,p){
+  if(!h.zoneStart){const why=housingWhy(h,p);if(why){sayTo(h,why);return true}h.zoneStart=p;toast('Choose the opposite corner, then confirm the housing zone.');return true}
+  const tiles=housingTiles(h.zoneStart,p).filter(q=>!housingWhy(h,q)).sort((a,b)=>distSq(a,h)-distSq(b,h));
+  if(!tiles.length){sayTo(h,'No open housing tiles in that zone');return true}
+  (h.housingQueue??=[]).push(...tiles);cancelPlacing(h,true);
+  toast('Housing zoned for '+tiles.length+' '+(tiles.length===1?'house':'houses')+'. Your hero builds them as you can afford them.');return true
+}
+function confirmPlacing(h){const k=h.placing;if(!k)return false;const p=placeSpot(h);if(k==='house')return confirmHousing(h,p);
+  const why=canBuildAt(h,k,p.x,p.y);if(why){sayTo(h,why);sfx('warn',true);return true}
   if(build(h,k)){h.placing=null;placeGrid=null}return true}
-const placeReach=k=>k==='well'?C.WELL_R:k==='market'?C.BAZAAR_R:C.JOBS[k]?C.NEAR_R:0;
+const placeReach=k=>k==='well'?C.WELL_R:k==='market'?C.BAZAAR_R:k==='taxoffice'?C.TAX_R:C.JOBS[k]?C.NEAR_R:0;
 // the overlay: cells of 80 paces over the settlement, each tested with canBuild at its centre. The cells are laid out once
 // per building kind and settlement, then re-tested 60 a frame in turn, so a phone never pays for the whole grid at once
 // (a grown town has several hundred cells; testing them all took 7 ms on a desktop, measured 2026-12-01)
 let placeGrid=null;
 function placeCells(h,k){const p=placeSpot(h),t=nearestOwn(h.town,p.x,p.y);if(!t)return[];
-  if(!placeGrid||placeGrid.k!==k||placeGrid.t!==t||Math.abs(placeGrid.R-Math.min(1800,ringR(t)))>40){const R=Math.min(1800,ringR(t)),c=80,cells=[];
-    for(let x=t.x-R;x<=t.x+R;x+=c)for(let y=t.y-R;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;cells.push({x,y,ok:null})}
+  if(!placeGrid||placeGrid.k!==k||placeGrid.t!==t||Math.abs(placeGrid.R-Math.min(1800,ringR(t)))>40){const R=Math.min(1800,ringR(t)),c=BUILD_TILE,cells=[],first=housingTile({x:t.x-R,y:t.y-R});
+    for(let x=first.x;x<=t.x+R;x+=c)for(let y=first.y;y<=t.y+R;y+=c){if(Math.hypot(x-t.x,y-t.y)>R||!withinLimits(t,x,y))continue;cells.push({x,y,ok:null})}
     placeGrid={k,t,R,cells,i:0}}
-  const G=placeGrid;for(let n=0;n<60&&G.cells.length;n++){const q=G.cells[G.i];const why=canBuildAt(h,k,q.x,q.y);q.ok=!why||whyNotSpot(why);G.i=(G.i+1)%G.cells.length}
+  const G=placeGrid;for(let n=0;n<60&&G.cells.length;n++){const q=G.cells[G.i];const why=k==='house'?housingWhy(h,housingTile(q)):canBuildAt(h,k,q.x,q.y,true);q.ok=!why||whyNotSpot(why);G.i=(G.i+1)%G.cells.length}
   return G.cells.filter(q=>q.ok!=null)}
-function placeOverlay(p3){const h=S&&S.you;if(!h||!h.placing||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;const k=h.placing,c=40;
+function drawPlacementTile(p3,p,fill,stroke,width=1){
+  const {left,right,top,bottom}=buildBounds('house',p),a=p3(left,top,4),b=p3(right,top,4),c=p3(right,bottom,4),d=p3(left,bottom,4);
+  if(!a||!b||!c||!d)return;
+  ctx.fillStyle=fill;ctx.strokeStyle=stroke;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(c.x,c.y);ctx.lineTo(d.x,d.y);ctx.closePath();ctx.fill();ctx.stroke()
+}
+function drawFootprint(p3,k,p,fill,stroke){const {left,right,top,bottom}=buildBounds(k,p),half=BUILD_TILE/2;
+  for(let x=left+half;x<right;x+=BUILD_TILE)for(let y=top+half;y<bottom;y+=BUILD_TILE)drawPlacementTile(p3,{x,y},fill,stroke,2)
+}
+function drawServiceCoverage(p3,h,service){
+  const providers=serviceProviders(h.town,service),styles={
+    ready:['rgba(92,222,147,.35)','#9af2bb','✓'],
+    waiting:['rgba(241,175,63,.42)','#ffd58b','!'],
+    blocked:['rgba(235,83,78,.45)','#ffada8','×']
+  };
+  for(const b of S.builds){
+    if(b.k!=='house'||b.hp===0||b.town!==h.town||!b.occ||distSq(b,townView)>3300**2)continue;
+    const point=p3(b.x,b.y,80);if(!point)continue;
+    const [fill,stroke,mark]=styles[houseService(b,service,providers).status];
+    drawPlacementTile(p3,b,fill,stroke,2);lbl(mark,point.x,point.y,16,stroke)
+  }
+}
+function placeOverlay(p3){const h=S&&S.you;if(!h||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;
+  if(townView){
+    if(townView.service&&!h.placing)drawServiceCoverage(p3,h,townView.service);
+    for(const p of h.housingQueue||[])drawPlacementTile(p3,p,'rgba(250,206,110,.22)','rgba(255,222,152,.76)');
+    const pending=h.order||(h.job?.kind==='ground'?h.job:null);
+    if(pending)drawFootprint(p3,pending.k,pending,'rgba(250,206,110,.3)','rgba(255,222,152,.95)')
+  }
+  if(!h.placing)return;const k=h.placing,c=40;
   for(const q of placeCells(h,k)){const a=p3(q.x-c,q.y-c,2),b=p3(q.x+c,q.y-c,2),d=p3(q.x+c,q.y+c,2),e=p3(q.x-c,q.y+c,2);if(!a||!b||!d||!e)continue;
     ctx.fillStyle=q.ok?'rgba(110,255,150,.30)':'rgba(255,70,60,.34)';ctx.strokeStyle=q.ok?'rgba(200,255,210,.35)':'rgba(255,170,160,.4)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineTo(d.x,d.y);ctx.lineTo(e.x,e.y);ctx.closePath();ctx.fill();ctx.stroke()}
-  const p=placeSpot(h),why=canBuildAt(h,k,p.x,p.y),col=why?'rgba(235,90,80,.95)':'rgba(120,230,130,.95)';rangeRing(p.x,p.y,34,col,3,p3);rangeRing(p.x,p.y,40,col,1.5,p3);
-  const r=placeReach(k);if(r)rangeRing(p.x,p.y,r,k==='well'?'rgba(110,170,235,.85)':k==='market'?'rgba(235,180,70,.85)':'rgba(235,235,225,.5)',2,p3);
-  const q=p3(p.x,p.y,40);if(q){ctx.font=(12*UI)+'px sans-serif';ctx.textAlign='center';ctx.fillStyle=col;ctx.fillText(bName({k})+(why?': '+why:': build here'),q.x,q.y-10*UI)}}
+  const p=placeSpot(h),why=k==='house'?housingWhy(h,p):canBuildAt(h,k,p.x,p.y),col=why?'rgba(235,90,80,.95)':'rgba(120,230,130,.95)';
+  if(k==='house'){
+    for(const tile of housingTiles(h.zoneStart||p,p)){const blocked=housingWhy(h,tile);
+      drawPlacementTile(p3,tile,blocked?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',blocked?'rgba(255,140,125,.95)':'rgba(175,255,200,.95)',2)}
+  }else drawFootprint(p3,k,p,why?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',col);
+  const r=placeReach(k);if(r)rangeRing(p.x,p.y,r,k==='well'?'rgba(110,170,235,.85)':k==='market'?'rgba(235,180,70,.85)':k==='taxoffice'?'rgba(192,143,230,.85)':'rgba(235,235,225,.5)',2,p3);
+  const q=p3(p.x,p.y,40);if(q){
+    const label=(k==='house'?'Housing zone':bName({k}))+(why?': '+why:k==='house'?(h.zoneStart?': confirm area':': first corner'):': build here');
+    ctx.save();ctx.font='bold '+(12*UI)+'px sans-serif';ctx.textAlign='center';ctx.lineJoin='round';ctx.lineWidth=3;
+    ctx.strokeStyle='rgba(20,24,28,.94)';ctx.strokeText(label,q.x,q.y-10*UI);ctx.fillStyle=col;ctx.fillText(label,q.x,q.y-10*UI);ctx.restore()
+  }}
 function wirePlacing(){
-  {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(h&&h===S.you&&h.placing&&!h.job&&c))return c;const p=placeSpot(h),why=canBuildAt(h,h.placing,p.x,p.y);
+  {const hc0=humanCtx;humanCtx=function(h){const c=hc0.apply(this,arguments);if(!(h&&h===S.you&&h.placing&&c))return c;const p=placeSpot(h);
+    if(h.placing==='house')return{...c,X:{l:h.zoneStart?'Zone housing':'Set corner',why:h.zoneStart?null:housingWhy(h,p),sub:h.zoneStart?'Mark the rectangle':'Choose the first tile'},B:{l:'Cancel',why:null,sub:'Stop zoning'}};
+    if(h.job)return c;const why=canBuildAt(h,h.placing,p.x,p.y);
     return{...c,X:{l:'Place '+bName({k:h.placing}),why,sub:'Build here'},B:{l:'Cancel',why:null,sub:'Stop placing'}}}}
-  {const ha0=humanAct;humanAct=function(h,slot){if(h&&h===S.you&&h.placing&&!h.job){if(slot==='X')return confirmPlacing(h);if(slot==='B'){cancelPlacing(h);return true}}return ha0.apply(this,arguments)}}
+  {const ha0=humanAct;humanAct=function(h,slot){if(h&&h===S.you&&h.placing&&(!h.job||h.placing==='house')){if(slot==='X')return confirmPlacing(h);if(slot==='B'){cancelPlacing(h);return true}}return ha0.apply(this,arguments)}}
   {const r0=ringsShown;ringsShown=function(){return r0()||!!(S&&S.you&&S.you.placing)}}
   {const e0=econRings;econRings=function(){e0.apply(this,arguments);try{placeOverlay(typeof p3==='function'?p3:null)}catch(e){}}}}

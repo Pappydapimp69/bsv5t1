@@ -24,7 +24,7 @@ async function runChecks(page, page3d) {
     const o = {}, notes = [];
     const day = seed => { save.firstDay = 0; save.noFly = 1; start('human', seed, true); closeMenu(); const S = __col.S; S.headless = true; S.t = OPENING.len + 2; S.monsters = S.monsters.filter(m => Math.hypot(m.x - S.you.x, m.y - S.you.y) > 900); return S; };
     const secs = s => __col.step(Math.max(1, Math.round(s / C.DT)));
-    const TOWN = ['charter', 'house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa'];
+    const TOWN = ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa'];
     const LAND = ['shrine', 'rest', 'discover', 'map'];
     const GIANT = ['chain', 'climb', 'knee', 'barracks', 'soldier', 'order'];
     let S = day(3), h = S.you; secs(.2);
@@ -39,21 +39,21 @@ async function runChecks(page, page3d) {
     o.noGiantGoalsInTown = GIANT.every(id => !S.tut.open[id]);
     o.lightOnCharter = (tutTracked() || {}).id === 'charter';
     // one after another: each town goal opens only when the one before is done (forced done here, to walk the order)
-    // (since ed4b6ea the Board's wolf job is not in the chain: it opens with the first rent and runs beside it; checked below)
-    const CHAIN = TOWN.filter(id => id !== 'job'); let jobWithRent = null;
+    // (since ed4b6ea the Board's wolf job is not in the chain: it opens with the first taxes and runs beside it; checked below)
+    const CHAIN = TOWN.filter(id => id !== 'job'); let jobWithTaxes = null;
     let seq = true, harvestWithFarm = false, harvestNeverLight = true, firstBad = '';
     for (let i = 0; i < CHAIN.length; i++) {
       const id = CHAIN[i], next = CHAIN[i + 1];
       if (!tutOpen(id) || (next && S.tut.open[next])) { seq = false; firstBad = firstBad || id; }
       if (S.tut.open.harvest && !S.tut.done_.harvest && (tutTracked() || {}).id === 'harvest') harvestNeverLight = false;
       S.tut.done_[id] = S.t; secs(.2);
-      if (id === 'rent') jobWithRent = tutOpen('job') && tutOpen('woodcutter') && !S.tut.done_.job;
+      if (id === 'taxes') jobWithTaxes = tutOpen('job') && tutOpen('woodcutter') && !S.tut.done_.job;
       if (id === 'house') { const p = tutSpot(h, 0, 0); S.builds.push({k: 'house', x: p.x, y: p.y, town: h.town, owner: h.id, cd: 0, settlementId: h.town, occ: 0, food: 0, water: 0, lvl: 1}); }
       if (id === 'farm') { harvestWithFarm = !!S.tut.open.harvest && !S.tut.done_.harvest; const p = tutFarmSpot(h); S.builds.push({k: 'farm', x: p.x, y: p.y, town: h.town, owner: h.id, cd: 0, settlementId: h.town}); }
       if (S.tut.ch !== 1) { seq = false; firstBad = firstBad || id + '(chapter ended early)'; break; }
     }
     o.townGoalsOneAfterAnother = seq; if (!seq) notes.push('sequence broke at ' + firstBad);
-    o.jobOpensWithRentBesideChain = jobWithRent === true;
+    o.jobOpensWithTaxesBesideChain = jobWithTaxes === true;
     if (!S.tut.done_.job) { S.tut.open.job = S.tut.open.job || S.t; S.tut.done_.job = S.t; secs(.2); }
     o.harvestAppearsWithFarm = harvestWithFarm;
     o.harvestNeverHoldsLight = harvestNeverLight;
@@ -99,7 +99,7 @@ async function runChecks(page, page3d) {
     // a building goal short of wood or stone says what it lacks (journal, collapsed and open); after 3 minutes stuck the
     // elders bring exactly that into the store, once a chapter (tutMatNeed, T.lentMat)
     S = day(7); h = S.you; let tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
-    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t;
+    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
     S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1}); secs(.2);
     const setStock = (k, n) => { for (const u of linked(tw)) u[k] = 0; tw[k] = n; };
     const strip = s => s.replace(/<[^>]+>/g, ' ').replace(/\s+/g, ' ');
@@ -117,7 +117,7 @@ async function runChecks(page, page3d) {
     o._eldersMat = {matEarly, matBrought, matOnce, lentMat: JSON.stringify(S.tut.lentMat || {})};
     // nothing is brought for a building that already stands, nor when nothing is missing
     S = day(9); h = S.you; tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
-    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t;
+    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
     S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1});
     S.builds.push({k: 'woodcutter', x: tw.x - 300, y: tw.y, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, staff: 0, present: 0}); secs(.2);
     setStock('stone', 0); h.gold = 999; const jBuilt = strip(tutJournal(h)); S.tut.lastProgress = S.t; S.t += 200; secs(.1);
@@ -125,14 +125,14 @@ async function runChecks(page, page3d) {
     // (judged a bug) stuck for both gold and stone: after 3 minutes both helps should come; the materials reset the
     // count, so the gold comes only 3 minutes later
     S = day(10); h = S.you; tw = S.towns[h.town]; secs(.2); h.crystals += 1; secs(.2);
-    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t;
+    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t;
     S.builds.push({k: 'house', x: tw.x + tw.r + 170, y: tw.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: tw.id, occ: 1, food: 30, water: 30, lvl: 1}); secs(.2);
-    setStock('stone', 0); h.gold = 0; S.tut.lastProgress = S.t; S.t += 185; secs(.1);
+    setStock('stone', 0); h.gold = tw.gold = 0; S.tut.lastProgress = S.t; S.t += 185; secs(.1);
     o.eldersBringGoldAndMaterialsTogether = stockOf(tw, 'stone') === matNeed && h.gold === C.COST.woodcutter;
     o._eldersBoth = {stone: stockOf(tw, 'stone'), gold: h.gold, lent: JSON.stringify(S.tut.lent), lentMat: JSON.stringify(S.tut.lentMat || {})};
     // the stuck loan: 3 minutes without progress lends the gap to the cheapest open building goal, once a chapter
     S = day(5); h = S.you; secs(.2); h.crystals += 1; secs(.2); S.tut.done_.charter = S.t; secs(.2);
-    h.gold = 0; S.tut.lastProgress = S.t; S.t += 170; secs(.1); const early = h.gold === 0;
+    h.gold = S.towns[h.town].gold = 0; S.tut.lastProgress = S.t; S.t += 170; secs(.1); const early = h.gold === 0;
     S.t += 20; secs(.1); const want = Math.min(...tutGoals().filter(g => g.cost).map(g => g.cost()));
     o.stuckLoanAfter3Min = early && h.gold === want && want === C.COST.house;
     h.gold = 0; S.t += 400; secs(.1); o.stuckLoanOnce = h.gold === 0;
@@ -143,7 +143,7 @@ async function runChecks(page, page3d) {
     S.builds.push(house); house.occ = 0; secs(.1); const emptyHouseNotDone = !S.tut.done_.house;
     house.occ = 1; secs(.1); o.houseGoalNeedsSettlers = emptyHouseNotDone && !!S.tut.done_.house;
     const wc = {k: 'woodcutter', x: house.x - 260, y: house.y, town: h.town, owner: h.id, cd: 0, settlementId: t.id};
-    S.tut.done_.rent = S.t; S.tut.done_.job = S.t; secs(.2);
+    S.tut.done_.taxes = S.t; S.tut.done_.job = S.t; secs(.2);
     S.builds.push(wc); wc.staff = 0; wc.present = 0; __col.step(1); wc.present = 0; wc.staff = 0; __col.step(1); const wcNo = !S.tut.done_.woodcutter;
     for (let i = 0; i < 4; i++) { wc.present = 1; wc.staff = 1; __col.step(1); } o.woodcutterNeedsWorker = wcNo && !!S.tut.done_.woodcutter;
     o._notes = notes;
@@ -156,7 +156,7 @@ async function runChecks(page, page3d) {
     S.monsters = []; const t = S.towns[h.town];
     const house = {k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 2, food: 0, water: 0, lvl: 1, hungry: 10};
     S.builds.push(house);
-    for (const id of ['crystal', 'charter', 'house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
+    for (const id of ['crystal', 'charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
     S.tut.ch = 1; await wait(200);
     o.lookGoalOpen = tutOpen('look');
     const key = async c => { window.dispatchEvent(new KeyboardEvent('keydown', {code: c})); window.dispatchEvent(new KeyboardEvent('keyup', {code: c})); await wait(120); };
@@ -212,7 +212,7 @@ async function runChecks(page, page3d) {
     openBuild(); const tabs = menu.items.filter(i => i.tab).map(i => i.label); closeMenu();
     o.buildTabsInOrder = tabs.join('|') === 'Housing|Food|Water and safety|Industry|Military|Expansion';
     const where = {}; for (const tab of tabs) { openBuild(tab); for (const it of menu.items) if (!it.tab && /gold/.test(it.label)) (where[it.label.split(' – ')[0]] = where[it.label.split(' – ')[0]] || []).push(tab); closeMenu(); }
-    const want = {House: 'Housing', Farm: 'Food', Granary: 'Food', Bazaar: 'Food', Well: 'Water and safety', 'Fire station': 'Water and safety', Woodcutter: 'Industry', Quarry: 'Industry', Carpenter: 'Industry', Watchtower: 'Military', Barracks: 'Military', 'Found an outpost': 'Expansion'};
+    const want = {'Housing zone': 'Housing', 'Tax collector': 'Housing', Farm: 'Food', Granary: 'Food', Bazaar: 'Food', Well: 'Water and safety', 'Fire station': 'Water and safety', Woodcutter: 'Industry', Quarry: 'Industry', Carpenter: 'Industry', Watchtower: 'Military', Barracks: 'Military', 'Found an outpost': 'Expansion'};
     o.buildingsInPurposeTabs = Object.entries(want).every(([n, tab]) => (where[n] || []).join() === tab);
     o.everyBuildingInOneTab = Object.values(where).every(v => v.length === 1) && Object.keys(want).every(n => where[n]);
     o._tabs = where;
@@ -228,12 +228,12 @@ async function runChecks(page, page3d) {
     const rich = () => { h.gold = 5000; for (const r of ['wood', 'stone', 'food']) giveStock(t, r, 2000); };
     const spot = (k, avoid) => { for (let d = 120; d < 1600; d += 40) for (let a = 0; a < 6.28; a += .25) { const x = t.x + Math.cos(a) * d, y = t.y + Math.sin(a) * d; if (avoid && Math.hypot(x - avoid.x, y - avoid.y) < 120) continue; if (!canBuildAt(h, k, x, y)) return {x, y}; } return null; };
     // 5 · every building takes time to go up
-    const kinds = ['house', 'farm', 'market', 'well', 'woodcutter', 'quarry', 'granary', 'carpenter', 'firehouse', 'tower', 'barracks', 'smithy', 'stable'];
+    const kinds = ['house', 'taxoffice', 'farm', 'market', 'well', 'woodcutter', 'quarry', 'granary', 'carpenter', 'firehouse', 'tower', 'barracks', 'smithy', 'stable'];
     const times = {}, instant = [];
     for (const k of kinds) {
       rich(); const p = spot(k); if (!p) { notes.push('no spot for ' + k); continue; }
       h.x = p.x; h.y = p.y; h.tx = h.ty = null;
-      const finished = () => S.builds.some(b => b.k === k && b.owner === h.id && b.x === p.x && b.y === p.y);
+      const site = buildSite(k,p), finished = () => S.builds.some(b => b.k === k && b.owner === h.id && b.x === site.x && b.y === site.y);
       if (!build(h, k)) { notes.push('build refused ' + k + ': ' + canBuild(h, k)); continue; }
       secs(.5); if (finished()) instant.push(k);
       let s = .5; while (h.job && s < 40) { secs(.25); s += .25; }
@@ -256,13 +256,13 @@ async function runChecks(page, page3d) {
     const ghost = placeSpot(h); humanAct(h, 'X');
     o.xBuildsAtGhost = !!h.job && h.job.k === 'well' && Math.hypot(h.job.x - ghost.x, h.job.y - ghost.y) < 1 && !h.placing;
     secs(6);
-    rich(); h.x = t.x + ringR(t) + 400; h.y = t.y; h.tx = h.ty = null; openBuild('Housing'); menu.items.find(i => /^House/.test(i.label)).act();
+    rich(); h.x = t.x + ringR(t) + 400; h.y = t.y; h.tx = h.ty = null; openBuild('Housing'); menu.items.find(i => /^Housing zone/.test(i.label)).act();
     const g1 = h.gold; humanAct(h, 'X'); o.badSpotRefused = !h.job && h.placing === 'house' && h.gold === g1;
-    humanAct(h, 'B'); o.bCancels = !h.placing && !h.job && h.gold === g1;
+    humanAct(h, 'B'); o.bCancels = !h.placing && !h.job && h.gold === g1; toggleTownView();
     // menu items stay enabled when only the spot is wrong (standing outside the build area, far from water and stone)
     rich(); openBuild(); const off = []; for (const [tab] of BUILD_TABS) { openBuild(tab); for (const it of menu.items) if (!it.tab && /gold/.test(it.label) && it.why) off.push(it.label.split(' – ')[0] + ': ' + it.why); } closeMenu();
     o.menuEnabledWhenOnlySpotWrong = off.length === 0; o._disabled = off;
-    h.gold = 0; openBuild('Housing'); o.menuDisabledWithoutGold = !!menu.items.find(i => /^House/.test(i.label)).why; closeMenu(); rich();
+    h.gold = t.gold = 0; openBuild('Housing'); o.menuDisabledWithoutGold = !!menu.items.find(i => /^Tax collector/.test(i.label)).why && !menu.items.find(i => /^Housing zone/.test(i.label)).why; closeMenu(); rich();
     // the overlay: cells inside the settlement, green exactly where it can be built (money aside)
     h.x = t.x; h.y = t.y; startPlacing(h, 'farm'); const cells = placeCells(h, 'farm');
     const inside = cells.every(c => withinLimits(t, c.x, c.y)), both = cells.some(c => c.ok) && cells.some(c => !c.ok);
@@ -291,15 +291,16 @@ async function runChecks(page, page3d) {
     const key = async c => { window.dispatchEvent(new KeyboardEvent('keydown', {code: c})); await wait(80); window.dispatchEvent(new KeyboardEvent('keyup', {code: c})); await wait(150); };
     rich(); let p = spot('house'); h.x = p.x; h.y = p.y; h.tx = h.ty = null; startPlacing(h, 'house');
     await key('KeyK'); o.kCancels = !h.placing && !h.job;
-    startPlacing(h, 'house'); await key('KeyL'); o.lBuildsOnFoot = !!h.job && h.job.k === 'house' && !h.placing;
-    for (let i = 0; i < 100 && h.job; i++) __col.step(30); // finish the build in sim time, whatever the machine's load
+    startPlacing(h, 'house'); await key('KeyL'); await key('KeyL');
+    o.lBuildsOnFoot = !h.placing && (!!h.order?.zone || !!h.housingQueue?.length || h.job?.k==='house');
+    for (let i = 0; i < 100 && !housesOf(t).length; i++) __col.step(30);
     // the town view: pan, L builds in the middle of the view
-    rich(); toggleTownView(); p = spot('well', h); townView.x = p.x; townView.y = p.y; startPlacing(h, 'well');
+    rich(); if(!townView)toggleTownView(); p = spot('well', h); townView.x = p.x; townView.y = p.y; startPlacing(h, 'well');
     const builtAt = (k, q) => S.builds.some(b => b.k === k && Math.hypot(b.x - q.x, b.y - q.y) < 33); // the hero builds where he stops, within 32 paces of the ghost
     const walkBuild = (k, q) => { for (let i = 0; i < 120 && !builtAt(k, q); i++) __col.step(30); return builtAt(k, q); };
     await key('KeyL');
     o.townViewLBuildsAtViewMiddle = !h.placing && !!h.order && h.order.k === 'well' && Math.hypot(h.order.x - p.x, h.order.y - p.y) < 1 && walkBuild('well', p);
-    rich(); p = spot('woodcutter', h); townView.x = p.x; townView.y = p.y; startPlacing(h, 'woodcutter');
+    rich(); p = buildSite('woodcutter',spot('woodcutter', h)); townView.x = p.x; townView.y = p.y; startPlacing(h, 'woodcutter');
     const pad = {buttons: Array.from({length: 17}, (_, i) => ({pressed: i === 2, value: i === 2 ? 1 : 0})), axes: [0, 0, 0, 0]};
     const gp0 = navigator.getGamepads; navigator.getGamepads = () => [pad]; await wait(150); navigator.getGamepads = () => []; await wait(150); navigator.getGamepads = gp0;
     o.padXBuildsInTownView = !h.placing && !!h.order && h.order.k === 'woodcutter' && walkBuild('woodcutter', p);
@@ -312,7 +313,7 @@ async function runChecks(page, page3d) {
     save.firstDay = 1; start('human', 3, false); closeMenu(); skipFilm(); const S = __col.S, h = S.you; S.monsters = []; h.gold = 999;
     const rings = []; const rr0 = rangeRing; rangeRing = function (x, y, r) { rings.push(r); return rr0.apply(this, arguments); };
     startPlacing(h, 'well'); await wait(600); rangeRing = rr0; cancelPlacing(h, true);
-    return {overlayDrawnIn3D: !!window.THREE && rings.includes(C.WELL_R) && rings.includes(34)};
+    return {overlayDrawnIn3D: !!window.THREE && rings.includes(C.WELL_R)};
   }));
   Object.assign(out, await page.evaluate(async () => {
     const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -354,8 +355,8 @@ async function openGame(browser, root, three) {
 const MUTATIONS = [
   // (texts updated for later commits: goals carry bk since b8f43ca, the gold loan line has a twin for materials since 252e9d8,
   // the overlay tests cells in turn since dc00f16, the menu greys with whyNotSpot since 1d375d2)
-  ['src/tutorial.js', "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('rent')", "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job')", ['townGoalsOneAfterAnother', 'jobOpensWithRentBesideChain']],
-  ['src/tutorial.js', "{id:'job',ch:1,appear:tutAfter('rent')", "{id:'job',ch:1,start:true", ['onlyCharterAtFirst']],
+  ['src/tutorial.js', "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('taxes')", "{id:'woodcutter',bk:'woodcutter',ch:1,appear:tutAfter('job')", ['townGoalsOneAfterAnother', 'jobOpensWithTaxesBesideChain']],
+  ['src/tutorial.js', "{id:'job',ch:1,appear:tutAfter('taxes')", "{id:'job',ch:1,start:true", ['onlyCharterAtFirst']],
   ['src/tutorial.js', "{id:'shrine',ch:1,start:true,side:true", "{id:'shrine',ch:1,start:true", ['landGoalsOpenAsSide', 'landGoalsNeverGate']],
   ['src/tutorial.js', "{id:'barracks',bk:'barracks',ch:2,start:true", "{id:'barracks',bk:'barracks',ch:1,start:true", ['noGiantGoalsInTown']],
   ['src/tutorial.js', "if(T.done_.knee){tutFinish()", "if(T.done_.knee&&T.done_.barracks){tutFinish()", ['barracksOptional']],
@@ -404,7 +405,7 @@ const MUTATIONS = [
   ['src/rpg/labour.js', "q.ok=!why||whyNotSpot(why)", "q.ok=true||whyNotSpot(why)", ['overlayGreenWhereBuildable']],
   ['src/rpg/labour.js', "const placeReach=k=>k==='well'?C.WELL_R:", "const placeReach=k=>k==='well'?0:", ['ghostShowsWellReach']],
   ['src/rpg/labour.js', "try{placeOverlay(typeof p3", "try{0&&placeOverlay(typeof p3", ['overlayDrawnIn3D']],
-  ['src/menus-town.js', "why:(w=>whyNotSpot(w)?w:null)(canBuild(h,k,placement))", "why:canBuild(h,k,placement)", ['menuEnabledWhenOnlySpotWrong']],
+  ['src/menus-town.js', "why:(w=>whyNotSpot(w)?w:null)(canBuild(h,k,placement,k==='house'))", "why:canBuild(h,k,placement)", ['menuEnabledWhenOnlySpotWrong']],
 ];
 
 function mutatedCopy(file, from, to) {

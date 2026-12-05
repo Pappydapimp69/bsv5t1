@@ -94,18 +94,26 @@ function stepTownRoads(){
   }
 }
 function layTownRoad(t,to){
-  const {N,CS}=LAND,{h,road,wet}=S.land,goal=landCell(to.x,to.y);
-  const open=(x,y)=>!inSolid(x,y,20);
-  const path=landSearch(N,(a,b,len)=>{
-    const x=b%N*CS,y=Math.floor(b/N)*CS;
-    if(wet[b]===2||!open(x,y)||!open((a%N*CS+x)/2,(Math.floor(a/N)*CS+y)/2))return Infinity;
-    return (len*CS+Math.abs(h[a]-h[b])*7+(wet[b]?260:0))*(road[b]?.33:1)
-  },[landCell(t.x,t.y)],b=>b===goal);
-  if(!path)return false;
-  S.links.push([t.id,to.id]);for(const cell of path)road[cell]=1;
-  const line=landLine(path);
-  line.w=.5;(S.roads=S.roads||[]).push(line);groundSeed=-1;chron('Foragers of '+t.name+' laid a road to '+to.name+'; the two now share one crystal store.');
-  if(S.you&&S.role==='human'&&S.you.town===t.i)toast('Foragers laid a road from '+t.name+' to '+to.name+': they now share one crystal store.');return true}
+  const {N,CS}=LAND,{road,wet}=S.land,point=k=>({x:k%N*CS,y:Math.floor(k/N)*CS});
+  const sample=(a,b,visit)=>{const n=Math.max(1,Math.ceil(dist(a,b)/(CS/3)));
+    for(let i=0;i<=n;i++){const x=a.x+(b.x-a.x)*i/n,y=a.y+(b.y-a.y)*i/n;if(visit(x,y,landCell(x,y))===false)return false}
+    return true};
+  const clear=(a,b)=>sample(a,b,(x,y,c)=>wet[c]!==2&&!inSolid(x,y,20));
+  const from={x:t.x,y:t.y},dest={x:to.x,y:to.y},line=[from];
+  if(!clear(from,dest)){
+    const goal=landCell(to.x,to.y),path=landSearch(N,(a,b,len)=>clear(point(a),point(b))?len+(wet[b]?.4:0):Infinity,
+      [landCell(t.x,t.y)],b=>b===goal);
+    if(!path)return false;
+    const points=path.map(point);points.push(dest);
+    for(let i=0;i<points.length;){
+      let j=points.length-1;while(j>=i&&!clear(line.at(-1),points[j]))j--;
+      if(j<i)return false;line.push(points[j]);i=j+1
+    }
+  }else line.push(dest);
+  S.links.push([t.id,to.id]);
+  for(let i=1;i<line.length;i++)sample(line[i-1],line[i],(_x,_y,c)=>{road[c]=1});
+  line.w=.72;S.roads.push(line);groundSeed=-1;chron(t.name+' linked to '+to.name+' by road. They now share materials and crystals.');
+  if(S.you&&S.role==='human'&&S.you.town===t.i)toast('Road opened from '+t.name+' to '+to.name+'.');return true}
 function botFolkShop(h){const t=townAt(h);if(!t||wallsDown(t))return;
   if(isForager(h)&&foragerHome(h)===t){unloadPack(h,t);
     if(!folkRaiseTown(h,t)&&rnd()<.4)folkBuildHouse(h,t)}

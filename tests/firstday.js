@@ -31,11 +31,11 @@ const {chromium} = require('playwright');
       // the land goals never gate the chapter; every town goal is needed
       for (const id of ['talent', 'dodge', 'rest', 'shrine', 'discover', 'map', 'horse']) { S.tut.open[id] = S.t; S.tut.done_[id] = S.t; }
       tick(2); out.townNeeded = S.tut.ch === 1;
-      const TOWN = ['charter', 'house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest'];
+      const TOWN = ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest'];
       // goals appear in context: the next town goal only once the one before is done
-      out.houseWaitsForCharter = !tutOpen('house'); S.tut.done_.charter = S.t; tick(2); out.houseAfterCharter = tutOpen('house') && !tutOpen('rent');
+      out.houseWaitsForCharter = !tutOpen('house'); S.tut.done_.charter = S.t; tick(2); out.houseAfterCharter = tutOpen('house') && !tutOpen('taxes');
       // the stuck loan: none before 180 s without progress, then once, for the cheapest building goal's gap (the house)
-      h.gold = 0; S.tut.lastProgress = S.t; S.t += 170; tick(); const early = h.gold === 0;
+      h.gold = S.towns[h.town].gold = 0; S.tut.lastProgress = S.t; S.t += 170; tick(); const early = h.gold === 0;
       S.t += 20; tick(); const lent = h.gold === C.COST.house;
       h.gold = 0; S.t += 400; tick(); out.stuckLoan = early && lent && h.gold === 0;
       for (const id of TOWN) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
@@ -71,7 +71,7 @@ const {chromium} = require('playwright');
         const sr0 = startRaid; startRaid = function (t, msg) { if (tutChapter() < 2 && t && t.i === h.town) raidsEarly.push(Math.round(S.t) + ' ' + String(msg).slice(0, 40)); return sr0.apply(this, arguments); };
         const menuPick = re => { const it = menu && menu.items.find(i => re.test(i.label) && !i.why); if (it) it.act(); closeMenu(); return !!it; };
         const goTo = p => { h.tx = p.x; h.ty = p.y; };
-        const KIND = {house: 'house', woodcutter: 'woodcutter', well: 'well', farm: 'farm', granary: 'granary', bazaar: 'market', carpenter: 'carpenter', barracks: 'barracks'};
+        const KIND = {house: 'house', taxes: 'taxoffice', woodcutter: 'woodcutter', well: 'well', farm: 'farm', granary: 'granary', bazaar: 'market', carpenter: 'carpenter', barracks: 'barracks'};
         const has = k => S.builds.some(b => b.k === k && b.town === h.town && b.hp !== 0) || (h.job && h.job.k === k) || (h.order && h.order.k === k);
         const matWhy = w => /more (wood|stone)|wood|stone/.test(w || '') && !/gold/.test(w || '');
         while (tutActive() && S.t < 3600 && !S.over) {
@@ -109,9 +109,10 @@ const {chromium} = require('playwright');
           if (!did && kind && !has(kind) && h.mode === 'ground' && !h.job) {
             const p = spotFor[tr.id] || tr.target(h);
             if (Math.hypot(p.x - h.x, p.y - h.y) < 60 && h.tx == null) {
-              const why = canBuild(h, kind);
-              if (!why) { openBuild(buildTabOf(kind)); const it = menu.items.find(i => !i.tab && i.label.toLowerCase().startsWith(bName({k: kind}).toLowerCase() + ' –')); if (it && !it.why) { it.act(); humanAct(h, 'X'); } closeMenu(); did = true; }
-              else if (!/gold|wood|stone|food|Finish/.test(why)) { startPlacing(h, kind); const c = placeCells(h, kind).filter(c => c.ok).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; cancelPlacing(h, true); if (c) spotFor[tr.id] = {x: c.x, y: c.y}; }
+              const why = kind === 'house' ? housingWhy(h, housingTile(h)) : canBuild(h, kind);
+              if (!why) { openBuild(buildTabOf(kind)); const label = kind === 'house' ? 'Housing zone' : bName({k: kind}); const it = menu.items.find(i => !i.tab && i.label.startsWith(label + ' –'));
+                if (it && !it.why) { it.act(); humanAct(h, 'X'); if (kind === 'house') { humanAct(h, 'X'); toggleTownView(); } } closeMenu(); did = true; }
+              else if (!/gold|wood|stone|food|Finish/.test(why)) { startPlacing(h, kind); const c = placeCells(h, kind).filter(c => c.ok && (kind !== 'house' || !housingWhy(h, housingTile(c)))).sort((a, b) => Math.hypot(a.x - p.x, a.y - p.y) - Math.hypot(b.x - p.x, b.y - p.y))[0]; cancelPlacing(h, true); if (kind === 'house') toggleTownView(); if (c) spotFor[tr.id] = {x: c.x, y: c.y}; }
             }
           }
           if (!did && bar && Math.hypot(bar.x - h.x, bar.y - h.y) < 120) { if (tutOpen('soldier') && h.gold >= ARMY.SOLDIER) { openBarracks(bar); menuPick(/^Train a soldier/); } if (tutOpen('order') && trainedCount(bar)) { openBarracks(bar); menuPick(/^Defend giant/); } }
@@ -123,10 +124,10 @@ const {chromium} = require('playwright');
             const tg = tr && (spotFor[tr.id] || tr.target(h));
             const lm = tutLandmarks().sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
             const cr = S.crystals.filter(c => Math.hypot(c.x - h.x, c.y - h.y) < 900).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
-            const need = tutGoals().some(g => g.cost && !g.side && h.gold < g.cost());
+            const need = tutGoals().some(g => g.cost && !g.side && buildGold(h,town) < g.cost());
             const prey = need && S.monsters.filter(m => !m.camp && !m.elite && m.kind !== 'troll' && Math.hypot(m.x - h.x, m.y - h.y) < 1500).sort((a, b) => Math.hypot(a.x - h.x, a.y - h.y) - Math.hypot(b.x - h.x, b.y - h.y))[0];
             if (packCount(h) >= packCap(h) - 1 || h.hp < h.max * .35) goTo(town);
-            else if (tg && !(tr.cost && h.gold < tr.cost())) goTo(tg);
+            else if (tg && !(tr.cost && buildGold(h,town) < tr.cost())) goTo(tg);
             else if (cr) goTo(cr); else if (prey) goTo(prey);
             else if (lm) goTo(lm);
             else if (tg) goTo(tg);
@@ -164,6 +165,7 @@ const {chromium} = require('playwright');
     for (const p of play) console.log('drawn-cues player:', JSON.stringify(p));
     if (process.argv.includes('--auto')) console.log('autoplay with the guided day:', JSON.stringify(await runAuto(seeds)));
     for (const p of play) assert.ok(p.townChapterMin != null, 'seed ' + p.seed + ' finishes the town chapter');
+    for (const p of play) assert.match(p.done, /\btaxes@/, 'seed ' + p.seed + ' delivers the first taxes');
     for (const p of play) assert.ok(p.finished, 'seed ' + p.seed + ' finishes the first day');
     assert.deepEqual(errors, []);
     console.log('first-day playthroughs finished on ' + play.length + ' seeds');

@@ -50,7 +50,7 @@ const {chromium} = require('playwright');
       S.lakes.length = lx; S.prints.length = px;
       let high = null; for (let k = 0; k < 4000 && !high; k++) { const x = Math.random() * C.MAP, y = Math.random() * C.MAP; if (groundH(x, y) > C.MOUNTAIN_H + 20) high = {x, y}; }
       at(high); out.wellNotOnMountain = /high ground/.test(placeWhy(h, 'well') || '') && (at({x: home.x + home.r * .5, y: home.y}), placeWhy(h, 'well') == null);
-      spot(p => free(p) && !outcropNear(p.x, p.y)); out.qWhy = canBuild(h, 'quarry'); out.quarryNeedsOutcrop = out.qWhy === 'Build it beside a stone outcrop';
+      spot(p => free(p) && !outcropNear(p.x, p.y)); out.qWhy = placeWhy(h, 'quarry'); out.quarryNeedsOutcrop = out.qWhy === 'Build it beside a stone outcrop';
       // every bot site passes the player's placement rule (GPTBS fc6a998c), on three seeds
       { const bad = []; const keep = __col.S; for (const seed of [1, 2, 3]) { const G = __col.newGame('human', seed); for (const t of G.towns) { const hero = G.humans.find(x => x.hero && x.town === t.i) || G.you;
           for (const k of ['farm', 'well', 'quarry', 'woodcutter', 'granary', 'market']) { const p = botSite(t, k, () => .37); if (!p) { if (k !== 'quarry') bad.push(seed + ' ' + t.name + ' ' + k + ' no site'); continue; }
@@ -161,14 +161,14 @@ const {chromium} = require('playwright');
         { [G, hh, tt] = fresh(10); const spotC = () => { for (let r = tt.r + 70; r < ringR(tt) - 30; r += 40) for (let a = 0; a < 6.28; a += .3) { hh.x = tt.x + Math.cos(a) * r; hh.y = tt.y + Math.sin(a) * r; hh.job = null; if (!G.builds.some(b => Math.hypot(b.x - hh.x, b.y - hh.y) < 70) && canBuild(hh, 'carpenter') === null) return true; } return false; };
           hh.gold = 30; setStock({wood: 30, stone: 10}); const found = spotC(); const built = found && build(hh, 'carpenter'); stepJob(hh, 30);
           const cb = G.builds.find(b => b.k === 'carpenter'); const paid = built && hh.gold === 0 && stockOf(tt, 'wood') === 0 && stockOf(tt, 'stone') === 0;
-          hh.gold = 29; setStock({wood: 30, stone: 10}); const poor = !build(hh, 'carpenter'); hh.gold = 30; setStock({wood: 29, stone: 10}); const noWood = !build(hh, 'carpenter');
-          out.carpenterCost = paid && poor && noWood && C.JOBS.carpenter === 2 && !!cb;
+          hh.gold = 29; tt.gold = 0; setStock({wood: 30, stone: 10}); const poor = !build(hh, 'carpenter'); hh.gold = 30; setStock({wood: 29, stone: 10}); const noWood = !build(hh, 'carpenter');
+          out.carpenterCost = paid && poor && noWood && C.JOBS.carpenter === 3 && !!cb;
           // 10 wood -> 10 furniture every 20 s with a full crew; at a third of the crew, a third as fast; nothing without 10 wood
           hh.x = tt.x + 20000; hh.y = tt.y; // away, so no overseer bonus
           const runC = (b, secs) => { for (let k = 0; k < secs * 10; k++) stepCarpenters(.1); };
           cb.present = 3; cb.cw = 0; setStock({wood: 100}); runC(cb, 19.5); const early = stockOf(tt, 'furniture'); runC(cb, 0.6);
           out.carpenterFullCrew20s = early === 0 && stockOf(tt, 'furniture') === 10 && stockOf(tt, 'wood') === 90;
-          cb.present = 1; cb.cw = 0; setStock({wood: 100}); runC(cb, 39.5); const earlyPartialCrew = stockOf(tt, 'furniture'); runC(cb, .6);
+          cb.present = 1; cb.cw = 0; setStock({wood: 100}); runC(cb, 59.5); const earlyPartialCrew = stockOf(tt, 'furniture'); runC(cb, .6);
           out.carpenterShortHanded = earlyPartialCrew === 0 && stockOf(tt, 'furniture') === 10;
           cb.present = 3; cb.cw = 0; setStock({wood: 9}); runC(cb, 60); out.carpenterNeedsWood = stockOf(tt, 'furniture') === 0 && stockOf(tt, 'wood') === 9;
           cb.present = 0; cb.cw = 0; setStock({wood: 100}); runC(cb, 60); out.carpenterNeedsCrew = stockOf(tt, 'furniture') === 0;
@@ -251,7 +251,7 @@ const {chromium} = require('playwright');
       const wc = S.builds.find(b => b.k === 'woodcutter'), qy = S.builds.find(b => b.k === 'quarry');
       home.hall = 30; allocate(home); for (const p of S.people) if (p.job) { quit(p); } for (const p of S.people) if (p.tid === home.id && !p.job) { const b = [wc, qy].find(b => b.staff < 99 && S.people.filter(q => q.job === b).length < C.JOBS[b.k]); if (b) { p.job = b; p.st = 'work'; } } countPresent(); wc.staff = S.people.filter(p => p.job === wc).length; qy.staff = S.people.filter(p => p.job === qy).length;
       out.staffedFromSettlers = wc.present > 0 && qy.present > 0;
-      const tick = () => { const w = home.wood, st = home.stone; S.t = Math.floor(S.t / RENT_INTERVAL + 1) * RENT_INTERVAL + .01; stepEconomy(.02); return [home.wood - w, home.stone - st]; };
+      const tick = () => { const w = home.wood, st = home.stone; S.t = Math.floor(S.t / PRODUCTION_INTERVAL + 1) * PRODUCTION_INTERVAL + .01; stepEconomy(.02); return [home.wood - w, home.stone - st]; };
       const [dw, ds] = tick(); out.quarryProducesStone = ds > 0;
       out.woodcutterSendsCrewBeforeProduction = dw <= 2 && S.walkers.filter(w => w.k === 'wood' && w.src === wc).length === wc.staff;
       home.hall = 0; for (const b of S.builds) if (b.k === 'house') b.occ = 0; allocate(home); const emptied = wc.staff === 0 && qy.staff === 0; const [dw0, ds0] = tick();
@@ -406,7 +406,7 @@ const {chromium} = require('playwright');
         && /Cottage \(level 2\)/.test(i6.title) && /Furniture 0 of 10/.test(i6.body) && /furniture from a carpenter/.test(i6.body);
       out.inspectTexts = [i1, i2, i3, i4, i5, i6].map(x => x && x.body.replace(/\s+/g, ' ').slice(-90)).join(' || ');
       const fm = put('farm', -250, 0, {present: 3, grow: 30}); const ifm = info(fm); const cp = put('carpenter', 0, 250, {present: 2, made: 40}); const icp = info(cp); const bz = put('market', 0, -250, {present: 4, store: 120}); const ibz = info(bz);
-      out.inspectWorkplaces = /Workers 3 of 5/.test(ifm.body) && /Field 50% grown/.test(ifm.body) && /Made 40 furniture/.test(icp.body) && /Workers 2 of 2/.test(icp.body) && /Food on the stalls 120 of 300/.test(ibz.body);
+      out.inspectWorkplaces = /Workers 3 of 6/.test(ifm.body) && /Field 50% grown/.test(ifm.body) && /Made 40 furniture/.test(icp.body) && /Workers 2 of 3/.test(icp.body) && /Food on the stalls 120 of 300/.test(ibz.body);
       closeMenu(); const ml = msgLog.length; inspectAt({x: t.x + 5000, y: t.y + 5000}); out.inspectNothing = !menu && msgLog.slice(ml).some(m => m.text === 'Nothing built there.');
       // the town view: opens over the nearest own town, the hero cannot be steered, zoom stays in 0.28-0.9, U again returns
       [G, h, t] = fresh(26); h.mode = 'ground'; h.x = t.x + 300; h.y = t.y; townView = null; toggleTownView();
@@ -476,6 +476,59 @@ const {chromium} = require('playwright');
         const reachedStalls = empty.store === 4 && full.store === 260; dispatch();
         for (let k = 0; k < 100; k++) stepWalkers(.1);
         out.smallFoodLoadsReachHouses = reachedStalls && needy.food === 4;
+      }
+      {
+        [G, h, t] = fresh(3);
+        const bazaar=put('market', 0, 300, {store: 12});
+        const near = house(60, 300), far = house(400, 300);
+        near.food = far.food = 0; near.fedT = G.t - 5; far.fedT = G.t - 40;
+        dispatch(); for (let k = 0; k < 400; k++) stepWalkers(.1);
+        const farServedFirst = near.food === 0 && far.food === 12;
+        G.t+=60;bazaar.store=12;dispatch();for(let k=0;k<400;k++)stepWalkers(.1);
+        out.longestUnservedHouseGetsFirstShare = farServedFirst && near.food===12 && far.food===12;
+      }
+      {
+        [G, h, t] = fresh(3);
+        const a = buildSite('granary',{x:t.x+240,y:t.y+100}), bounds = buildBounds('granary',a);
+        const wc = buildBounds('woodcutter',a), quarry = buildBounds('quarry',a);
+        out.buildingFootprintsReserveTiles = bounds.right-bounds.left === 3*BUILD_TILE && bounds.bottom-bounds.top === 2*BUILD_TILE
+          && [wc,quarry].every(r=>r.right-r.left===2*BUILD_TILE&&r.bottom-r.top===2*BUILD_TILE)
+          && buildOverlap('house',{x:a.x+BUILD_TILE,y:a.y},{...a,k:'granary'})
+          && !buildOverlap('granary',a,{...a,x:a.x+3*BUILD_TILE,k:'granary'});
+        const draw = drawPlacementTile, tiles = [];
+        drawPlacementTile = (_p3,p)=>tiles.push(p); try{drawFootprint(()=>null,'granary',a,'','')}finally{drawPlacementTile=draw}
+        out.overviewDrawsGranaryTiles = tiles.length === 6 && tiles.every(p=>p.x>bounds.left&&p.x<bounds.right&&p.y>bounds.top&&p.y<bounds.bottom);
+        const near = housingTile(t), far={x:near.x+BUILD_TILE,y:near.y+BUILD_TILE};
+        h.x=near.x;h.y=near.y;h.gold=0;startPlacing(h,'house');
+        townView.x=near.x;townView.y=near.y;confirmPlacing(h);
+        townView.x=far.x;townView.y=far.y;confirmPlacing(h);
+        const planned = h.housingQueue?.length === 4 && !h.job;
+        const budget=t.gold;
+        for(let i=0;i<55;i++)__col.step(60);
+        out.housingZoneBuildsItsPlots = planned && housingTiles(near,far).every(p=>housesOf(t).some(b=>b.x===p.x&&b.y===p.y))
+          && t.gold === budget-4*C.COST.house;
+        townView=null;
+      }
+      {
+        [G, h, t] = fresh(3);
+        const outpost = foundVillage(t.i,t.x+1600,t.y);
+        const home = {k:'house',x:outpost.x+150,y:outpost.y,town:t.i,settlementId:outpost.id};
+        houseInit(home);home.occ=2;home.food=2;
+        const stall={k:'market',x:outpost.x,y:outpost.y,town:t.i,settlementId:outpost.id,present:0};
+        G.builds.push(home);
+        const none=houseService(home,'food',serviceProviders(t.i,'food'));
+        G.builds.push(stall);const idle=houseService(home,'food',serviceProviders(t.i,'food'));
+        stall.present=1;const empty=houseService(home,'food',serviceProviders(t.i,'food'));
+        outpost.food=60;stall.store=24;
+        newWalker(outpost,'grain',outpost,stall,{to:stall,load:12});
+        townView={x:outpost.x,y:outpost.y};openOverseer();
+        const flow=menu.title==='Overseer of '+outpost.name&&/Store 60 · on the way to bazaars 12 · at the stalls 24 · 1 low pantry/.test(menu.body);
+        menu.items.find(i=>i.label==='Show food coverage').act();
+        const waiting=townView.service==='food'&&!menu;
+        home.food=30;home.fedT=G.t;
+        const supplied=houseService(home,'food',serviceProviders(t.i,'food'));
+        inspectAt(home);const inspection=/Food coverage<\/b> Supplied/.test(menu.body);closeMenu();townView=null;
+        out.overseerShowsActualOutpostCoverage=flow&&waiting&&inspection&&none.status==='blocked'&&idle.status==='blocked'&&empty.status==='waiting'&&supplied.status==='ready';
       }
       announce = an0; sfx = sfx0; G.headless = true; return out;
     });

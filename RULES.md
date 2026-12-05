@@ -23,8 +23,8 @@ they come up.
 
 7. A level 1 house holds 5 people. Each house keeps food and water, 30 a level, starting at 30. Every 10 s an
    occupant uses half a unit of food and one unit of water. (`tests/economy.js`: houseNeeds)
-8. Wells and bazaars send carriers with at most 100 water or food. Carriers prioritize the neediest house in range
-   and use spare supplies to refill houses they pass. Granary carts carry up to 80 food to bazaars.
+8. Wells and bazaars send carriers with at most 100 water or food. Carriers prioritize occupied houses that have gone
+   longest without supplies, and use spare supplies to refill houses they pass. Granary carts carry up to 80 food to bazaars.
    (`tests/economy.js`: wellCarries, granaryToBazaar, bazaarFeeds)
 9. A house needs food and water to level up. (`tests/economy.js`: upgradeNeedsSupply)
 10. Farms stand beside rivers. Wells stay off mountains, and woodcutters can be built anywhere in town.
@@ -43,7 +43,7 @@ they come up.
 14. Every workplace gets a first worker before any gets a second, in priority order; a worker moves to a closer job of
     equal or higher priority, never down. (`tests/labour.js`: roundsSpread, priorityFirst, movesCloser, noMoveDown)
 15. A building shows only the workers present. Farms, woodcutters and quarries make less when short-handed, on the same
-    timer. Wells, bazaars and granaries reload in 10 s at full staffing. A bazaar with one of three workers takes 30 s.
+    timer. Wells, bazaars and granaries reload in 10 s at full staffing. A bazaar with one of four workers takes 40 s.
     (`tests/labour.js`: drawnMatchesPresent, farmPartialCrewPartialYield, woodDeliveredAfterFelling, reloadByCrew)
 16. Demolish your own buildings with a confirming second press; nothing comes back and what they held is lost. A
     house's people become homeless and take free places in other houses, else leave; the same when a house burns,
@@ -60,8 +60,8 @@ they come up.
 
 ## Barracks (owner, 2026-11-30)
 
-20. Each barracks employs three settlers, so a City's four barracks take twelve jobs. (`tests/labour.js`:
-    barracksEmployThree) The town bot builds another farm when more than one house has no food (up to one per three
+20. Each barracks employs four settlers, so a City's four barracks take sixteen jobs. (`tests/labour.js`:
+    barracksEmployFour) The town bot builds another farm when more than one house has no food (up to one per three
     houses, plus one), even while jobs outnumber settlers. (`tests/economy.js`: hungryHousesGetFarm, farmCapThirdPlusOne,
     oneHungryNoFarm)
 
@@ -81,7 +81,7 @@ they come up.
     (City), plus half the crystals it used to (4, 8, 14); a watchtower raise costs 40 stone, then 20 wood and 60 stone,
     plus 3 and then 5 crystals. (`tests/economy.js`: townAgeCosts, towerRaiseCosts, foragerRaisePaysMaterials,
     towerRaiseSaysStone)
-23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 2; 30 gold, 30 wood, 10 stone)
+23. Furniture is the town's first goods, like Pharaoh's pottery. A carpenter (employs 3; 30 gold, 30 wood, 10 stone)
     turns 10 wood into 10 furniture every 20 s with a full crew, slower when short-handed. Bazaar traders take up to 20
     furniture with their food to cottages and villas (each keeps up to 10), and villas use it up slowly (a full villa
     of 9 empties 10 furniture in about 3 minutes). (`tests/economy.js`:
@@ -119,3 +119,9 @@ they come up.
     (`tests/economy.js`: outpostsConnectAfter15Seconds)
 32. Buildings, including outposts, cost gold and construction materials. Construction uses no food.
     (`tests/economy.js`: outpostNeedsNoFood)
+33. Each starting town has 1,000 gold in its treasury. A staffed tax collector visits occupied houses within 700
+    paces and deposits the gold after returning. Houses without a visit generate no income. Town construction can
+    use the treasury, and the Hall lets the hero withdraw gold for personal purchases.
+34. A granary takes 3 × 2 tiles. Woodcutters and quarries take 2 × 2 tiles. The overview shows the occupied tiles
+    before confirmation. Mark two corners to zone housing. The hero builds valid plots one at a time as funds and materials allow.
+35. New settlement roads take a straight route where terrain permits and bend only where they need to go around obstacles.

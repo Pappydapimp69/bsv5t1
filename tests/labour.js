@@ -43,10 +43,10 @@ const {chromium} = require('playwright');
       fresh(37); const hC = house(0, 0, 1); const farW = mk('woodcutter', 1500, 0); allocate(t); const was = crewAt(farW).length === 1;
       const nearW2 = mk('woodcutter', 300, 0); S.t = 20.5; allocate(t); out.movesCloser = was && crewAt(nearW2).length === 1 && crewAt(farW).length === 0;
       fresh(38); house(0, 0, 1); const farF = mk('farm', 1500, 0); allocate(t); mk('woodcutter', 300, 0); S.t = 30.5; allocate(t); out.noMoveDown = crewAt(farF).length === 1;
-      // Four barracks employ twelve settlers out of twenty.
+      // Four barracks employ sixteen settlers out of twenty.
       fresh(45); for (const dx of [300, -300]) for (const dy of [200, -200]) house(dx, dy, 5); const bks = [[500, 0], [-500, 0], [0, 500], [0, -500]].map(([dx, dy]) => mk('barracks', dx, dy)); allocate(t);
-      out.barracksEmployThree = bks.every(b => b.staff === 3) && t.jobs === 12 && t.idle === 8; out.barracksStaff = bks.map(b => b.staff).join() + ' jobs ' + t.jobs;
-      out.staffingCaps = JSON.stringify(C.JOBS) === JSON.stringify({firehouse: 3, well: 1, farm: 5, granary: 4, market: 3, woodcutter: 2, quarry: 7, tower: 1, barracks: 3, smithy: 4, stable: 2, carpenter: 2});
+      out.barracksEmployFour = bks.every(b => b.staff === 4) && t.jobs === 16 && t.idle === 4; out.barracksStaff = bks.map(b => b.staff).join() + ' jobs ' + t.jobs;
+      out.staffingCaps = JSON.stringify(C.JOBS) === JSON.stringify({firehouse: 4, well: 2, farm: 6, granary: 5, market: 4, woodcutter: 3, quarry: 8, tower: 2, barracks: 4, smithy: 5, stable: 3, carpenter: 3,taxoffice:2});
       // a building shows only the workers present, minus one out carrying
       out.drawnMatchesPresent = workerSpots({...farm, present: 1}, 1).length === 1 && workerSpots({k: 'well', x: 0, y: 0, present: 1, out: {}}, 1).length === 0;
       // A short-handed farm finishes on schedule and harvests in proportion to staffing.
@@ -61,7 +61,8 @@ const {chromium} = require('playwright');
       out.woodDeliveredAfterFelling = felled && w2.made === C.TREE_WOOD && t.wood === wood0 + C.TREE_WOOD && !w2.woodOut;
       // Carriers reload in 10 s with a full crew and take longer with fewer workers.
       const well = mk('well', 300, 300, {present: 1}), baz = mk('market', 200, 300, {present: 1}), gr = mk('granary', 100, 300, {present: 2});
-      out.reloadByCrew = reloadGap(well) === 10 && reloadGap(baz) === 30 && reloadGap(gr) === 20;
+      out.reloadByCrew = reloadGap(well) === 20 && reloadGap(baz) === 40 && reloadGap(gr) === 25;
+      well.present = 2;
       const wk = {src: well}; well.out = wk; goBack(wk, true); out.reloadAfterReturn = well.next === S.t + 10 && !well.out;
       // the overseer: standing at a staffed workplace, half again the work
       h.x = f2.x + 40; h.y = f2.y; h.mode = 'ground'; h.dead = 0; f2.present = C.JOBS.farm; f2.grow = 0; f2.harvT = null; f2.work = 0; f2.workT = 0; S.walkers = [];

@@ -81,7 +81,7 @@ const {chromium} = require('playwright');
         home.wood = 1000; home.stone = 1000; const second = tryMarket(), third = tryMarket(); spot(-40, 140); const fourthWhy = canBuild(c, 'market');
         out.marketsUpToThree = second && third && civicIn(home, 'market') === 3 && !!fourthWhy && !tryMarket(); out.fourthMarketWhy = fourthWhy; out.mk = [second, third, civicIn(home, 'market'), fourthWhy].join(); }
       c.x = home.x; c.y = home.y; out.smithyDiscount = nextGear(c, 'blade').g === Math.round(GEAR.blade[0].g * .8);
-      const cg0 = c.gold; Ci.t = RENT_INTERVAL - .01; stepBuilds(C.DT); Ci.t = RENT_INTERVAL + .01; stepBuilds(C.DT); out.farmPays = c.gold >= cg0 + 3;
+      const cg0 = c.gold; Ci.t = PRODUCTION_INTERVAL - .01; stepBuilds(C.DT); Ci.t = PRODUCTION_INTERVAL + .01; stepBuilds(C.DT); out.farmPays = c.gold >= cg0 + 3;
       // bot heroes build civic buildings over a match
       const Bt = __col.newGame('human', 13); Bt.autoplay = true; while (Bt.t < 900) __col.step(60);
       out.botCivic = Bt.builds.some(b => CIVIC[b.k] && b.owner !== Bt.you.id);

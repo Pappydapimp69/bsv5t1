@@ -1,10 +1,10 @@
 'use strict';
-// Colossus · src/town.js · territory, rent, build jobs, upgrades, towers, barracks, soldiers and their orders
+// Colossus · src/town.js · territory, build jobs, upgrades, towers, barracks, soldiers and their orders
 // Classic script: shares one global scope with the other src files, loaded in the order index.html lists them.
 
 function ringR(t){return t.r+C.HOME_REACH+120*(lv(t)-1)+30*(Math.min(8,Math.floor((S.t-(t.born||0))/120))+Math.max(0,(S.day||1)-1))}
 function withinLimits(t,x,y){return Math.hypot(t.x-x,t.y-y)<=ringR(t)}
-const HOUSE_RECOVERY=2,HOUSE_RENT=2,RENT_INTERVAL=15;
+const HOUSE_RECOVERY=2,PRODUCTION_INTERVAL=15;
 function houseRange(b){return C.HOUSE_REACH+120*(lv(b)-1)}
 function recoverNearHouse(h,dt){if(h.mode!=='ground'||h.hp>=h.max||S.t-(h.hurtAt??-Infinity)<5||!(isForager(h)||h.sol))return;
   if(S.builds.some(b=>b.k==='house'&&b.town===h.town&&b.hp!==0&&distSq(h,b)<=houseRange(b)**2))h.hp=Math.min(h.max,h.hp+HOUSE_RECOVERY*dt);if(S.builds.some(b=>b.k==='well'&&b.town===h.town&&b.hp!==0&&staffed(b)&&Math.hypot(b.x-h.x,b.y-h.y)<260))h.hp=Math.min(h.max,h.hp+4*dt)}
@@ -12,19 +12,47 @@ function territory(i){const out=[];for(const t of aliveTowns())if(t.i===i)out.pu
 function inTerritory(i,x,y){return territory(i).some(c=>Math.hypot(c.x-x,c.y-y)<=c.r)}
 function lakesNear(x,y,r){return S.prints.filter(p=>S.t-p.t>4&&Math.hypot(p.x-x,p.y-y)<r).length}
 // every building takes time (owner, 2026-12-01: woodcutter, quarry, granary, carpenter and fire station had none and went up at once)
-const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6,woodcutter:6,quarry:8,granary:8,carpenter:7,firehouse:7};
+const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,taxoffice:6,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6,woodcutter:6,quarry:8,granary:8,carpenter:7,firehouse:7};
 const buildTime=k=>BUILD_TIME[k]||6;
+const BUILD_TILE=80,BUILD_FOOTPRINT={granary:[3,2],woodcutter:[2,2],quarry:[2,2]};
+function buildSite(k,p){
+  const size=BUILD_FOOTPRINT[k];if(!size)return p;
+  const snap=(n,tiles)=>Math.round(n/BUILD_TILE-tiles%2/2)*BUILD_TILE+(tiles%2)*BUILD_TILE/2;
+  return{x:snap(p.x,size[0]),y:snap(p.y,size[1])}
+}
+function buildBounds(k,p){const [w,h]=BUILD_FOOTPRINT[k]||[1,1],dx=w*BUILD_TILE/2,dy=h*BUILD_TILE/2;
+  return {left:p.x-dx,right:p.x+dx,top:p.y-dy,bottom:p.y+dy}}
+function buildOverlap(k,p,b){
+  if(!BUILD_FOOTPRINT[k]&&!BUILD_FOOTPRINT[b.k])return distSq(p,b)<45**2;
+  const a=buildBounds(k,p),c=buildBounds(b.k,b);
+  return a.left<c.right&&c.left<a.right&&a.top<c.bottom&&c.top<a.bottom
+}
+function footprintWhy(h,k){
+  if(!BUILD_FOOTPRINT[k])return null;
+  const {left,right,top,bottom}=buildBounds(k,h);
+  for(const x of [left,right])for(const y of [top,bottom]){
+    if(k==='quarry'?dist(nearestOwn(h.town,h.x,h.y)||{x:Infinity,y:Infinity},{x,y})>C.WORK_REACH:!inTerritory(h.town,x,y))return'The entire building must fit inside your build area';
+    if(inSolid(x,y,10)||S.land?.wet[landCell(x,y)]===2)return'The entire building needs open ground';
+  }
+  return inSolid(h.x,h.y,20)||S.land?.wet[landCell(h.x,h.y)]===2?'The entire building needs open ground':null
+}
 function startJob(h,job){h.job={...job,t:0,dur:buildTime(job.k)};h.tx=h.ty=null;if(h.cl)h.cl.path=null;sfx('build',h.you);sayTo(h,'Building a '+job.k+'... ('+h.job.dur+' s)')}
 function stepJob(h,dt){const j=h.job;j.t+=dt;if(j.t<j.dur)return;h.job=null;if(j.kind==='site')finishSite(h,j.s,j.k);else finishBuild(h,j)}
 function dropJob(h){const j=h.job;if(!j)return;h.job=null;if(j.kind==='site'&&j.s.pending===h.id)j.s.pending=null}
-function build(h,k){const placement=k==='barracks'?barracksPlacement(h):null,why=canBuild(h,k,placement);
+const buildGold=(h,t)=>h.gold+(t?.gold||0);
+function refundBuildGold(h,j,k){const fromTown=j?.townGold||0;h.gold+=C.COST[k]-fromTown;if(fromTown)j.payer.gold+=fromTown}
+function build(h,k){const {x,y}=buildSite(k,h),hx=h.x,hy=h.y;h.x=x;h.y=y;
+  try{return buildAtFeet(h,k)}finally{h.x=hx;h.y=hy}}
+function buildAtFeet(h,k){const placement=k==='barracks'?barracksPlacement(h):null,why=canBuild(h,k,placement);
   if(why){sayTo(h,why);return false}const job={kind:'ground',k,x:h.x,y:h.y};
   if(placement)job.settlementId=placement.town.id;
-  h.gold-=C.COST[k];payRes(payerFor(h,k),k);startJob(h,job);return true}
+  const t=placement?.town||payerFor(h,k),fromTown=Math.max(0,C.COST[k]-h.gold);
+  if(fromTown){t.gold-=fromTown;job.townGold=fromTown;job.payer=t}
+  h.gold-=C.COST[k]-fromTown;payRes(payerFor(h,k),k);startJob(h,job);return true}
 function finishBuild(h,j){sfx('build',h.you);if(j.k==='barracks')return finishBarracks(h,j);
-  const hx=h.x,hy=h.y;h.x=j.x;h.y=j.y;const built=finishBuild0(h,j.k);h.x=hx;h.y=hy;return built}
+  const hx=h.x,hy=h.y;h.x=j.x;h.y=j.y;try{return finishBuild0(h,j.k,j)}finally{h.x=hx;h.y=hy}}
 function foundVillage(ti,x,y){S.outposts[ti]++;const n=S.towns.length,names=[['Ashmere','Ashwell','Ashby'],['Brindle Ford','Brindlemoor','Brindlewick'],['Corvel Rest','Corvelmere','Corvel Hollow']];
-  const v={i:ti,id:n,name:names[ti][S.outposts[ti]-1],col:TOWNS[ti].col,shape:TOWNS[ti].shape,x,y,r:100,hp:1500,max:1500,alive:true,outpost:true,born:S.t,roadAt:S.t+C.TOWN_ROAD_TIME,crystals:0};
+  const v={i:ti,id:n,name:names[ti][S.outposts[ti]-1],col:TOWNS[ti].col,shape:TOWNS[ti].shape,x,y,r:100,hp:1500,max:1500,alive:true,outpost:true,born:S.t,roadAt:S.t+C.TOWN_ROAD_TIME,crystals:0,gold:0};
   S.towns.push(v);fillForagerHousing(v);return v}
 function outpostSiteOpen(x,y){return aliveTowns().every(t=>dist(t,{x,y})>=t.r+C.OUTPOST_GAP)}
 // where a caravan of settlers makes camp: open ground a long walk out from the town, clear of stone, other settlements and the giant's feet
@@ -33,9 +61,9 @@ function villageSite(from){if(S.outposts[from.i]>=3)return null;
     if(x<600||y<600||x>C.MAP-600||y>C.MAP-600||inSolid(x,y,160))continue;
     if(!outpostSiteOpen(x,y))continue;if(S.g.feet.some(f=>Math.hypot(f.x-x,f.y-y)<C.FOOT_R*4))continue;return{x,y}}
   return null}
-function finishBuild0(h,k){
-  if(k==='outpost'){if(S.outposts[h.town]>=3||!outpostSiteOpen(h.x,h.y)){h.gold+=C.COST.outpost;refundRes(payerFor(h,'outpost'),'outpost');sayTo(h,'Outpost site is no longer available. Your gold was refunded.');return false}
-    const from=firstTown(h.town);if(!from){h.gold+=C.COST.outpost;return false}startCaravan(from,{x:h.x,y:h.y},h);gainXp(h,10);return true}
+function finishBuild0(h,k,job){
+  if(k==='outpost'){if(S.outposts[h.town]>=3||!outpostSiteOpen(h.x,h.y)){refundBuildGold(h,job,k);refundRes(payerFor(h,'outpost'),'outpost');sayTo(h,'Outpost site is no longer available. Your gold was refunded.');return false}
+    const from=firstTown(h.town);if(!from){refundBuildGold(h,job,k);return false}startCaravan(from,{x:h.x,y:h.y},h);gainXp(h,10);return true}
   const b={k,x:h.x,y:h.y,town:h.town,owner:h.id,cd:0};S.builds.push(b);
   questTick(h,'build');
   if(CIVIC[k]){const t=nearestOwn(h.town,h.x,h.y);if(t)b.settlementId=t.id;(h.stat=h.stat||{}).civic=(h.stat.civic||0)+1;gainXp(h,12);if(h.you)toast(CIVIC[k].n+' built in '+(t?t.name:'your town')+'. Prosperity '+prosperity(t)+'.');return true}
@@ -51,14 +79,8 @@ function stepBuilds(dt){
     const foes=S.monsters.filter(m=>Math.hypot(m.x-b.x,m.y-b.y)<R2).map(m=>({m})).concat(S.humans.filter(o=>!o.dead&&o.mode==='ground'&&o.town!==b.town&&S.feud[b.town][o.town]>40&&Math.hypot(o.x-b.x,o.y-b.y)<R2&&inTerritory(b.town,o.x,o.y)).map(o=>({o})));
     if(!foes.length){b.cd=.5;continue}b.cd=sp==='ballista'?2.6:1.5;const dmg=staffK(b)*(overseen(b)?C.OVERSEE:1)*(sp==='ballista'?45:sp==='volley'?14:sp==='watchfire'?10:20)*L*(sp?1:1)+(sp===undefined&&L>1?0:0);
     for(const f of foes.slice(0,sp==='volley'?3:1)){if(f.m){f.m.hp-=dmg;f.m.hitT=S.t;S.fx.push({k:'ring',x:f.m.x,y:f.m.y,r:30,t:0,life:.3,col:'#ffcf6a'})}else{hurtHuman(f.o,dmg*.6,'tower');S.fx.push({k:'ring',x:f.o.x,y:f.o.y,r:30,t:0,life:.3,col:'#ff8f80'})}}}
-  if(Math.floor(S.t/RENT_INTERVAL)!==Math.floor((S.t-dt)/RENT_INTERVAL)){
-    let collected=0;
-    // every house of the player's town pays the player, whoever built it (the owner's rule); other towns' houses pay their builders
-    for(const b of S.builds){if(b.k!=='house'||b.hp===0)continue;const owner=S.you&&b.town===S.you.town?S.you:S.humans.find(h=>h.id===b.owner);if(!owner)continue;
-      const st=S.towns[b.settlementId],gold=Math.round(HOUSE_RENT*(owner===S.you&&b.owner!==S.you.id?.5:1)*lv(b)*prospK(st)*(1+.25*civicOn(st,'market')));owner.gold+=gold;owner.rentGot=(owner.rentGot||0)+gold;if(owner===S.you)collected+=gold}
-    for(const b of S.builds){if(b.k!=='farm'||b.hp===0)continue;const owner=S.you&&b.town===S.you.town?S.you:S.humans.find(h=>h.id===b.owner);if(!owner)continue;owner.gold+=3;if(owner===S.you)collected+=3}
-    if(collected&&S.you){S.rentAcc=(S.rentAcc||0)+collected;if(S.t-(S.rentSaid??-99)>=60){toast('House rent: +'+S.rentAcc+' gold.');S.rentAcc=0;S.rentSaid=S.t}}
-  }
+  if(Math.floor(S.t/PRODUCTION_INTERVAL)!==Math.floor((S.t-dt)/PRODUCTION_INTERVAL))
+    for(const b of S.builds){if(b.k!=='farm'||b.hp===0)continue;const owner=S.you&&b.town===S.you.town?S.you:S.humans.find(h=>h.id===b.owner);if(owner)owner.gold+=3}
   // the giant's lakes feed whoever settles beside them
   if(Math.floor(S.t/10)!==Math.floor((S.t-dt)/10)){const towns=aliveTowns();for(const i of [0,1,2]){const own=towns.filter(t=>t.i===i);
     const lakes=S.prints.filter(p=>S.t-p.t>4&&own.some(t=>dist(p,t)<t.r+500)).length;
@@ -74,7 +96,7 @@ function upgrade(h,kind,o,bank=h){const near=bank===h&&h.you?storeNear(h):null,h
   if(kind==='ladder'){const st=S.sites.find(q=>q.build===o);if(st)ladderDown(st,30+25*(o.lvl-1))}
   if(kind==='town'){o.max+=600;o.hp+=600;o.r+=20;if(promote)o.outpost=false;else if(!o.outpost)startCaravan(o)}
   if(kind==='house'){const t=S.towns[o.settlementId];if(t?.alive){t.max+=C.HOUSE_HP;t.hp+=C.HOUSE_HP}}
-  sayTo(h,{town:promote?o.name+' is now a town.':o.name+' is raised to level '+o.lvl+': stronger walls, a wider build area, and its shop sells level '+o.lvl+' gear.',house:'House raised to level '+o.lvl+'. It now earns '+HOUSE_RENT*o.lvl+' gold every '+RENT_INTERVAL+' s.',tower:'Watchtower raised to level '+o.lvl+(o.spec?': '+o.spec:': it hits harder')+'.',cannon:'Cannon raised to level '+o.lvl+': faster and heavier shot.',brace:'Brace raised to level '+o.lvl+': the giant walks faster.',ladder:'Ladder lengthened: it reaches further down.'}[kind]);return true}
+  sayTo(h,{town:promote?o.name+' is now a town.':o.name+' is raised to level '+o.lvl+': stronger walls, a wider build area, and its shop sells level '+o.lvl+' gear.',house:'House raised to level '+o.lvl+'.',tower:'Watchtower raised to level '+o.lvl+(o.spec?': '+o.spec:': it hits harder')+'.',cannon:'Cannon raised to level '+o.lvl+': faster and heavier shot.',brace:'Brace raised to level '+o.lvl+': the giant walks faster.',ladder:'Ladder lengthened: it reaches further down.'}[kind]);return true}
 // the nearest of your own things to upgrade: a house or tower beside you, or the town you stand in
 function upgradeTarget(h){const b0=buildNear(h),b=b0&&b0.k==='house'?null:b0,t=townAt(h);// houses grow by themselves (owner, 2026-11-30)
   if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':matWhy(settleOf(b),upMat('tower',b))):canUpgrade(h,b.k,b);
@@ -143,7 +165,7 @@ function tendBarracks(h,b){
   else buyGear(work.soldier,work.k,h);
   return true;
 }
-function finishBarracks(h,{x,y,settlementId}){if(!S.towns[settlementId]?.alive){h.gold+=C.COST.barracks;sayTo(h,'Barracks construction canceled. Your gold was refunded.');return false}
+function finishBarracks(h,job){const {x,y,settlementId}=job;if(!S.towns[settlementId]?.alive){refundBuildGold(h,job,'barracks');sayTo(h,'Barracks construction canceled. Your gold was refunded.');return false}
   S.builds.push({k:'barracks',x,y,settlementId,town:h.town,owner:h.id,cd:0,sol:[],q:0,train:0,hp:ARMY.HP.barracks,max:ARMY.HP.barracks});questTick(h,'build');gainXp(h,15);
   sayTo(h,'Barracks built: train up to three soldiers here, and give them orders when you stand beside it.');return true}
 function trainSoldier(b){const ti=b.town,j=b.sol.length,h=mkHuman(ti,false,TOWNS[ti].roles[j%3]);

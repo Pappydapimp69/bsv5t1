@@ -119,12 +119,20 @@ function humanAct0(h,slot,dir){if(h.you&&slot==='A'&&S.tut&&!S.tut.done&&h.mode=
   if(slot==='Y')return drinkPotion(h);
   return false}
 // what people build out in the world: houses thicken a settlement's walls, towers shoot beasts, an outpost founds a new settlement
-function canBuild(h,k,placement=k==='barracks'?barracksPlacement(h):null){if(!h.hero)return'Only town heroes can build';
+function canBuild(h,k,placement=k==='barracks'?barracksPlacement(h):null,planOnly=false){
+  const {x,y}=buildSite(k,h),hx=h.x,hy=h.y;h.x=x;h.y=y;
+  try{return buildWhyAtFeet(h,k,placement,planOnly)}finally{h.x=hx;h.y=hy}
+}
+function buildWhyAtFeet(h,k,placement,planOnly){if(!h.hero)return'Only town heroes can build';
   if(placement?.why)return placement.why;
-  if(h.job)return'Finish your current build first';
+  if(!planOnly&&h.job)return'Finish your current build first';
   const onLake=S.prints.some(p=>Math.hypot(p.x-h.x,p.y-h.y)<C.FOOT_R*1.2);
-  if(h.gold<C.COST[k])return'Need '+(C.COST[k]-h.gold)+' more gold';{const w=resWhy(payerFor(h,k),k);if(w)return w}if(onLake)return'Not in the lake';
-  if(S.builds.some(b=>Math.hypot(b.x-h.x,b.y-h.y)<45)||S.humans.some(o=>o.job&&o.job.kind==='ground'&&Math.hypot(o.job.x-h.x,o.job.y-h.y)<45))return'Too close to another building';
+  if(!planOnly){const gold=buildGold(h,placement?.town||payerFor(h,k));if(gold<C.COST[k])return'Need '+(C.COST[k]-gold)+' more gold';
+    const w=resWhy(payerFor(h,k),k);if(w)return w}
+  if(onLake)return'Not in the lake';
+  if(S.builds.some(b=>b.hp!==0&&buildOverlap(k,h,b))||S.humans.some(o=>o.job?.kind==='ground'&&buildOverlap(k,h,o.job)))return'Too close to another building';
+  if(k!=='house'&&h.housingQueue?.some(p=>buildOverlap(k,h,{...p,k:'house'})))return'This tile is marked for housing';
+  const footprint=footprintWhy(h,k);if(footprint)return footprint;
   if(k==='outpost')return !outpostSiteOpen(h.x,h.y)?'Too near a settlement':S.outposts[h.town]+pendingSettlers(h.town)>=3?'Your people have already founded three outposts':S.events.some(e=>e.k==='caravan'&&e.site&&Math.hypot(e.site.x-h.x,e.site.y-h.y)<C.OUTPOST_GAP)?'Settlers are already on their way near here':!firstTown(h.town)?'No town to send settlers from':null;
   if(k==='barracks')return null;
   if(CIVIC[k])return civicWhy(h,k);

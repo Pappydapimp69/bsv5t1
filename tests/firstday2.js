@@ -28,9 +28,9 @@ async function runChecks(root, page, page3d, phone) {
     const tick = () => __col.step(1);
     const look = tab => { if (tab !== undefined) buildTab = tab; openBuild(); const sel = (menu.items.find(i => i.tab && i.sel) || {}).label, marked = menu.items.filter(i => !i.tab && /^▸ Your first-day goal/.test(i.sub || '')).map(i => i.label.split(' – ')[0]); closeMenu(); return {tab: buildTab, sel, marked: marked.join()}; };
     let S = day(3), h = S.you, t = S.towns[h.town]; tick(); h.crystals += 1; tick();
-    const want = {house: ['Housing', 'House'], woodcutter: ['Industry', 'Woodcutter'], well: ['Water and safety', 'Well'], farm: ['Food', 'Farm'], granary: ['Food', 'Granary'], bazaar: ['Food', 'Bazaar'], carpenter: ['Industry', 'Carpenter']};
+    const want = {house: ['Housing', 'Housing zone'], woodcutter: ['Industry', 'Woodcutter'], well: ['Water and safety', 'Well'], farm: ['Food', 'Farm'], granary: ['Food', 'Granary'], bazaar: ['Food', 'Bazaar'], carpenter: ['Industry', 'Carpenter']};
     const seen = {}; let ok = true;
-    const order = ['charter', 'house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter'];
+    const order = ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter'];
     for (let i = 0; i < order.length; i++) {
       const id = order[i];
       if (want[id]) { const tr = (tutTracked() || {}).id, r = look('Expansion'); seen[id] = tr + '>' + r.tab + '/' + r.sel + '/' + r.marked; if (tr !== id || r.tab !== want[id][0] || r.sel !== want[id][0] || r.marked !== want[id][1]) ok = false; }
@@ -46,14 +46,14 @@ async function runChecks(root, page, page3d, phone) {
     openBuild('Expansion'); const pick = {sel: (menu.items.find(i => i.tab && i.sel) || {}).label, marked: menu.items.some(i => /first-day goal/.test(i.sub || ''))}; closeMenu();
     o.buildMenuOtherTabsStillOpen = pick.sel === 'Expansion' && !pick.marked;
     // the giant chapter: a tracked barracks (N) opens Military
-    for (const id of ['house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
+    for (const id of ['house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S.tut.open[id] = S.tut.open[id] || S.t; S.tut.done_[id] = S.t; }
     tick(); S.tut.track = 'barracks'; const rB = look('Housing'); o.buildMenuBarracksInGiantChapter = S.tut.ch === 2 && (tutTracked() || {}).id === 'barracks' && rB.tab === 'Military' && rB.marked === 'Barracks';
     // after the first day: no focus, no mark
     tutFinish(); const rA = look('Food'); o.buildMenuPlainAfterDay = !tutActive() && rA.tab === 'Food' && rA.marked === '';
     // (judged a bug) once the goal's building stands and the goal waits for its workers, the menu should not mark the
     // building again as "Your first-day goal": a second woodcutter would waste gold and stone
     S = day(5); h = S.you; t = S.towns[h.town]; tick(); h.crystals += 1; tick();
-    for (const id of ['charter', 'house', 'rent', 'job']) S.tut.done_[id] = S.t; tick();
+    for (const id of ['charter', 'house', 'taxes', 'job']) S.tut.done_[id] = S.t; tick();
     S.builds.push({k: 'house', x: t.x + t.r + 170, y: t.y + 40, town: h.town, owner: h.id, cd: 0, settlementId: t.id, occ: 1, food: 30, water: 30, lvl: 1});
     const before = look('Housing');
     S.builds.push({k: 'woodcutter', x: t.x - 300, y: t.y, town: h.town, owner: h.id, cd: 0, settlementId: t.id, staff: 0, present: 0}); tick();
@@ -92,8 +92,8 @@ async function runChecks(root, page, page3d, phone) {
     closeMenu();
     // (judged a bug) a stall the elders end with a loan is still one stall: the woodcutter came 281 s after the last goal
     // (the log's own lines say +4:41), but the loan at 180 s resets the count, so the longest stretch reads 2:30
-    for (const id of ['rent', 'job']) S.tut.done_[id] = S.t; tick();
-    const lp = S.tut.lastProgress; h.gold = 0; S.t = lp + 181; tick(); const lent = Object.values(S.tut.lent || {}).reduce((a, b) => a + b, 0);
+    for (const id of ['taxes', 'job']) S.tut.done_[id] = S.t; tick();
+    const lp = S.tut.lastProgress; h.gold = t.gold = 0; S.t = lp + 181; tick(); const lent = Object.values(S.tut.lent || {}).reduce((a, b) => a + b, 0);
     S.t = lp + 281; S.builds.push({k: 'woodcutter', x: t.x - 300, y: t.y, town: h.town, owner: h.id, cd: 0, settlementId: t.id, staff: 1, present: 1}); tick();
     const r2 = JSON.parse(JSON.stringify(last() || {}));
     o.dayLogStallSpansLoan = lent === C.COST.woodcutter && r2.done && r2.done.woodcutter === Math.round(lp + 281) && r2.gap >= 280;
@@ -193,11 +193,11 @@ async function runChecks(root, page, page3d, phone) {
   Object.assign(out, await page.evaluate(() => {
     const o = {}; save.firstDay = 1; start('human', 3, false); closeMenu(); const S = __col.S; S.headless = true; const h = S.you, t = S.towns[h.town];
     h.gold = 999; giveStock(t, 'wood', 500); giveStock(t, 'stone', 500);
-    openBuild('Housing'); const hl = (menu.items.find(i => /^House –/.test(i.label)) || {}).label; closeMenu();
+    openBuild('Housing'); const hl = (menu.items.find(i => /^Housing zone –/.test(i.label)) || {}).label; closeMenu();
     S.headless = false; const said = []; const t0 = toast; toast = s => { said.push(s); return t0(s); };
-    startPlacing(h, 'house'); const ctx = humanCtx(h); cancelPlacing(h, true); startPlacing(h, 'outpost'); const ctxO = humanCtx(h); cancelPlacing(h, true);
+    startPlacing(h, 'house'); const ctx = humanCtx(h); cancelPlacing(h, true); toggleTownView(); startPlacing(h, 'outpost'); const ctxO = humanCtx(h); cancelPlacing(h, true);
     toast = t0; S.headless = true;
-    o.houseNamedHouse = bName({k: 'house'}) === 'House' && !!hl && /^House: /.test(said[0] || '') && ctx.X.l === 'Place House' && /choose House \(/.test(tutGoal('house').hint) && bName({k: 'outpost'}) === 'Outpost' && ctxO.X.l === 'Place Outpost';
+    o.houseNamedHouse = bName({k: 'house'}) === 'House' && !!hl && said.some(s=>s.startsWith('Housing zone:')) && ctx.X.l === 'Set corner' && /choose Housing zone/.test(tutGoal('house').hint) && bName({k: 'outpost'}) === 'Outpost' && ctxO.X.l === 'Place Outpost';
     o._names = [hl, said[0], ctx.X.l, ctxO.X.l].join(' | ');
     // drawHouse with recording stubs (B and XC/XD centre on z; RF is the cone roof): the town-colour box floats clear above
     // every part of the house under it, and the villa's sits over its roof
@@ -300,7 +300,7 @@ async function runChecks(root, page, page3d, phone) {
     save.noFly = 1; save.firstDay = 0; start('human', 8, true); closeMenu(); const S2 = __col.S; S2.headless = false; S2.t = OPENING.len + 2; S2.monsters = []; const h2 = S2.you;
     const step = () => { __col.step(1); if (S2.tut.cardDue) openTutorialCard(); };
     step(); h2.crystals += 1; step();
-    for (const id of ['charter', 'house', 'rent', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S2.tut.open[id] = S2.tut.open[id] || S2.t; S2.tut.done_[id] = S2.t; }
+    for (const id of ['charter', 'house', 'taxes', 'job', 'woodcutter', 'well', 'farm', 'granary', 'bazaar', 'look', 'grow', 'overseer', 'carpenter', 'furniture', 'villa', 'harvest']) { S2.tut.open[id] = S2.tut.open[id] || S2.t; S2.tut.done_[id] = S2.t; }
     step(); announce = an0; S2.headless = true;
     const card = lines.filter(s => /^(Morning|Chapter \d)/.test(s));
     o.cardsOffOneLine = card.length === 3 && card[0] === 'Morning. ' + tutGoal('crystal').name + '.' && card[1] === 'Chapter 1: Your town. ' + tutGoal('charter').name + '.' && card[2] === 'Chapter 2: The giant. ' + tutGoal('chain').name + '.' && card.every(s => s.length < 90 && !CHAPTERS.some(c => s.includes(c.story)));
@@ -308,7 +308,7 @@ async function runChecks(root, page, page3d, phone) {
     // cards on: the card keeps the story, and the first one says the match's premise
     save.noFly = 0; save.firstDay = 0; start('human', 8, true); closeMenu(); const S3 = __col.S; S3.headless = false; S3.t = OPENING.len + 2; __col.step(1); openTutorialCard();
     const body = menu ? menu.body || '' : ''; closeMenu(); S3.headless = true; save.noFly = 1;
-    o.firstCardSaysPremise = body.includes(CHAPTERS[0].story) && /dusk/.test(CHAPTERS[0].story) && /judge/.test(CHAPTERS[0].story) && /fell it/.test(CHAPTERS[0].story) && /rent buys the kits/.test(CHAPTERS[1].story);
+    o.firstCardSaysPremise = body.includes(CHAPTERS[0].story) && /dusk/.test(CHAPTERS[0].story) && /judge/.test(CHAPTERS[0].story) && /fell it/.test(CHAPTERS[0].story) && /brings gold back for the kits/.test(CHAPTERS[1].story);
     return o;
   }));
   // on a 360-px phone the cards-off line stays short: far smaller than the story it replaced
@@ -363,7 +363,7 @@ const MUTATIONS = [
   ['src/view2d.js', 'if(pose)workTool2d(p,hp,pose,S.t+i*.37)', '', ['toolsDrawnIn2D']],
   ['src/rpg/economy.js', "b.k==='house'?'House':", '', ['houseNamedHouse']],
   ['src/rpg/economy.js', 'if(L>=3)B(x-8,y,z+62,6,6,6,col);', 'if(L>=3)B(x-8,y,z+38,6,6,6,col);', ['villaMarkerAboveRoof']],
-  ['src/menus-town.js', 'why:(w=>whyNotSpot(w)?w:null)(canBuild(h,k,placement))', 'why:(w=>w&&/gold|wood|stone|food|crystal|Finish|Only|room for/.test(w)?w:null)(canBuild(h,k,placement))', ['quarryNotGreyedAwayFromOutcrop']],
+  ['src/menus-town.js', "why:(w=>whyNotSpot(w)?w:null)(canBuild(h,k,placement,k==='house'))", 'why:(w=>w&&/gold|wood|stone|food|crystal|Finish|Only|room for/.test(w)?w:null)(canBuild(h,k,placement))', ['quarryNotGreyedAwayFromOutcrop']],
   ['src/rpg/labour.js', 'const whyNotSpot=w=>!!w&&/^(Need \\d+ more |Finish your current build|Only town heroes)/.test(w);', 'const whyNotSpot=w=>!!w&&/^(Need \\d+ more |Finish your current build|Only town heroes)|stone/.test(w);', ['quarryNotGreyedAwayFromOutcrop', 'quarryOverlayGreenAtOutcrop']],
   ['src/rpg/labour.js', 'for(let n=0;n<60&&G.cells.length;n++)', 'for(let n=0;n<G.cells.length;n++)', ['overlayAtMost60PerFrame', 'overlayAtMost60PerFrame2D', 'overlayAtMost60PerFrame3D']],
   ['src/rpg/labour.js', '||Math.abs(placeGrid.R-Math.min(1800,ringR(t)))>40', '', ['overlayRelaidWhenTownGrows']],

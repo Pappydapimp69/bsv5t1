@@ -17,7 +17,7 @@ function step(dt){if(S.over)return;S.t+=dt;sndBudget=Math.max(0,sndBudget-dt*20)
   if(S.you&&S.you.mode==='climb'&&S.you.cl)S.you.best=Math.max(S.you.best||0,S.you.cl.y);
   if(S.role==='giant'&&!S.autoplay&&!S.headless)giantHints();
   if(S.you&&!S.headless&&S.t-(S.eyeT||0)>2){S.eyeT=S.t;watchFavour()}
-  stepCombat(dt);stepDays(dt);stepTutorial(dt);stepGiant(dt);stepMonsters(dt);stepShots(dt);stepBuilds(dt);stepArmy(dt);stepCrumble(dt);stepEvents(dt);
+  stepCombat(dt);stepDays(dt);stepTutorial(dt);stepGiant(dt);stepTreeFalls();stepMonsters(dt);stepShots(dt);stepBuilds(dt);stepArmy(dt);stepCrumble(dt);stepEvents(dt);
   for(let i=S.fx.length-1;i>=0;i--){S.fx[i].t+=dt;if(S.fx[i].t>S.fx[i].life)S.fx.splice(i,1)}
   checkEnd()}
 function checkEnd(){const alive=TOWNS.map((_,i)=>standingTown(i)).filter(Boolean);let over=null;

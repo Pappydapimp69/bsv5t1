@@ -24,7 +24,7 @@ function buildGround(){const M=C.MAP,n=M/RES,c=document.createElement('canvas');
   g.fillStyle='#6f7f52';g.fillRect(0,0,n,n);
   for(let i=0;i<3000*WS*WS;i++){const x=r()*n,y=r()*n,s=6+r()*34;g.fillStyle=['#77885a','#66754b','#827f5a','#5f7148'][i%4];g.beginPath();g.arc(x,y,s,0,7);g.fill()}
   landTint(g,n);
-  g.fillStyle='#3f5634';for(const t of S.trees){g.beginPath();g.arc(t.x/RES,t.y/RES,t.r/RES*1.6,0,7);g.fill()}
+  g.fillStyle='#3f5634';for(const t of S.trees){if(t.fell!=null)continue;g.beginPath();g.arc(t.x/RES,t.y/RES,t.r/RES*1.6,0,7);g.fill()}
   landPlaces(g);landWater(g);
   for(let i=0;i<40*WS*WS;i++){const x=r()*n,y=r()*n,s=40+r()*90,gr=g.createRadialGradient(x,y,0,x,y,s);gr.addColorStop(0,'rgba(140,130,95,.35)');gr.addColorStop(1,'rgba(140,130,95,0)');g.fillStyle=gr;g.fillRect(x-s,y-s,s*2,s*2)}
   landRoads(g);
@@ -57,11 +57,11 @@ function miniPlaces(x0,y0,k){for(const p of S.places||[]){const x=x0+p.x*k,y=y0+
   else{ctx.fillStyle='#d8d0bc';ctx.fillRect(x-1,y-3,2,6)}}}
 // labels for the places, near enough to matter
 function mapLabels(){for(const p of S.places||[]){const far=p.k==='field'?3200:2400,q=p3(p.x,p.y,p.k==='stone'?250:p.k==='den'?110:60);if(q&&q.d<far)lbl(p.k==='field'?'Crystal field':p.k==='den'?'Wolf den':'Standing stone',q.x,q.y,11,p.k==='field'?'#9fe8ff':p.k==='den'?'#ffb39a':'#e8dcc4')}}
-const SMOKE_N=16,BIRD_N=7,TREE_COLS=Math.ceil(C.MAP/250)+2;
+const SMOKE_N=16,BIRD_N=7;
 function g3MapBuild(){const sc=G3.scene;if(!S.land)return;const R=mulberry32(S.seed+31);
   // the land faceted like the stone, so each hill's faces catch the light as triangles
   for(const o of sc.children)if(o.material&&o.material.map&&o.material.map===G3.groundTex){o.material.flatShading=true;o.material.needsUpdate=true}
-  G3.treeHash=new Map();S.trees.forEach((t,i)=>{const k=Math.floor(t.x/250)+Math.floor(t.y/250)*TREE_COLS;let a=G3.treeHash.get(k);if(!a)G3.treeHash.set(k,a=[]);a.push(i)});G3.falling=[];
+  G3.falling=[];S.trees.forEach((t,i)=>{if(t.fell!=null)G3.falling.push(i)});S.felledTrees=[];
   G3.trail=new Uint8Array(Math.ceil(C.MAP/40)**2);G3.trailAt=new WeakMap();G3.trailT=0;G3.texAt=0;
   // wolf dens (a horseshoe of dark rock round a hollow) and standing stones (a tall stone in a ring of short ones)
   const dens=S.places.filter(p=>p.k==='den'),stones=S.places.filter(p=>p.k==='stone');
@@ -91,15 +91,16 @@ function g3MapUpdate(){if(!S.land||!G3.smoke)return;const t=S.t,now=performance.
     S.marks.forEach((m,mi)=>{const sd=G3.smokeSeed[mi],z0=groundH(m.x,m.y);for(let k=0;k<BIRD_N;k++){const w=(k%2?1:-1)*(.18+k*.013),a=t*w+k*.9+sd.w,r=260+((k*97)%7)*45;
       pos[n*3]=m.x+Math.cos(a)*r;pos[n*3+1]=z0+650+((k*53)%5)*60+Math.sin(t*.7+k)*40;pos[n*3+2]=m.y+Math.sin(a)*r;sz[n]=34;al[n]=.55+.45*Math.abs(Math.sin(t*(5+k%3)+k));n++}});
     P.position.needsUpdate=P.size.needsUpdate=P.alpha.needsUpdate=true}
-  // the giant's feet knock down the forest they land in or sweep through; each fallen tree leaves a scar in the ground
-  const g=S.g,gc=ground&&ground.getContext('2d');
-  for(const ft of g.feet){const lift=ft.air>0?Math.sin((1-ft.air/ft.dur)*Math.PI)*170:0;if(lift>120)continue;const hx=Math.floor(ft.x/250),hy=Math.floor(ft.y/250);
-    for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){const a=G3.treeHash.get(hx+dx+(hy+dy)*TREE_COLS);if(!a)continue;for(const i of a){const tr=S.trees[i];if(tr.fell!=null)continue;const d=Math.hypot(tr.x-ft.x,tr.y-ft.y);if(d>C.FOOT_R+60)continue;
-      tr.fell=t;tr.fd=Math.atan2(tr.y-ft.y,tr.x-ft.x)+(((i*37)%9)-4)*.08;G3.falling.push(i);
-      if(gc){const x=tr.x/RES,y=tr.y/RES,s=tr.r/RES;gc.fillStyle='rgba(111,127,82,.85)';gc.beginPath();gc.arc(x,y,s*1.7,0,7);gc.fill();gc.strokeStyle='rgba(92,72,48,.8)';gc.lineWidth=Math.max(1,s*.5);gc.beginPath();gc.moveTo(x,y);gc.lineTo(x+Math.cos(tr.fd)*s*3.4,y+Math.sin(tr.fd)*s*3.4);gc.stroke();G3.groundDirty=true}}}}
+  // Animate trees felled this frame and draw their marks onto the ground.
+  const gc=ground&&ground.getContext('2d');
+  for(const i of S.felledTrees||[]){const tr=S.trees[i];G3.falling.push(i);
+    if(gc){const x=tr.x/RES,y=tr.y/RES,s=tr.r/RES,length=tr.cut?.6:3.4;
+      gc.fillStyle='rgba(111,127,82,.85)';gc.beginPath();gc.arc(x,y,s*1.7,0,7);gc.fill();gc.strokeStyle='rgba(92,72,48,.8)';gc.lineWidth=Math.max(1,s*.5);
+      gc.beginPath();gc.moveTo(x,y);gc.lineTo(x+Math.cos(tr.fd)*s*length,y+Math.sin(tr.fd)*s*length);gc.stroke();G3.groundDirty=true}}
+  if(S.felledTrees)S.felledTrees.length=0;
   if(G3.falling.length){const ax=new THREE.Vector3(),up=new THREE.Vector3();G3.falling=G3.falling.filter(i=>{const tr=S.trees[i],u=Math.min(1,(t-tr.fell)/.9),th=1.5*u*u,dx=Math.cos(tr.fd),dz=Math.sin(tr.fd),gz=groundH(tr.x,tr.y),h=tr.r*3.6;
       ax.set(dz,0,-dx);_q.setFromAxisAngle(ax,th);
-      for(const[mesh,c,sx,sy]of[[G3.t1,h*.62,tr.r*.9,h*.75],[G3.t2,h*.3,tr.r*1.15,h*.6]]){up.set(0,c,0).applyQuaternion(_q);_p.set(tr.x+up.x,gz+up.y+tr.r*.3*u,tr.y+up.z);_s.set(sx,sy,sx);_m.compose(_p,_q,_s);mesh.setMatrixAt(i,_m)}
+      for(const[mesh,c,sx,sy]of[[G3.t1,h*.62,tr.r*.9,h*.75],[G3.t2,h*.3,tr.r*1.15,h*.6]]){up.set(0,c,0).applyQuaternion(_q);_p.set(tr.x+up.x,gz+up.y+tr.r*.3*u,tr.y+up.z);if(tr.cut&&u===1)_s.set(0,0,0);else _s.set(sx,sy,sx);_m.compose(_p,_q,_s);mesh.setMatrixAt(i,_m)}
       return u<1});G3.t1.instanceMatrix.needsUpdate=G3.t2.instanceMatrix.needsUpdate=true}
   // trails wear in where people walk often: each stretch walked darkens the ground a little, up to five times
   if(gc&&t-G3.trailT>.4){G3.trailT=t;const Wc=Math.ceil(C.MAP/40);for(const h of S.humans){if(h.dead||h.mode!=='ground'){G3.trailAt.delete(h);continue}const p=G3.trailAt.get(h);G3.trailAt.set(h,{x:h.x,y:h.y});if(!p)continue;
@@ -154,6 +155,13 @@ function bodyWorld(col,row,face=-1){const g=S.g,f=fwd(g),side={x:-f.y,y:f.x},lie
 function climberWorld(h){const cl=h.cl,p=bodyWorld(cl.x,cl.y,cl.face),grab=cl.grab;if(!grab||reducedMotion)return p;
   const progress=clamp((S.t-grab.t)/GRAB_TIME,0,1),u=progress*progress*(3-2*progress);
   return{x:grab.x+(p.x-grab.x)*u,y:grab.y+(p.y-grab.y)*u,z:p.z*u}}
+// each workplace's own work, drawn as the tool in the worker's hands (owner, 2026-12-01; the 3D view poses the arms)
+const WORK_POSE2={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard'};
+function workTool2d(p,hpx,pose,t){const hx=p.x+hpx*.28,hy=p.y-hpx*.62,L=hpx*.55;ctx.lineCap='round';
+  if(pose==='carry'||pose==='lift'){const b=pose==='lift'?Math.sin(t*1.6)*hpx*.08:0;ctx.fillStyle='#b08850';ctx.fillRect(p.x-hpx*.18,p.y-hpx*1.25+b,hpx*.36,hpx*.22);return}
+  const a=pose==='axe'?-.6+Math.sin(t*4.5)*1.1:pose==='pick'?-1.2+Math.abs(Math.sin(t*3.6))*1.6:pose==='hoe'?.6+Math.sin(t*2.6)*.5:pose==='saw'?.9+Math.sin(t*7)*.15:pose==='draw'?-.3+Math.sin(t*2.2)*.5:pose==='brush'?.7+Math.sin(t*6)*.4:pose==='guard'?-1.45:-.4+Math.sin(t*11)*.8;
+  const ex=hx+Math.cos(a)*L,ey=hy+Math.sin(a)*L;ctx.strokeStyle=pose==='guard'?'#c8ccd2':'#6b4f32';ctx.lineWidth=Math.max(1.5,hpx*.07);ctx.beginPath();ctx.moveTo(hx,hy);ctx.lineTo(ex,ey);ctx.stroke();
+  if(pose==='axe'||pose==='pick'||pose==='hoe'){ctx.strokeStyle='#9aa0a8';ctx.lineWidth=Math.max(2,hpx*.1);ctx.beginPath();ctx.moveTo(ex-Math.sin(a)*hpx*.12,ey+Math.cos(a)*hpx*.12);ctx.lineTo(ex+Math.sin(a)*hpx*.12,ey-Math.cos(a)*hpx*.12);ctx.stroke()}}
 function figure(p,hpx,cloak,shape,badge,you){const w=hpx*.42;ctx.fillStyle='rgba(0,0,0,.35)';ctx.beginPath();ctx.ellipse(p.x,p.y,w*.9,w*.3,0,0,7);ctx.fill();
   ctx.fillStyle=cloak;ctx.strokeStyle=you?'#ffffff':'#1a1612';ctx.lineWidth=you?2:1.2;ctx.beginPath();ctx.moveTo(p.x,p.y-hpx*.82);ctx.lineTo(p.x+w,p.y);ctx.lineTo(p.x-w,p.y);ctx.closePath();ctx.fill();ctx.stroke();
   ctx.fillStyle='#e7d3b8';ctx.beginPath();ctx.arc(p.x,p.y-hpx*.85,hpx*.15,0,7);ctx.fill();ctx.stroke();
@@ -222,7 +230,10 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
     else{const q=proj(b.x,b.y,60+35*lv(b));ctx.fillStyle='#b9ab8e';ctx.fillRect(p.x-9*s,q.y,18*s,p.y-q.y);ctx.fillStyle='#5a4a3a';ctx.fillRect(p.x-13*s,q.y-6*s,26*s,8*s)}
     shapePath(ctx,p.x,p.y-(b.k==='house'?60:b.k==='barracks'?90:110)*s,Math.max(3,7*s),T.shape);ctx.fillStyle=T.col;ctx.fill();ctx.globalAlpha=1})}
   // forests and lone trees stand up out of the ground
-  for(const tr of S.trees){const p=proj(tr.x,tr.y,0);if(!p||p.d>5200||p.x<-60||p.x>W+60)continue;add(p.d,()=>{const s=p.s,h=tr.r*3.2*s;ctx.globalAlpha=1-fogOf(p.d);ctx.fillStyle='#2f4528';ctx.beginPath();ctx.moveTo(p.x,p.y-h);ctx.lineTo(p.x+tr.r*s,p.y-h*.15);ctx.lineTo(p.x-tr.r*s,p.y-h*.15);ctx.closePath();ctx.fill();ctx.fillStyle='#3d5a32';ctx.beginPath();ctx.moveTo(p.x,p.y-h*.75);ctx.lineTo(p.x+tr.r*.8*s,p.y);ctx.lineTo(p.x-tr.r*.8*s,p.y);ctx.closePath();ctx.fill();ctx.globalAlpha=1})}
+  for(const tr of S.trees){const p=proj(tr.x,tr.y,0);if(!p||p.d>5200||p.x<-60||p.x>W+60)continue;add(p.d,()=>{const s=p.s,h=tr.r*3.2*s;ctx.globalAlpha=1-fogOf(p.d);
+    if(tr.fell!=null){ctx.fillStyle='#6b4f32';ctx.fillRect(p.x-tr.r*s*.25,p.y-tr.r*s*.3,tr.r*s*.5,tr.r*s*.3)}
+    else{ctx.fillStyle='#2f4528';ctx.beginPath();ctx.moveTo(p.x,p.y-h);ctx.lineTo(p.x+tr.r*s,p.y-h*.15);ctx.lineTo(p.x-tr.r*s,p.y-h*.15);ctx.closePath();ctx.fill();ctx.fillStyle='#3d5a32';ctx.beginPath();ctx.moveTo(p.x,p.y-h*.75);ctx.lineTo(p.x+tr.r*.8*s,p.y);ctx.lineTo(p.x-tr.r*.8*s,p.y);ctx.closePath();ctx.fill()}
+    ctx.globalAlpha=1})}
   // the mountains that were giants
   for(const m of S.marks){const p0=proj(m.x,m.y,0);if(!p0||p0.x<-W||p0.x>W*2)continue;for(const b of markBoulders(m)){const p=proj(b.x,b.y,b.z);if(!p)continue;add(p.d,()=>{ctx.globalAlpha=(1-fogOf(p.d)*.8)*nearFade(p);stone(p.x,p.y,b.r*p.s,['#8a8d72','#b2b394','#4e5442'],b.n);ctx.globalAlpha=1})}}
   for(const q of S.quarries||[]){const R=mulberry32(q.seed);for(let k=0;k<6;k++){const a=R()*6.283,d=R()*q.r,x=q.x+Math.cos(a)*d,y=q.y+Math.sin(a)*d,r=12+R()*16;R();const p=proj(x,y,r*.35);if(!p||p.d>6000)continue;add(p.d,()=>{ctx.globalAlpha=1-fogOf(p.d)*.8;stone(p.x,p.y,r*p.s,['#b9b4a8','#cfcabd','#8f8a80'],q.seed+k);ctx.globalAlpha=1})}}
@@ -243,8 +254,11 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
     add(p.d-.5,()=>{const hp=Math.max(h.you?22:15,(h.you?30:24)*p.s);ctx.globalAlpha=1-fogOf(p.d);
       if(h.swing>0){ctx.strokeStyle='#fff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(p.x,p.y-hp*.5,hp*.75,-2.4,-.7);ctx.stroke()}
       figure(p,hp*(h.sol?1.15:1),h.you?'#c0392b':T.col,T.shape,h.sol?'#fff':T.col,h.you||!!h.sol);ctx.globalAlpha=1;if(h.you)pbar(p.x,p.y-hp*1.6,36,h.hp/h.max,'#9be08a')})}
-  for(const bd of S.builds){if(!(bd.staff>0)||bd.hp===0||bd.fire)continue;for(const sp of workerSpots(bd,S.t)){const p=proj(sp.x,sp.y,0);if(!p||p.d>4500)continue;const T=TOWNS[bd.town];add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,Math.max(11,19*p.s),'#c9b896',T.shape,T.col,false);ctx.globalAlpha=1})}}
-  for(const w of S.walkers||[]){const p=proj(w.x,w.y,0);if(!p||p.d>5000)continue;const T=TOWNS[w.town];add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,Math.max(11,19*p.s),WALKER_COL[w.k]||'#c9b896',T.shape,T.col,false);ctx.globalAlpha=1})}
+  for(const bd of S.builds){if(!(bd.staff>0)||bd.hp===0||bd.fire)continue;for(const[i,sp]of workerSpots(bd,S.t).entries()){const p=proj(sp.x,sp.y,0);if(!p||p.d>4500)continue;const T=TOWNS[bd.town],hp=Math.max(11,19*p.s),pose=sp.idle||sp.walk&&!sp.carry?null:sp.carry?'carry':sp.work||WORK_POSE2[bd.k]||'hammer';add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,hp,'#c9b896',T.shape,T.col,false);if(pose)workTool2d(p,hp,pose,S.t+i*.37);ctx.globalAlpha=1})}}
+  for(const w of S.walkers||[]){const p=proj(w.x,w.y,0);if(!p||p.d>5000)continue;const T=TOWNS[w.town],hp=Math.max(11,19*p.s);add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);figure(p,hp,WALKER_COL[w.k]||'#c9b896',T.shape,T.col,false);
+    if(w.pose==='axe')workTool2d(p,hp,w.pose,S.t);
+    if(w.k==='wood'&&w.load>0){ctx.fillStyle='#7a5a36';ctx.fillRect(p.x-hp*.36,p.y-hp*1.25,hp*.72,hp*.15)}
+    ctx.globalAlpha=1})}
   for(const b of giantBoulders(g)){const p=proj(b.x,b.y,b.z);if(!p)continue;const col=partStone(b.part);add(p.d,()=>{ctx.globalAlpha=(1-clamp((p.d-1200)/5000,0,.62))*(S.role==='giant'?.85:nearFade(p));stone(p.x,p.y,b.r*p.s,col,b.n);ctx.globalAlpha=1})}
   for(const ch of S.chains){if(ch.hp<=0)continue;const a=bodyWorld(ch.c,ch.r),f=fwd(g),sx=-f.y,sy=f.x,dir=ch.c<COLS/2?-1:1,bx=a.x+sx*dir*520,by=a.y+sy*dir*520;const p1=proj(a.x,a.y,a.z),p2=proj(bx,by,0);if(!p1||!p2)continue;
     add(Math.max(p1.d,p2.d),()=>{ctx.strokeStyle='#26262a';ctx.lineWidth=Math.max(2,14*Math.min(p1.s,p2.s));ctx.beginPath();ctx.moveTo(p1.x,p1.y);ctx.quadraticCurveTo((p1.x+p2.x)/2,Math.max(p1.y,p2.y)+20*p2.s,p2.x,p2.y);ctx.stroke();
@@ -254,6 +268,8 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
   for(const s of S.shots){const z=1300*(1-s.t)+Math.sin(s.t*Math.PI)*350,p=proj(s.x,s.y,z);if(!p)continue;add(p.d,()=>{ctx.fillStyle='#1d1d1d';ctx.beginPath();ctx.arc(p.x,p.y,Math.max(3,12*p.s),0,7);ctx.fill()})}
   items.sort((a,b)=>b.d-a.d);for(const it of items)it.fn();
   econLabels(proj);
+  // the placement overlay in the 2D view too (a phone without WebGL still sees where a building can go)
+  try{placeOverlay(proj)}catch(e){}
   for(const t of S.towns){const p=proj(t.x,t.y,200);if(!p||p.d>9500)continue;lbl(t.name+(t.alive?' \u00b7 '+ageOf(t):' (ruins)'),p.x,p.y-14,12,t.col);if(t.alive)pbar(p.x,p.y,90,t.hp/t.max,'#9be08a')}
   labelRivalHeroes(proj);
   if(g.fallen>0&&!g.dead){const p=proj(g.x+fwd(g).x*700,g.y+fwd(g).y*700,300);if(p)lbl('The giant is down: '+Math.ceil(g.fallen)+' s to strike the Heart-stone',p.x,Math.max(70,p.y),13,'#ffcf6a')}

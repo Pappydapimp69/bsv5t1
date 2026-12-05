@@ -11,8 +11,10 @@ function recoverNearHouse(h,dt){if(h.mode!=='ground'||h.hp>=h.max||S.t-(h.hurtAt
 function territory(i){const out=[];for(const t of aliveTowns())if(t.i===i)out.push({x:t.x,y:t.y,r:ringR(t)});for(const b of S.builds)if(b.town===i&&b.k==='house')out.push({x:b.x,y:b.y,r:houseRange(b)});return out}
 function inTerritory(i,x,y){return territory(i).some(c=>Math.hypot(c.x-x,c.y-y)<=c.r)}
 function lakesNear(x,y,r){return S.prints.filter(p=>S.t-p.t>4&&Math.hypot(p.x-x,p.y-y)<r).length}
-const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6};
-function startJob(h,job){h.job={...job,t:0,dur:BUILD_TIME[job.k]};h.tx=h.ty=null;if(h.cl)h.cl.path=null;sfx('build',h.you);sayTo(h,'Building a '+job.k+'... ('+h.job.dur+' s)')}
+// every building takes time (owner, 2026-12-01: woodcutter, quarry, granary, carpenter and fire station had none and went up at once)
+const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6,woodcutter:6,quarry:8,granary:8,carpenter:7,firehouse:7};
+const buildTime=k=>BUILD_TIME[k]||6;
+function startJob(h,job){h.job={...job,t:0,dur:buildTime(job.k)};h.tx=h.ty=null;if(h.cl)h.cl.path=null;sfx('build',h.you);sayTo(h,'Building a '+job.k+'... ('+h.job.dur+' s)')}
 function stepJob(h,dt){const j=h.job;j.t+=dt;if(j.t<j.dur)return;h.job=null;if(j.kind==='site')finishSite(h,j.s,j.k);else finishBuild(h,j)}
 function dropJob(h){const j=h.job;if(!j)return;h.job=null;if(j.kind==='site'&&j.s.pending===h.id)j.s.pending=null}
 function build(h,k){const placement=k==='barracks'?barracksPlacement(h):null,why=canBuild(h,k,placement);
@@ -22,7 +24,7 @@ function build(h,k){const placement=k==='barracks'?barracksPlacement(h):null,why
 function finishBuild(h,j){sfx('build',h.you);if(j.k==='barracks')return finishBarracks(h,j);
   const hx=h.x,hy=h.y;h.x=j.x;h.y=j.y;const built=finishBuild0(h,j.k);h.x=hx;h.y=hy;return built}
 function foundVillage(ti,x,y){S.outposts[ti]++;const n=S.towns.length,names=[['Ashmere','Ashwell','Ashby'],['Brindle Ford','Brindlemoor','Brindlewick'],['Corvel Rest','Corvelmere','Corvel Hollow']];
-  const v={i:ti,id:n,name:names[ti][S.outposts[ti]-1],col:TOWNS[ti].col,shape:TOWNS[ti].shape,x,y,r:100,hp:1500,max:1500,alive:true,outpost:true,born:S.t,crystals:0};
+  const v={i:ti,id:n,name:names[ti][S.outposts[ti]-1],col:TOWNS[ti].col,shape:TOWNS[ti].shape,x,y,r:100,hp:1500,max:1500,alive:true,outpost:true,born:S.t,roadAt:S.t+C.TOWN_ROAD_TIME,crystals:0};
   S.towns.push(v);fillForagerHousing(v);return v}
 function outpostSiteOpen(x,y){return aliveTowns().every(t=>dist(t,{x,y})>=t.r+C.OUTPOST_GAP)}
 // where a caravan of settlers makes camp: open ground a long walk out from the town, clear of stone, other settlements and the giant's feet
@@ -53,7 +55,7 @@ function stepBuilds(dt){
     let collected=0;
     // every house of the player's town pays the player, whoever built it (the owner's rule); other towns' houses pay their builders
     for(const b of S.builds){if(b.k!=='house'||b.hp===0)continue;const owner=S.you&&b.town===S.you.town?S.you:S.humans.find(h=>h.id===b.owner);if(!owner)continue;
-      const st=S.towns[b.settlementId],gold=Math.round(HOUSE_RENT*(owner===S.you&&b.owner!==S.you.id?.5:1)*lv(b)*prospK(st)*(1+.25*civicOn(st,'market')));owner.gold+=gold;if(owner===S.you)collected+=gold}
+      const st=S.towns[b.settlementId],gold=Math.round(HOUSE_RENT*(owner===S.you&&b.owner!==S.you.id?.5:1)*lv(b)*prospK(st)*(1+.25*civicOn(st,'market')));owner.gold+=gold;owner.rentGot=(owner.rentGot||0)+gold;if(owner===S.you)collected+=gold}
     for(const b of S.builds){if(b.k!=='farm'||b.hp===0)continue;const owner=S.you&&b.town===S.you.town?S.you:S.humans.find(h=>h.id===b.owner);if(!owner)continue;owner.gold+=3;if(owner===S.you)collected+=3}
     if(collected&&S.you){S.rentAcc=(S.rentAcc||0)+collected;if(S.t-(S.rentSaid??-99)>=60){toast('House rent: +'+S.rentAcc+' gold.');S.rentAcc=0;S.rentSaid=S.t}}
   }
@@ -74,20 +76,20 @@ function upgrade(h,kind,o,bank=h){const near=bank===h&&h.you?storeNear(h):null,h
   if(kind==='house'){const t=S.towns[o.settlementId];if(t?.alive){t.max+=C.HOUSE_HP;t.hp+=C.HOUSE_HP}}
   sayTo(h,{town:promote?o.name+' is now a town.':o.name+' is raised to level '+o.lvl+': stronger walls, a wider build area, and its shop sells level '+o.lvl+' gear.',house:'House raised to level '+o.lvl+'. It now earns '+HOUSE_RENT*o.lvl+' gold every '+RENT_INTERVAL+' s.',tower:'Watchtower raised to level '+o.lvl+(o.spec?': '+o.spec:': it hits harder')+'.',cannon:'Cannon raised to level '+o.lvl+': faster and heavier shot.',brace:'Brace raised to level '+o.lvl+': the giant walks faster.',ladder:'Ladder lengthened: it reaches further down.'}[kind]);return true}
 // the nearest of your own things to upgrade: a house or tower beside you, or the town you stand in
-function upgradeTarget(h){const b=buildNear(h),t=townAt(h);
-  if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':null):canUpgrade(h,b.k,b);
+function upgradeTarget(h){const b0=buildNear(h),b=b0&&b0.k==='house'?null:b0,t=townAt(h);// houses grow by themselves (owner, 2026-11-30)
+  if(b){const tower=b.k==='tower',why=tower&&lv(b)===1&&!b.spec?(h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':matWhy(settleOf(b),upMat('tower',b))):canUpgrade(h,b.k,b);
     return{label:(tower?'tower':'house')+(upCost(b.k,b)!=null?' ('+upCost(b.k,b)+')':''),why,act:()=>tower&&!b.spec&&h.you&&!S.autoplay?(openTowerMenu(h,b),true):upgrade(h,b.k,b)}}
-  if(t&&t.i===h.town)return{label:(t.outpost?'outpost to town':'to '+nextAge(t)+' age')+' ('+(upCost('town',t)??'max')+')',why:canUpgrade(h,'town',t),act:()=>upgrade(h,'town',t)};
+  if(t&&t.i===h.town)return{label:(t.outpost?'outpost to town':'to '+nextAge(t)+' age')+' ('+(upCost('town',t)!=null?upCost('town',t)+' crystals'+(upMat('town',t)?', '+matTxt(upMat('town',t)):''):'max')+')',why:canUpgrade(h,'town',t),act:()=>upgrade(h,'town',t)};
   return null}
 // a tower's first raise chooses what it becomes
 const TOWER_SPECS={sharpen:'More damage on every shot',ballista:'Long range, heavy bolts, slow',volley:'Hits up to three targets at once',watchfire:'Heals your people nearby and lights raiders early'};
 function openTowerMenu(h,b){openMenu({title:'Raise this watchtower',body:`<p class="dim">${h.crystals} crystals stored. Its first raise decides what it becomes; later raises add damage.</p>`,
-  items:[...Object.keys(TOWER_SPECS).map(k=>({label:k[0].toUpperCase()+k.slice(1)+' \u2013 '+C.UP.tower[0]+' crystals',sub:TOWER_SPECS[k],why:h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':null,act:()=>{if(upgrade(h,'tower',b)){if(k!=='sharpen')b.spec=k}closeMenu()}})),{label:'Leave it',act:closeMenu}],grid:true,back:closeMenu})}
+  items:[...Object.keys(TOWER_SPECS).map(k=>({label:k[0].toUpperCase()+k.slice(1)+' \u2013 '+C.UP.tower[0]+' crystals, '+matTxt(upMat('tower',b)),sub:TOWER_SPECS[k],why:h.crystals<C.UP.tower[0]?'Need '+(C.UP.tower[0]-h.crystals)+' more crystals':matWhy(settleOf(b),upMat('tower',b)),act:()=>{if(upgrade(h,'tower',b)){if(k!=='sharpen')b.spec=k}closeMenu()}})),{label:'Leave it',act:closeMenu}],grid:true,back:closeMenu})}
 // what you could raise right now, seen from twice the reach of the Upgrade action (the person: it should show
 // you have the material before you walk up to it): your houses and towers within 180 (the action's reach is 90),
 // your town from twice its radius, and on the giant your cannons and braces within two cells
-function readyToRaise(h,b){if(b.k==='tower'&&lv(b)===1&&!b.spec)return h.crystals>=C.UP.tower[0];return!canUpgrade(h,b.k,b)}
-function barracksFlags(){const h=S&&S.you;if(!h||S.role!=='human')return;for(const b of S.builds){if(b.k!=='barracks'||Math.hypot(b.x-h.x,b.y-h.y)>1800)continue;
+function readyToRaise(h,b){if(b.k==='tower'&&lv(b)===1&&!b.spec)return h.crystals>=C.UP.tower[0]&&!matWhy(settleOf(b),upMat('tower',b));return!canUpgrade(h,b.k,b)}
+function barracksFlags(){const h=S&&S.you;if(!h||S.role!=='human'||townView)return;for(const b of S.builds){if(b.k!=='barracks'||Math.hypot(b.x-h.x,b.y-h.y)>1800)continue;
   const k=playerBuilt(b)?(b.order&&b.order.k):b.way,ti=b.order&&b.order.ti,t=k==='town'?'Defending':k==='giant'?'Guarding the giant':k==='tend'?'Tending the giant':k==='hunt'?'Hunting the giant':k==='attack'?'Attacking '+TOWNS[ti].name:'At the barracks';
   const q=p3(b.x,b.y,150);if(q)lbl((playerBuilt(b)?'Your barracks: ':TOWNS[b.town].name+': ')+t,q.x,q.y,11,TOWNS[b.town].col)}}
 function upgradeReady(){const h=S&&S.you;if(!h||h.dead||S.over||S.role!=='human')return;const pulse=.5+.5*Math.sin(S.t*5),out=[];

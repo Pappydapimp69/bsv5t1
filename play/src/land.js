@@ -30,6 +30,30 @@ function landSearch(N,cost,starts,goal){const D=new Float64Array(N*N).fill(Infin
     const i=k%N,j=(k-i)/N;for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){if(!di&&!dj)continue;const a=i+di,b=j+dj;if(a<0||b<0||a>=N||b>=N)continue;const kk=b*N+a,c=cost(k,kk,di&&dj?1.4142:1);if(!(c<Infinity))continue;const nv=v+c;if(nv<D[kk]){D[kk]=nv;P[kk]=k;push(kk,nv)}}}
   return goal?null:D}
 const landCell=(x,y)=>clamp(Math.round(y/LAND.CS),0,LAND.N-1)*LAND.N+clamp(Math.round(x/LAND.CS),0,LAND.N-1);
+function fellTree(tree,direction,cut=false){
+  if(tree.fell!=null)return;
+  tree.fell=S.t;tree.fd=direction;tree.cut=cut;
+  (S.felledTrees??=[]).push(S.trees.indexOf(tree))
+}
+const TREE_CELL=250,TREE_COLS=Math.ceil(C.MAP/TREE_CELL)+2;
+function stepTreeFalls(){
+  if(S.treeGrid?.trees!==S.trees){
+    const cells=new Map();
+    for(const tree of S.trees){const k=Math.floor(tree.x/TREE_CELL)+Math.floor(tree.y/TREE_CELL)*TREE_COLS;
+      if(!cells.has(k))cells.set(k,[]);cells.get(k).push(tree)}
+    S.treeGrid={trees:S.trees,cells}
+  }
+  for(const foot of S.g.feet){
+    const lift=foot.air>0?Math.sin((1-foot.air/foot.dur)*Math.PI)*170:0;
+    if(lift>120)continue;
+    const cell=Math.floor(foot.x/TREE_CELL)+Math.floor(foot.y/TREE_CELL)*TREE_COLS;
+    for(let y=-1;y<=1;y++)for(let x=-1;x<=1;x++){
+      const trees=S.treeGrid.cells.get(cell+x+y*TREE_COLS);if(!trees)continue;
+      for(const tree of trees)if(tree.fell==null&&dist(tree,foot)<=C.FOOT_R+60)
+        fellTree(tree,Math.atan2(tree.y-foot.y,tree.x-foot.x))
+    }
+  }
+}
 // a grid path as a smooth line: corners cut twice (Chaikin), then points about every 90 units
 function landLine(cells){let p=cells.map(k=>({x:(k%LAND.N)*LAND.CS,y:Math.floor(k/LAND.N)*LAND.CS}));
   for(let it=0;it<2;it++){if(p.length<3)break;const q=[p[0]];for(let i=0;i<p.length-1;i++){const a=p[i],b=p[i+1];q.push({x:a.x*.75+b.x*.25,y:a.y*.75+b.y*.25},{x:a.x*.25+b.x*.75,y:a.y*.25+b.y*.75})}q.push(p[p.length-1]);p=q}

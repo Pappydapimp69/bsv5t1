@@ -160,11 +160,23 @@ function g3Update(){const g=S.g,t=S.t;
   // the tip of a limb hung from (x,y,z) and swung forward by a: where a hand holds its tool
   const tip=(x,y,z,len,face,a)=>({x:x+Math.cos(face)*Math.sin(a)*len,y:y+Math.sin(face)*Math.sin(a)*len,z:z-Math.cos(a)*len});
   const stride=(o,x,y,r)=>{let w=G3.walk.get(o);if(!w){w={x,y,ph:0,sp:0};G3.walk.set(o,w)}const d=Math.hypot(x-w.x,y-w.y);w.x=x;w.y=y;if(d<80)w.ph+=d/r;w.sp+=((d>.2&&d<80?1:0)-w.sp)*.25;return w};
+  // each workplace's own work (owner, 2026-12-01): axes at woodcutters, picks at quarries, hoes on farms, saws at the carpenter...
+  const WORK_POSE={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard'};
   const fig=(h,x,y,z,col,badge,you,face)=>{if(hi>=C.FIG_MAX)return;const s=you?1.25:1,w=stride(h,x,y,9*s),sw=Math.sin(w.ph)*.7*w.sp,cl=h.mode==='climb'&&h.cl,fall=cl&&cl.fall;
     let legA=sw,legB=-sw,armL=-sw*.8,armR=sw*.8,bob=Math.abs(Math.sin(w.ph))*3*w.sp,tool=true;
     if(w.sp<.05){armL=.08+Math.sin(t*1.7+h.id)*.05;armR=.08+Math.sin(t*1.7+h.id+1)*.05;bob=Math.sin(t*1.7+h.id)*.6}
     if(fall){armL=2.6+Math.sin(t*21)*.5;armR=2.6-Math.sin(t*21)*.5;legA=Math.sin(t*17)*.7;legB=-legA;tool=false}
     else if(cl){const M=cl.move,k=M?Math.sin(Math.min(1,M.t)*Math.PI):0,alt=h.id%2?1:-1;armL=2.5+.45*k*alt;armR=2.5-.45*k*alt;legA=.5-.4*k*alt;legB=.5+.4*k*alt;tool=false;bob=0}
+    else if(h.pose){const P=h.pose,ph=t+(h.id%97)*.37;if(P==='carry'){armR=armL=2.7;tool=false}
+      else if(P==='axe'){const k=Math.sin(ph*4.5);armR=armL=1.4+k*1.3;legA=legB=0;bob=-Math.max(0,k)*1.5}
+      else if(P==='pick'){const k=Math.abs(Math.sin(ph*3.6));armR=armL=2.7-k*2.3;legA=.25;legB=-.25;bob=-k*2.5}
+      else if(P==='hoe'){const k=Math.sin(ph*2.6);armR=armL=.9+k*.6;legA=.3;legB=-.2;bob=-1.5-k}
+      else if(P==='saw'){const k=Math.sin(ph*7);armR=1.35+k*.35;armL=1.35-k*.35;legA=.2;legB=-.2}
+      else if(P==='draw'){const k=Math.sin(ph*2.2);armR=1.9+k*.6;armL=1.9-k*.6;legA=legB=0;tool=false}
+      else if(P==='lift'){const k=Math.sin(ph*1.6);armR=armL=1.5+k*.35;bob=k*1.5;tool=false}
+      else if(P==='brush'){armR=1.3+Math.sin(ph*6)*.45;armL=.3;legA=legB=0}
+      else if(P==='guard'){armR=2.9;armL=.15+Math.sin(ph)*.05;legA=legB=0;bob=Math.sin(ph*.8)*.4}
+      else{armR=1.7+Math.sin(ph*11)*.9;armL=.5;legA=legB=0}}
     else if(h.job){armR=1.7+Math.sin(t*11)*.9;armL=.5;legA=legB=0}
     if(h.charge&&h.charge.t>CB.CHARGE_MIN){armR=2.5+.6*chargeK(h.charge.t)}else if(h.swing>0){const k=1-h.swing/.2;armR=3-2.5*k}
     const sx=-Math.sin(face),sy=Math.cos(face),zb=z+bob;
@@ -186,7 +198,7 @@ function g3Update(){const g=S.g,t=S.t;
   // the settlers at work: each staffed workplace near the camera shows its workers working at it (they do not wander);
   // kept in G3.villagers, which the speech bubbles read
   {const vs=G3.villagers||(G3.villagers=new Map()),c=S.cam,seen=new Set();for(const bd of S.builds.filter(b=>b.staff>0&&b.hp!==0&&!b.fire&&Math.hypot(b.x-c.x,b.y-c.y)<4000).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))){
-      workerSpots(bd,t).forEach((p,i)=>{const key=(bd.id||(bd.id=S.nextId++))*10+i;let v=vs.get(key);if(!v){v={id:key,x:p.x,y:p.y,fa:0,nobadge:1,job:{},town:bd.town};vs.set(key,v)}seen.add(key);v.x=p.x;v.y=p.y;v.fa=p.face;
+      workerSpots(bd,t).forEach((p,i)=>{const key=(bd.id||(bd.id=S.nextId++))*10+i;let v=vs.get(key);if(!v){v={id:key,x:p.x,y:p.y,fa:0,nobadge:1,job:{},town:bd.town};vs.set(key,v)}seen.add(key);v.x=p.x;v.y=p.y;v.fa=p.face;v.pose=p.idle||p.walk&&!p.carry?null:p.carry?'carry':p.work||WORK_POSE[bd.k]||'hammer';v.job=p.idle||p.walk?null:v.job||{};
         fig(v,v.x,v.y,groundH(v.x,v.y),['#c9b896','#a8b4a0','#b8a0a0','#a0a8b8'][i%4],TOWNS[bd.town].col,false,v.fa)})}
     for(const k of vs.keys())if(!seen.has(k))vs.delete(k)}
   // settlers on the move (immigrants, workers going to and from work), nearest the camera first so the pool keeps those in view
@@ -231,9 +243,12 @@ function g3Update(){const g=S.g,t=S.t;
   let wa=0;for(const pd of S.prints){if(wa>=200)break;const f=Math.min(1,(t-pd.t)/4);if(f<=0)continue;put(G3.water,wa++,pd.x,pd.y,groundH(pd.x,pd.y)+3,C.FOOT_R*1.15*f,1,C.FOOT_R*.75*f,-pd.a)}G3.water.count=wa;G3.water.instanceMatrix.needsUpdate=true;
   // towns, what people built, ruins, caravans, cannons and braces on the giant, shots
   let bx=0,rf=0,dc=0,ba=0;econ3dStart();const B=(x,y,z,sx,sy,sz,col,ry)=>{if(bx<1800){put(G3.box,bx,x,y,z,sx,sy,sz,ry||0);G3.box.setColorAt(bx++,_c.set(col))}};
+    // bazaar traders carrying furniture wear a crate on their shoulders
+    for(const w of S.walkers||[])if(w.furn>0&&Math.hypot(w.x-S.cam.x,w.y-S.cam.y)<3000){const wz=groundH(w.x,w.y);B(w.x,w.y,wz+50,13,10,13,'#8a5a2e',w.fa||0);B(w.x,w.y,wz+55.5,14,1.5,14,'#6b4422',w.fa||0)}
+    for(const w of S.walkers||[])if(w.k==='wood'&&w.load>0&&dist(w,S.cam)<3000)B(w.x,w.y,groundH(w.x,w.y)+54,37,10,10,'#7a5a36',w.fa+Math.PI/2);
   const RF=(x,y,z,r,h,col)=>{if(rf<600){put(G3.roof,rf,x,y,z,r,h,r,Math.PI/4);G3.roof.setColorAt(rf++,_c.set(col))}};
   for(const tw of S.towns){const z=groundH(tw.x,tw.y);if(dc<40){put(G3.disc,dc,tw.x,tw.y,z-2,tw.r,8,tw.r,0);G3.disc.setColorAt(dc++,_c.set(tw.alive?'#a58f69':'#4a423b'))}
-    const r2=mulberry32(tw.id*97+11),n=tw.alive?(tw.outpost?7:14)+(tw.houses||0)*2:5;for(let i=0;i<n;i++){const a=r2()*6.28,dd=r2()*tw.r*.82,hx=tw.x+Math.cos(a)*dd,hy=tw.y+Math.sin(a)*dd,w=20+r2()*12,hh=tw.alive?16+r2()*14:5,roof=i%3?'#8a4a36':'#5a5f6b';
+    const r2=mulberry32(tw.id*97+11),n=tw.alive?(tw.outpost?4:6):5;for(let i=0;i<n;i++){const a=r2()*6.28,dd=r2()*tw.r*.82,hx=tw.x+Math.cos(a)*dd,hy=tw.y+Math.sin(a)*dd,w=20+r2()*12,hh=tw.alive?16+r2()*14:5,roof=i%3?'#8a4a36':'#5a5f6b';
       B(hx,hy,z+hh/2,w,hh,w*.8,tw.alive?'#ddd1b6':'#4e4740',a);if(tw.alive)RF(hx,hy,z+hh+8,w*.78,16,roof)}
     if(tw.alive){B(tw.x,tw.y,z+55,10,110,10,'#cfc3aa');RF(tw.x,tw.y,z+125,10,30,'#cfc3aa');B(tw.x,tw.y,z+150,14,14,14,tw.col,t)}}
   for(const o of S.humans)if(o.job&&!o.dead){const j=o.job,f=j.t/j.dur;if(j.kind==='ground'){const z=groundH(j.x,j.y),hh=(j.k==='tower'?95:j.k==='outpost'?60:34)*Math.max(.08,f);B(j.x+30,j.y,z+hh/2,j.k==='outpost'?90:40,hh,j.k==='outpost'?90:32,'#9a7a4e');B(j.x+30,j.y,z+hh+4,j.k==='outpost'?100:48,4,j.k==='outpost'?100:40,'#6b5236')}else{const a=bodyWorld(j.s.c+.5,j.s.r+.5,climbing3D()?.face??o.cl?.face),z=groundH(a.x,a.y)+a.z;B(a.x,a.y,z,50*f+8,10,30,'#9a7a4e',g.ang)}}

@@ -62,9 +62,8 @@ function pickGoalFolk(h){
   }
   return beast?{k:'monster',id:beast.id}:crystal?{k:'crystal',x:crystal.x,y:crystal.y}:shop;
 }
-// ---- the foragers' economy: they bank crystals in the town store, raise the town with them, build houses with their
-// gold, and lay roads to their town's outposts; settlements joined by road share one crystal store
-C.ROAD_COST=40;C.FOLK_HOUSES=6;
+// ---- the foragers' economy: they bank crystals in the town store, raise the town with them and build houses with gold
+C.TOWN_ROAD_TIME=15;
 function linked(t){const out=[t],seen=new Set([t.id]);S.links=S.links||[];
   for(let k=0;k<out.length;k++)for(const [a,b] of S.links){const o=a===out[k].id?b:b===out[k].id?a:null;if(o==null||seen.has(o))continue;const u=S.towns.find(x=>x.id===o);if(u&&u.alive&&u.i===t.i){seen.add(o);out.push(u)}}
   return out}
@@ -72,25 +71,44 @@ const poolOf=t=>linked(t).reduce((n,u)=>n+(u.crystals||0),0);
 function spendPool(t,c){for(const u of linked(t)){const d=Math.min(c,u.crystals||0);u.crystals-=d;c-=d;if(c<=0)break}}
 // the settlement whose store the player can draw on: one of their own whose build area they stand in
 function storeNear(h){if(!h||h.mode==='climb')return null;let best=null;for(const t of aliveTowns())if(t.i===h.town&&withinLimits(t,h.x,h.y)&&(!best||dist(t,h)<dist(best,h)))best=t;return best}
-function folkRaiseTown(h,t){const c=upCost('town',t);if(c==null||poolOf(t)<c)return false;spendPool(t,c);const promote=t.outpost;t.lvl=lv(t)+1;t.max+=600;t.hp+=600;t.r+=20;if(promote)t.outpost=false;else startCaravan(t);
+function folkRaiseTown(h,t){const c=upCost('town',t);if(c==null||poolOf(t)<c)return false;if(lv(t)>=2&&!t.outpost&&!(civicIn(t,'well')&&civicIn(t,'market')))return false;const m=upMat('town',t);if(matWhy(t,m))return false;if(m)for(const k in m)spendStock(t,k,m[k]);spendPool(t,c);const promote=t.outpost;t.lvl=lv(t)+1;t.max+=600;t.hp+=600;t.r+=20;if(promote)t.outpost=false;else startCaravan(t);
   if(S.you&&S.role==='human'&&S.you.town===t.i)toast(t.name+'\u2019s foragers raised it to level '+t.lvl+' with the town\u2019s crystals'+(promote?': it is now a town.':'.'));return true}
-function folkBuildHouse(h,t){if(!t.heroHouse||(t.houses||0)>=houseCap(t)||h.gold<C.COST.house+15||resWhy(t,'house'))return false;
+// Bots add housing when there are fewer than three vacant places, counting houses under construction.
+const risingHouses=t=>S.humans.filter(x=>x.job&&x.job.k==='house'&&x.job.kind==='ground'&&nearestOwn(x.town,x.job.x,x.job.y)===t).length;
+const needsHousing=t=>popCap(t)-popOf(t)+risingHouses(t)*occCap({lvl:1})<3;
+function folkBuildHouse(h,t){if(!t.heroHouse||!needsHousing(t)||h.gold<C.COST.house+15||resWhy(t,'house'))return false;
   for(let k=0;k<12;k++){const a=rr(0,6.28),d=t.r+rr(50,170),x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;
     if(!withinLimits(t,x,y)||inSolid(x,y,30)||S.builds.some(b=>Math.hypot(b.x-x,b.y-y)<50)||S.prints.some(p=>Math.hypot(p.x-x,p.y-y)<C.FOOT_R*1.2))continue;
-    h.gold-=C.COST.house;payRes(t,'house');const hx=h.x,hy=h.y;h.x=x;h.y=y;finishBuild0(h,'house');h.x=hx;h.y=hy;
-    if(S.you&&S.role==='human'&&S.you.town===t.i&&nearPlayer(t))toast('A forager of '+t.name+' built a house.');return true}
+    if(h.job)return false;h.gold-=C.COST.house;payRes(t,'house');startJob(h,{kind:'ground',k:'house',x,y});// it rises over its build time (RULES 29)
+    if(S.you&&S.role==='human'&&S.you.town===t.i&&nearPlayer(t))toast('A forager of '+t.name+' is building a house.');return true}
   return false}
-function folkLayRoad(h,t){if(h.gold<C.ROAD_COST)return false;S.links=S.links||[];
-  const mine=new Set(linked(t).map(u=>u.id)),to=aliveTowns().filter(u=>u.i===t.i&&!mine.has(u.id)).sort((a,b)=>dist(a,t)-dist(b,t))[0];if(!to)return false;
-  h.gold-=C.ROAD_COST;S.links.push([t.id,to.id]);
-  // a road on the land: walkable faster (like the old roads) and drawn on the ground
-  const line=[];const n=Math.ceil(dist(t,to)/150);for(let k=0;k<=n;k++){const x=t.x+(to.x-t.x)*k/n,y=t.y+(to.y-t.y)*k/n;line.push({x,y});if(S.land&&S.land.road)S.land.road[landCell(x,y)]=1}
+// Settlements lay a road after founding, even when their foragers have no gold.
+function stepTownRoads(){
+  const towns=aliveTowns();
+  for(const t of towns){
+    if(t.roadAt==null||S.t<t.roadAt)continue;
+    const connected=new Set(linked(t));
+    const neighbors=towns.filter(u=>u.i===t.i&&u.id<t.id&&!connected.has(u)).sort((a,b)=>dist(a,t)-dist(b,t));
+    if(neighbors.some(to=>layTownRoad(t,to))||!neighbors.length)t.roadAt=null;
+    else t.roadAt=S.t+C.TOWN_ROAD_TIME
+  }
+}
+function layTownRoad(t,to){
+  const {N,CS}=LAND,{h,road,wet}=S.land,goal=landCell(to.x,to.y);
+  const open=(x,y)=>!inSolid(x,y,20);
+  const path=landSearch(N,(a,b,len)=>{
+    const x=b%N*CS,y=Math.floor(b/N)*CS;
+    if(wet[b]===2||!open(x,y)||!open((a%N*CS+x)/2,(Math.floor(a/N)*CS+y)/2))return Infinity;
+    return (len*CS+Math.abs(h[a]-h[b])*7+(wet[b]?260:0))*(road[b]?.33:1)
+  },[landCell(t.x,t.y)],b=>b===goal);
+  if(!path)return false;
+  S.links.push([t.id,to.id]);for(const cell of path)road[cell]=1;
+  const line=landLine(path);
   line.w=.5;(S.roads=S.roads||[]).push(line);groundSeed=-1;chron('Foragers of '+t.name+' laid a road to '+to.name+'; the two now share one crystal store.');
   if(S.you&&S.role==='human'&&S.you.town===t.i)toast('Foragers laid a road from '+t.name+' to '+to.name+': they now share one crystal store.');return true}
 function botFolkShop(h){const t=townAt(h);if(!t||wallsDown(t))return;
   if(isForager(h)&&foragerHome(h)===t){unloadPack(h,t);
-    // what the folk do with the town's crystals and their own gold, one thing per visit
-    if(!folkRaiseTown(h,t)&&!(rnd()<.35&&folkLayRoad(h,t)))if(rnd()<.4)folkBuildHouse(h,t)}
+    if(!folkRaiseTown(h,t)&&rnd()<.4)folkBuildHouse(h,t)}
   if(!h.potions&&h.gold>=C.COST.potion){h.gold-=C.COST.potion;h.potions++}}
 // the soldiers carry the town's way toward the giant: the old roles, minus gathering
 function readyToWake(h){return !!h.horn&&!S.g.awake&&!S.g.dead&&allWeak()&&!nightLock()}
@@ -218,11 +236,16 @@ C.WAVE_FIRST=55;C.WAVE_REST=[30,60];C.WAVE_BOUNTY=15;
 function stepWaves(){S.waves=S.waves||[0,1,2].map(i=>({n:0,next:C.WAVE_FIRST+i*12,ev:null}));
   for(let i=0;i<3;i++){const W=S.waves[i],t=S.towns.find(x=>x.i===i&&x.alive&&!x.outpost);if(!t)continue;
     if(W.ev){if(S.events.includes(W.ev))continue;W.ev=null;W.next=S.t+rr(C.WAVE_REST[0],C.WAVE_REST[1])*(S.g.awake?1.5:1);continue}
-    if(tutChapter()<2&&S.t<480){W.next=Math.max(W.next,S.t+20);continue}
+    if(tutChapter()<2){W.next=Math.max(W.next,S.t+20);continue}
     if(S.t<W.next||nightLock())continue;W.n++;const size=Math.min(9,2+W.n),trolls=W.n>=3?Math.min(3,Math.floor((W.n-1)/2)):0;
     startRaid(t,'Wave '+W.n+': beasts gather beyond '+t.name+' and march in 20 s!',null,size,trolls);W.ev=S.events[S.events.length-1];W.ev.wave=W.n}}
 function stepEvents(dt){stepWaves();stepPois(dt);stepCritters(dt);stepGoals();stepFestival();humanHints();
-  for(let i=0;i<3;i++){const n=S.raided[i];if(n<C.RAID_AT.length&&wealth(i)>=C.RAID_AT[n]&&factionAlive(i)){S.raided[i]++;const t=nearestOwn(i,C.MAP/2,C.MAP/2);if(t)startRaid(t,'Beasts are gathering beyond '+t.name+', drawn by its wealth. They march in 20 s!')}}
+  // wealth raids: one per threshold crossed. In the player's town chapter a raid that comes due is skipped, not saved up
+  // (saved up, two raids and a wave fell on Ashville within 20 s of the giant chapter opening, seed 3); and none starts
+  // within 90 s of another raid on the same town
+  for(let i=0;i<3;i++){const n=S.raided[i];if(n<C.RAID_AT.length&&wealth(i)>=C.RAID_AT[n]&&factionAlive(i)){const t=nearestOwn(i,C.MAP/2,C.MAP/2);
+    if(S.you&&i===S.you.town&&tutChapter()<2){S.raided[i]++;continue}if(t&&S.t-(t.raidT??-1e9)<90)continue;
+    S.raided[i]++;if(t)startRaid(t,'Beasts are gathering beyond '+t.name+', drawn by its wealth. They march in 20 s!')}}
   for(let k=S.events.length-1;k>=0;k--){const e=S.events[k];
     if(e.k==='raid'){const left=S.monsters.filter(m=>m.raid===e);const town=S.towns.find(t=>t.id===e.town);if(!left.length||!town||!town.alive){S.events.splice(k,1);if(town&&town.alive&&!left.length){if(e.say)eventSay('The raid on '+town.name+' is beaten off.');
         // the bounty: everyone who killed a beast of this raid is paid, and the town banks a crystal

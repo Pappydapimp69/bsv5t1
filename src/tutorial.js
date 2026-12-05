@@ -27,7 +27,7 @@ function tutSpot(h,dx,dy){const t=S.towns[h.town],b=tutHouses(h)[0],o=b||{x:t.x+
 function tutWoodSpot(h){const t=S.towns[h.town],o=tutSpot(h,0,0);if(S.tut.base.woodSpot)return S.tut.base.woodSpot;const tr=(S.trees||[]).filter(r=>withinLimits(t,r.x,r.y)&&Math.hypot(r.x-t.x,r.y-t.y)>t.r+60).sort((a,c)=>Math.hypot(a.x-o.x,a.y-o.y)-Math.hypot(c.x-o.x,c.y-o.y))[0];
   return S.tut.base.woodSpot=tr?{x:tr.x+(t.x-tr.x)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y)),y:tr.y+(t.y-tr.y)*120/Math.max(1,Math.hypot(t.x-tr.x,t.y-tr.y))}:tutSpot(h,-260,10)}
 function tutFarmSpot(h){const t=S.towns[h.town];return botSite(t,'farm',()=>.37)||tutSpot(h,-200,140)}
-const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'), then walk to a green spot (the light marks a good one) and press Place. '+what;
+const tutBuildHint=(k,what)=>'Press Build, open '+buildTabOf(k)+' and choose '+bName({k})+' ('+C.COST[k]+' gold'+(costText(k)?', '+costText(k):'')+'), then move the preview to a green spot (the light marks a good one) and press Place. '+what;
 const tutAfter=id=>()=>tutDone(id);
 function tutHousingSpot(h){
   const t=S.towns[h.town],streets=[...townStreets(t).values()].reverse();
@@ -44,10 +44,10 @@ const FIRST_DAY=[
   // 1 · your town: one goal after another, each ending in something visible
   {id:'charter',ch:1,start:true,name:'Take “A town of our own” at the Board',hint:'In Ashville press Town, open the Board and take “A town of our own”. Board quests and jobs pay: this one pays gold, wood and stone as each building goes up.',
    target:h=>S.towns[h.town],check(h){return(h.quests||[]).some(q=>q.id==='charter')}},
-  {id:'roads',bk:'road',ch:1,appear:tutAfter('charter'),name:'Lay a road from the Hall',hint:'Press Build, open Housing and choose Road. Start at the Hall tile, then mark where the straight street ends. Roads are free.',
-   target:h=>housingTile(S.towns[h.town]),check:h=>!!tutHas(h,'road')},
+  {id:'roads',bk:'road',ch:1,appear:tutAfter('charter'),name:'Lay a road from the Hall',hint:'Press Build, open Housing and choose Road. Start on a clear tile near the Hall, then mark where the straight street ends. Roads are free.',
+   target:h=>hallStreet(S.towns[h.town]),check:h=>!!tutHas(h,'road')},
   {id:'house',bk:'house',ch:1,appear:tutAfter('roads'),get name(){const h=S.you,b=h&&tutHouses(h)[0];return b?'Settlers move into your house':'Build a house'},
-   get hint(){return 'Press Build, open Housing and choose Housing zone. Mark plots beside your road. Each plot costs 5 food and 5 stone. Confirm the same tile twice to zone one home.'},
+   get hint(){return 'Press Build, open Housing and choose Housing zone. Mark plots beside a road and pay up front. Migrants build the homes. Confirm the same tile twice to zone one home.'},
    count:h=>{const b=tutHouses(h)[0];return b?b.occ+'/'+occCap(b):''},target(h){return tutHouses(h)[0]||tutHousingSpot(h)},check(h){return tutHouses(h).some(b=>b.occ>0)}},
   {id:'taxes',bk:'taxoffice',ch:1,appear:tutAfter('house'),get name(){return S.you&&tutHas(S.you,'taxoffice')?'Collect your first taxes':'Build a tax collector'},
    get hint(){return tutBuildHint('taxoffice','The collector visits occupied houses and brings their taxes back to the town treasury.')},cost:()=>C.COST.taxoffice,
@@ -56,9 +56,9 @@ const FIRST_DAY=[
    get hint(){return tutBuildHint('woodcutter','Build it near trees. Workers fell the nearest trees and bring the logs to the woodcutter. Storage yards take overflow from woodcutters and quarries.')},cost:()=>C.COST.woodcutter,
    target(h){return tutHas(h,'woodcutter')||tutWoodSpot(h)},check(h){return S.builds.some(b=>b.k==='woodcutter'&&b.town===h.town&&(crewOf(b)||0)>0)}},
   {id:'well',bk:'well',ch:1,appear:tutAfter('woodcutter'),get name(){return S.you&&tutHas(S.you,'well')?'Water reaches your house':'Build a well beside your house'},
-   get hint(){return tutBuildHint('well','Its carrier fills the houses he passes: water jars show at the door. Not on high ground.')},cost:()=>C.COST.well,
+   get hint(){return tutBuildHint('well','A staffed well supplies road-connected houses within four tiles.')},cost:()=>C.COST.well,
    target(h){return tutHas(h,'well')?tutHouses(h)[0]:tutSpot(h,-110,60)},check(h){return tutHouses(h).some(b=>b.wateredT!=null)}},
-  {id:'farm',bk:'farm',ch:1,appear:tutAfter('well'),name:'Build a farm beside a river',get hint(){return tutBuildHint('farm','Farms must stand beside a river. The field grows for 60 s, then is harvested.')},cost:()=>C.COST.farm,
+  {id:'farm',bk:'farm',ch:1,appear:tutAfter('well'),name:'Build a farm beside a river',get hint(){return tutBuildHint('farm','Farms go beside a river or canal. Give the farm a road for harvest deliveries.')},cost:()=>C.COST.farm,
    target(h){return tutFarmSpot(h)},check(h){return!!tutHas(h,'farm')}},
   {id:'granary',bk:'granary',ch:1,appear:tutAfter('farm'),name:'Build a granary',get hint(){return tutBuildHint('granary','It takes in the harvest and carts grain to your bazaars.')},cost:()=>C.COST.granary,
    target(h){return tutSpot(h,-150,-90)},check(h){return!!tutHas(h,'granary')}},
@@ -123,7 +123,7 @@ function tutTracked(){if(!tutActive()||!S.you)return null;const h=S.you,gs=tutGo
   const req=gs.find(g=>g.ch===S.tut.ch&&!g.side);if(req&&req.cost&&buildGold(h,firstTown(h.town))<req.cost()){const j=gs.find(g=>g.id==='job');if(j)return j}if(req)return req;let b=null,bd=1e9;for(const g of gs){const p=g.target(h);const d=Math.hypot(p.x-h.x,p.y-h.y);if(d<bd){bd=d;b=g}}return b}
 function tutStep(){return tutTracked()}
 function tutCycle(){const h=S.you,gs=tutGoals().filter(g=>g.target&&g.target(h));if(!gs.length)return;const i=gs.findIndex(g=>g===tutTracked()),n=gs[(i+1)%gs.length];S.tut.track=n.id;toast('The light follows: '+n.name+'.')}
-function tutOpenGoal(g,h,quiet){if(S.tut.open[g.id]||g.only&&!g.only(h))return;S.tut.open[g.id]=S.t;if(g.setup)g.setup(h);if(!quiet&&!S.headless){toast('New goal: '+g.name+'. '+g.hint)}}
+function tutOpenGoal(g,h,quiet){if(S.tut.open[g.id]||g.only&&!g.only(h))return;S.tut.open[g.id]=S.t;if(g.setup)g.setup(h);}
 function tutOpenChapter(ch,h){S.tut.ch=ch;S.tut.chT=S.t;S.tut.lastProgress=S.t;if(S.tut.progT==null)S.tut.progT=S.t;if(ch===1)tutBase(h,'found0',tutFound());for(const g of FIRST_DAY)if(g.ch===ch&&g.start)tutOpenGoal(g,h,true);S.tut.cardDue=true}
 function tutMain(ch){return FIRST_DAY.filter(g=>g.ch===ch&&!g.lesson&&!g.side)}
 function tutChapterDone(ch){const C2=CHAPTERS[ch],gs=tutMain(ch),n=gs.filter(g=>S.tut.done_[g.id]).length;return(C2.req||[]).every(id=>S.tut.done_[id])&&n>=(C2.need==='all'?gs.length:C2.need)}
@@ -134,7 +134,7 @@ function stepTutorial(dt){if(!tutActive())return;const h=S.you;if(!h||h.dead||S.
   if(tutOpen('job')&&S.t%2<dt)tutWolves(h);
   // goals that appear when you meet what they are about (this chapter and earlier ones)
   for(const g of FIRST_DAY)if(g.ch<=T.ch&&g.ch>0&&!T.open[g.id]&&g.appear&&g.appear(h))tutOpenGoal(g,h);
-  for(const g of tutGoals())if(g.check(h)){const p0=T.progT??T.lastProgress;if(S.t-p0>(T.maxGap||0)){T.maxGap=S.t-p0;T.maxGapAt=g.id}T.done_[g.id]=S.t;T.lastProgress=S.t;T.progT=S.t;tutLogSave();if(!S.headless){sfx('coin');toast('Goal done: '+g.name.replace(/^./,c=>c.toUpperCase())+'.')}if(T.track===g.id)T.track=null}
+  for(const g of tutGoals())if(g.check(h)){const p0=T.progT??T.lastProgress;if(S.t-p0>(T.maxGap||0)){T.maxGap=S.t-p0;T.maxGapAt=g.id}T.done_[g.id]=S.t;T.lastProgress=S.t;T.progT=S.t;tutLogSave();if(!S.headless){sfx('coin')}if(T.track===g.id)T.track=null}
   if(S.t%30<dt)tutLogSave();
   if(T.done_.knee){tutFinish();return}
   if(tutChapterDone(T.ch)&&T.ch<CHAPTERS.length-1)tutOpenChapter(T.ch+1,h);

@@ -99,6 +99,7 @@ function stepCombat(dt){for(const m of S.monsters.slice())if(m.kb)knockStep(m,dt
 let flickDir=null;
 function combatPresses(list,wm){const h=S.you,out=[];for(const a of list){
     if(a==='D'){const fd=flickDir;flickDir=null;if(h&&S.role==='human'&&!S.autoplay&&h.mode==='ground'&&!h.dead){let d=fd?camRelative(fd):wm;if(!(d.x||d.y)&&h.tx!=null)d={x:h.tx-h.x,y:h.ty-h.y};humanDodge(h,d)}continue}
+    if(a==='A'&&h?.canalPlan&&!townView){out.push(a);continue}
     if(a==='A'&&h&&S.role==='human'&&!S.autoplay&&h.mode==='ground'&&!h.dead&&!h.job){if(!h.charge)h.charge={t:0};continue}
     out.push(a)}return out}
 function dodgeName(){return device==='touch'?'flick the screen':device==='pad'?'RB':'Shift'}

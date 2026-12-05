@@ -128,11 +128,12 @@ function buildWhyAtFeet(h,k,placement,planOnly){if(!h.hero)return'Only town hero
   if(!planOnly&&h.job)return'Finish your current build first';
   const onLake=S.prints.some(p=>Math.hypot(p.x-h.x,p.y-h.y)<C.FOOT_R*1.2);
   if(!planOnly){const gold=buildGold(h,placement?.town||payerFor(h,k));if(gold<C.COST[k])return'Need '+(C.COST[k]-gold)+' more gold';
-    const w=resWhy(payerFor(h,k),k);if(w)return w}
+    const w=h.buildMaterials?null:resWhy(payerFor(h,k),k,h===S.you&&!!townView&&!h.siteBuild);if(w)return w}
   if(onLake)return'Not in the lake';
-  if(buildingOnStreet(h,k))return'This building overlaps a road';
+  const occupied=buildTileWhy(h,k);if(occupied)return occupied;
   if(S.builds.some(b=>b.hp!==0&&buildOverlap(k,h,b))||S.humans.some(o=>o.job?.kind==='ground'&&buildOverlap(k,h,o.job)))return'Too close to another building';
-  if(k!=='house'&&h.housingQueue?.some(p=>buildOverlap(k,h,{...p,k:'house'})))return'This tile is marked for housing';
+  if(S.humans.some(o=>o.order&&o.order!==h.placingOrder&&buildOverlap(k,h,o.order)))return'This tile is reserved for construction';
+  if(aliveTowns().some(t=>t.housing?.some(p=>p!==h.migrantPlot&&buildOverlap(k,h,{...p,k:'house'}))))return'This tile is marked for housing';
   const footprint=footprintWhy(h,k);if(footprint)return footprint;
   if(k==='outpost')return !outpostSiteOpen(h.x,h.y)?'Too near a settlement':S.outposts[h.town]+pendingSettlers(h.town)>=3?'Your people have already founded three outposts':S.events.some(e=>e.k==='caravan'&&e.site&&Math.hypot(e.site.x-h.x,e.site.y-h.y)<C.OUTPOST_GAP)?'Settlers are already on their way near here':!firstTown(h.town)?'No town to send settlers from':null;
   if(k==='barracks')return null;

@@ -115,17 +115,14 @@ they come up.
 29. No building goes up at once: each has a build time (`BUILD_TIME`, default 6 s). (`tests/owner-1201.js`: noInstantBuildings)
 30. Town age never limits how many houses can be built. Town bots add housing when there are fewer than three
     vacant places, including houses under construction. (`tests/owner-1201.js`: noHouseLimitForPlayer, botsPaceHouses)
-31. New outposts connect to an older settlement of the same faction 15 seconds after founding, if a route is open.
-    (`tests/economy.js`: outpostsConnectAfter15Seconds)
-32. Most buildings, including outposts, cost gold and construction materials. Each housing plot costs 5 food and
-    5 stone. (`tests/economy.js`: outpostNeedsNoFood, housePaysFoodAndStone)
+31. Player towns and outposts hold local stock. Construction commits local supplies first, then reserves and ships surplus from other friendly settlements. Caravans can cross neutral territory before roads are joined. Towns protect a population-based food reserve from exports.
+32. Most buildings cost gold and materials. Housing plots are prepaid, starting at 5 food and 5 stone each. Each five existing or reserved plots in the settlement adds one food and one stone per new plot.
 33. Each starting town has 1,000 gold in its treasury. A staffed tax collector visits occupied houses within 700
     paces and deposits the gold after returning. Houses without a visit generate no income. Town construction can
     use the treasury, and the Hall lets the hero withdraw gold for personal purchases.
-34. A granary takes 3 × 2 tiles. Woodcutters and quarries take 2 × 2 tiles. The overview shows the occupied tiles
-    before confirmation. Mark two corners to zone housing. The hero builds valid plots one at a time as funds and materials allow.
-35. New settlement roads take a straight route where terrain permits and bend only where they need to go around obstacles.
-36. Local streets cost nothing. Start beside the Hall or a connected street and draw a straight run. Housing plots
-    need a connected street on an adjacent tile. Delivery workers follow connected streets when both ends have access.
+34. Every static building snaps to the overview grid and reserves its footprint. A granary is 3 × 2, woodcutters and quarries are 2 × 2, and the Town Hall blocks one tile. Cancel returns to the hero. Migrants build prepaid homes as they arrive.
+35. Local streets build instantly and cost nothing. They may start on any open tile in controlled territory. Roads, canals, completed buildings and reserved construction and housing plots cannot overlap.
+36. Housing plots touch a completed road. Local deliveries use the connected road network. A staffed one-tile well serves connected houses within four tiles. A 2 × 2 water depot uses four workers to deliver water farther along the network.
 37. Storage yards send workers for excess wood and stone when the settlement's ordinary stockpile is full. A yard
     holds up to 250 of each, available for construction or trade once delivered.
+38. The map has twice its former width and height, and settlement influence has twice its former radius. Canal plans preview the total cost and potential farm banks. A hero digs from an existing river or canal in controlled territory, one tile at a time, for 10 gold and 5 each of food, stone and wood. Farms can use the banks of completed canals.

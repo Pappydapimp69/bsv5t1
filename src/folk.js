@@ -74,19 +74,31 @@ function storeNear(h){if(!h||h.mode==='climb')return null;let best=null;for(cons
 function folkRaiseTown(h,t){const c=upCost('town',t);if(c==null||poolOf(t)<c)return false;if(lv(t)>=2&&!t.outpost&&!(civicIn(t,'well')&&civicIn(t,'market')))return false;const m=upMat('town',t);if(matWhy(t,m))return false;if(m)for(const k in m)spendStock(t,k,m[k]);spendPool(t,c);const promote=t.outpost;t.lvl=lv(t)+1;t.max+=600;t.hp+=600;t.r+=20;if(promote)t.outpost=false;else startCaravan(t);
   if(S.you&&S.role==='human'&&S.you.town===t.i)toast(t.name+'\u2019s foragers raised it to level '+t.lvl+' with the town\u2019s crystals'+(promote?': it is now a town.':'.'));return true}
 // Bots add housing when there are fewer than three vacant places, counting houses under construction.
-const risingHouses=t=>S.humans.filter(x=>x.job&&x.job.k==='house'&&x.job.kind==='ground'&&nearestOwn(x.town,x.job.x,x.job.y)===t).length;
+const risingHouses=t=>t.housing?.length||0;
 const needsHousing=t=>popCap(t)-popOf(t)+risingHouses(t)*occCap({lvl:1})<3;
-function folkBuildHouse(h,t){if(!t.heroHouse||!needsHousing(t)||resWhy(t,'house'))return false;
-  for(let k=0;k<12;k++){const a=rr(0,6.28),d=t.r+rr(50,170),x=t.x+Math.cos(a)*d,y=t.y+Math.sin(a)*d;
-    if(!withinLimits(t,x,y)||inSolid(x,y,30)||S.builds.some(b=>Math.hypot(b.x-x,b.y-y)<50)||S.prints.some(p=>Math.hypot(p.x-x,p.y-y)<C.FOOT_R*1.2))continue;
-    if(h.job)return false;payRes(t,'house');startJob(h,{kind:'ground',k:'house',x,y});// it rises over its build time (RULES 29)
-    if(S.you&&S.role==='human'&&S.you.town===t.i&&nearPlayer(t))toast('A forager of '+t.name+' is building a house.');return true}
-  return false}
+function zoneRivalHouse(h,t,p){
+  if(!t)return false;
+  const cost=housingPrice(t,1);if(sharedCostWhy(t,cost))return false;
+  const plot={x:p.x,y:p.y,owner:h.id};
+  (t.housing??=[]).push(plot);
+  connectRivalBuilding(t,{...plot,k:'house'});
+  if(!streetAccess(t,{...plot,k:'house'})){t.housing.pop();return false}
+  plot.supply=reserveMaterials(t,cost);return true
+}
+function folkBuildHouse(h,t){
+  if(S.you?.town===t.i||!t.heroHouse||!needsHousing(t)||h.job)return false;
+  for(let k=0;k<12;k++){
+    const a=rr(0,6.28),d=t.r+rr(50,170),p=buildSite('house',{x:t.x+Math.cos(a)*d,y:t.y+Math.sin(a)*d});
+    if(!withinLimits(t,p.x,p.y)||streetGroundWhy(p)||tileStructureWhy(p)||roadAt(p)||canalAt(p))continue;
+    if(zoneRivalHouse(h,t,p))return true
+  }
+  return false
+}
 // Settlements lay a road after founding, even when their foragers have no gold.
 function stepTownRoads(){
   const towns=aliveTowns();
   for(const t of towns){
-    if(t.roadAt==null||S.t<t.roadAt)continue;
+    if(t.i===S.you?.town||t.roadAt==null||S.t<t.roadAt)continue;
     const connected=new Set(linked(t));
     const neighbors=towns.filter(u=>u.i===t.i&&u.id<t.id&&!connected.has(u)).sort((a,b)=>dist(a,t)-dist(b,t));
     if(neighbors.some(to=>layTownRoad(t,to))||!neighbors.length)t.roadAt=null;

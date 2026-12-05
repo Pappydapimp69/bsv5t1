@@ -12,6 +12,7 @@ function renderMenu(fi){const m=menu,btn=(it,i)=>`<button class="mb${it.why?' of
 function setFocus(i){focusI=i;card.querySelectorAll('.mb').forEach((b,k)=>b.classList.toggle('focus',k===i));const b=card.querySelector(`.mb[data-i="${i}"]`);if(b)b.scrollIntoView({block:'nearest'})}
 function activate(i){const it=menu&&menu.items[i];if(!it)return;if(menu.holdUntil&&performance.now()<menu.holdUntil)return;if(it.why){toast(it.why);return}it.act(i)}
 function closeMenu(){menu=null;ov.hidden=true;latchHeld()}
+function menuTab(dir){const tabs=menu?.items.filter(i=>i.tab)||[];if(!tabs.length)return;const i=tabs.findIndex(it=>it.sel);tabs[(i+dir+tabs.length)%tabs.length].act()}
 function menuKey(code){if(!menu)return;const bs=[...card.querySelectorAll('.mb')];
   if(code==='Enter'||code==='Space'||code==='KeyJ'){activate(focusI);return}
   if(code==='Escape'||code==='KeyK'||code==='Backspace'){if(menu.back)menu.back();return}

@@ -114,6 +114,22 @@ function genLand(attempt){const M=C.MAP,cx=M/2,cy=M/2,N=LAND.N,CS=LAND.CS,T=S.to
       const lvl=Math.min(...path.slice(-3).map(k=>H[k]))-4;for(let j=0;j<N;j++)for(let i=0;i<N;i++){const d=Math.hypot(i*CS-lk.x,j*CS-lk.y);if(d<lk.r+160)H[j*N+i]=Math.min(H[j*N+i],lvl+Math.max(0,d-lk.r)*.4);if(d<lk.r+30)wet[j*N+i]=2}}
     for(const p of line)for(let dj=-1;dj<=1;dj++)for(let di=-1;di<=1;di++){const k=landCell(p.x+di*CS,p.y+dj*CS);if(!wet[k])wet[k]=1}
     S.rivers.push(line)}
+  // Farther valleys give frontier settlements rivers of their own without moving the first towns.
+  for(const t of T){
+    const a=Math.atan2(t.y-cy,t.x-cx),ux=Math.cos(a),uy=Math.sin(a),side=t.i===1?-1:1;
+    const lk={x:t.x+ux*3100-uy*side*900,y:t.y+uy*3100+ux*side*900,r:210,town:t.i};
+    const src=landCell(t.x+ux*1650,t.y+uy*1650),end=landCell(lk.x,lk.y);
+    const path=landSearch(N,(a,b,len)=>riverCost(a,b,len)+Math.hypot(X(b)-lk.x,Y(b)-lk.y)*.06,[src],k=>k===end);
+    if(!path)continue;
+    carve(path,8,.5);const line=landLine(path);line.w=.8;S.rivers.push(line);S.lakes.push(lk);
+    for(const p of path)if(!wet[p])wet[p]=1;
+    const reach=Math.ceil((lk.r+120)/CS);
+    for(let dy=-reach;dy<=reach;dy++)for(let dx=-reach;dx<=reach;dx++){
+      const cell=end+dy*N+dx;if(cell<0||cell>=H.length)continue;
+      const d=Math.hypot(X(cell)-lk.x,Y(cell)-lk.y);
+      if(d<lk.r+20){wet[cell]=2;H[cell]=Math.min(H[cell],H[end]-3)}
+    }
+  }
   for(const t of T)t.z=null;
   // 5. roads: the cheapest walking line from Ashville to Brindle, then each new road from its place to the nearest road already
   // laid (a road reused costs a third), so the network branches: Corvel, the giant's feet, then tracks to each ruin and field

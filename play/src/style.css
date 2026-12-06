@@ -108,6 +108,10 @@ body[data-dev=pad] .ab.off{opacity:.85}body[data-dev=pad] .ab.off .k{opacity:.45
 .card h2{margin:0 0 .5rem;font-size:1.3rem;color:var(--accent)}
 .card p{margin:.4rem 0}
 .card .dim{color:var(--dim);font-size:.85rem}
+.city-hall-portraits{display:flex;flex-wrap:wrap;gap:.65rem;margin:.65rem 0 .8rem}
+.city-hall-portrait{flex:1 1 7rem;max-width:13rem;min-width:0;margin:0}
+.city-hall-atlas{aspect-ratio:1;background:#3b3332 url('../assets/city/town-hall-stages.png') no-repeat;background-size:400% 200%;border:1px solid var(--line);border-radius:.45rem}
+.city-hall-portrait figcaption{margin-top:.25rem;color:var(--dim);font-size:.78rem}
 .mb{display:block;width:100%;min-height:3rem;margin:.4rem 0;border-radius:.65rem;border:2px solid #56627a;background:#252c39;color:var(--ink);font:600 1rem system-ui,sans-serif;text-align:left;padding:.5rem .75rem}
 .mb small{display:block;font-weight:400;font-size:.78rem;color:var(--dim)}
 .mb.focus{border-color:var(--accent);background:#33405a;outline:none}

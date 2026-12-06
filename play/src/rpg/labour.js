@@ -139,7 +139,7 @@ function streetNetwork(i){
 function streetEntries(i,p){
   const {tiles}=streetNetwork(i),q=housingTile(p);
   if(S.city&&p.k==='cityhall'){const approach=tiles.get(streetKey(cityHallApproach(p)));return approach?[approach]:[]}
-  const adjacent=p.k?footprintTiles(p.k,p.size?p:buildSite(p.k,p)).flatMap(adjacentTiles):[q,...adjacentTiles(q)];
+  const adjacent=p.k?footprintTiles(p.k,p.size||p.footprint?p:buildSite(p.k,p)).flatMap(adjacentTiles):[q,...adjacentTiles(q)];
   return [...new Set(adjacent.map(a=>tiles.get(streetKey(a))).filter(Boolean))]
 }
 function streetAccess(t,p){return !!t&&streetEntries(t.i,p).length>0}
@@ -264,11 +264,11 @@ function stepCanalPlan(h,dt){
   sfx('build',true);
   if(!plan.tiles.length){h.canalPlan=null;groundSeed=-1;toast('Canal complete. Build farms along its banks.')}
 }
-function placeSpot(h,k=h.placing){const p=townView||h;return ['road','royalroad','canal','house'].includes(k)?housingTile(p):buildSite(k,p)}
+function placeSpot(h,k=h.placing){const p=S.city?(k==='royalroad'?S.city.donkey:cityFocusTile()):(townView||h);return ['road','royalroad','canal','house'].includes(k)?housingTile(p):buildSite(k,p)}
 function canBuildAt(h,k,x,y,planOnly=false){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k,undefined,planOnly)}finally{h.x=hx;h.y=hy}}
 function startPlacing(h,k){
   if(!h||h.dead||h.mode!=='ground')return;
-  h.placing=k;h.zoneStart=null;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
+  h.placing=k;h.zoneStart=null;h.roadFlip=false;placeGrid=null;closeMenu();ringsUntil=performance.now()+1e4;
   if(!townView){toggleTownView();if(townView){townView.x=h.x;townView.y=h.y}}
 }
 function cancelPlacing(h,quiet){

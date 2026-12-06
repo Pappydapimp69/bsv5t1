@@ -101,7 +101,7 @@ cv.addEventListener('pointerdown',e=>{
   if(ptrs.size===1)tapDown={x:e.clientX,y:e.clientY,moved:0};else{tapDown=null;const[a,b]=[...ptrs.values()];pinch=Math.hypot(a.x-b.x,a.y-b.y)}});
 cv.addEventListener('pointermove',e=>{const p=ptrs.get(e.pointerId);if(!p||sceneLocked())return;const dx=e.clientX-p.x,dy=e.clientY-p.y;p.x=e.clientX;p.y=e.clientY;if(tapDown)tapDown.moved+=Math.hypot(dx,dy);
   // one finger or the mouse dragging turns and tilts the camera on the ground
-  if(ptrs.size===1&&tapDown&&tapDown.moved>12&&S&&!menu&&townView){const k=1.25/Math.max(.2,S.cam.czoom);townView.x-=(dx*view.R.x-dy*view.F.x)*k;townView.y-=(dx*view.R.y-dy*view.F.y)*k}
+  if(ptrs.size===1&&tapDown&&tapDown.moved>12&&S&&!menu&&townView&&(!S.city||S.city.entered)){const k=1.25/Math.max(.2,S.cam.czoom);townView.x-=(dx*view.R.x-dy*view.F.x)*k;townView.y-=(dx*view.R.y-dy*view.F.y)*k}
   else if(ptrs.size===1&&tapDown&&tapDown.moved>12&&S&&!menu&&!(S.you&&S.you.mode==='climb'))camTurn(-dx*.006,dy*.004);
   if(ptrs.size===2&&pinch){const[a,b]=[...ptrs.values()],d=Math.hypot(a.x-b.x,a.y-b.y);zoomBy(d/Math.max(20,pinch));pinch=d}});
 const ptrEnd=e=>{ptrs.delete(e.pointerId);if(ptrs.size<2)pinch=null};
@@ -112,7 +112,7 @@ cv.addEventListener('pointerup',e=>{ptrEnd(e);const td=tapDown;tapDown=null;if(!
   if(S.you&&S.you.mode==='climb'&&!S.you.dead){const cl=S.you.cl;if(cl.grab||cl.fall||cl.move)return;const p=screenToCell(sx,sy);
     let path=bfs(Math.floor(cl.y),Math.floor(cl.x),(rr2,cc)=>Math.abs(rr2-p.r)<=1&&Math.abs(cc-p.c)<=1,12000);
     if(path){cl.path=path;S.fx.push({k:'cellmark',r:p.r,c:p.c,t:0,life:.8})}else toast('No route there.');return}
-  const w=screenToWorld(sx,sy);if(townView){if(S.you.placing){townView.x=clamp(w.x,0,C.MAP);townView.y=clamp(w.y,0,C.MAP)}else inspectAt(w);return}
+  const w=screenToWorld(sx,sy);if(S.city){citySetPointer(w);return}if(townView){if(S.you.placing){townView.x=clamp(w.x,0,C.MAP);townView.y=clamp(w.y,0,C.MAP)}else inspectAt(w);return}
   if(S.role==='giant'){S.g.tx=w.x;S.g.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:1,r:70,col:'#ffcf6a'})}
   else if(S.you&&!S.you.dead&&!S.you.job){S.you.tx=w.x;S.you.ty=w.y;S.fx.push({k:'mark',x:w.x,y:w.y,t:0,life:.6,r:18,col:'#ffffff'})}});
 function zoomBy(k){if(!S||sceneLocked())return;S.cam.zoom=clamp(S.cam.zoom*k,townView?.28:.5,townView?.9:2.4)}
@@ -140,7 +140,7 @@ function slotInfo(){if(!S)return null;if(S.city)return citySlots();
   return humanCtx(S.you)}
 let lastSig='';
 document.getElementById('stats-menu').addEventListener('click',()=>{if(canAutoPause())openPause()});
-function hintText(){if(S?.city)return device==='keys'?'WASD or arrows pan. L opens Build. J inspects. H opens City.':'Pan to choose a tile, then use Build or Inspect.';const h=S&&S.you,cl=h&&h.mode==='climb';
+function hintText(){if(S?.city)return !S.city.endpoint?'Move the donkey with movement controls or tap a destination.':device==='keys'?'Pan to focus the center tile, or click a tile. L builds. J inspects.':'Pan or tap a tile, then choose Build or Inspect.';const h=S&&S.you,cl=h&&h.mode==='climb';
   const tip=cl&&restful(cellT(h.cl.x,h.cl.y))?' On a ledge: grip refills.':cl?' Moss drains grip; orange stones crumble.':'';
   if(device==='touch')return cl?'Tap a hold to climb to it.'+tip:'Tap or drag to walk. Flick to dodge. Pinch to zoom.';
   if(device==='pad')return cl?'Left stick picks a hold.'+tip:'Left stick walks, right stick turns the camera. <kbd>RB</kbd> dodges. D-pad: skills. Press the left stick to ride.';

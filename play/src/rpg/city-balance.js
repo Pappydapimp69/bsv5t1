@@ -9,4 +9,11 @@ const CITY_BALANCE = {
   migrantInterval: 8, recruitRange: 14, recruitRefresh: 35, patrolRange: 14,
   wagonLoad: 80, foodLoad: 100, waterLoad: 100, furnitureLoad: 20,
   walkSpeed: 170, donkeySpeed: 390, saveInterval: 15,
+  migrantSpeedMultiplier: 2, donkeyMaxEdgeFraction: .15, donkeySpacingTolerance: .02,
+  resources: {
+    treeCount: 2550, groveCount: 64, groveSpacing: 1750, groveRadius: [340, 680],
+    timberRiverWeight: 2.4, timberHillWeight: .65,
+    quarryCount: 72, quarrySpacing: 2100, quarryHillWeight: 2.5, quarryDryWeight: 1.1,
+    starterForestDistance: 1550, starterStoneDistance: 1450, frontierRiverOffset: 800,
+  },
 };

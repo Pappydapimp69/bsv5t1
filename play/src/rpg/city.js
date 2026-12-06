@@ -22,12 +22,13 @@ const cityPrice = kind => kind === 'cityhall' ? CITY_BALANCE.hallPrice : C.COST[
 const cityHouseCapacity = house => CITY_CAPACITY[house.lvl - 1] * (house.size || 1) ** 2;
 const cityStock = (b, key) => b.goods?.[key] || 0;
 const cityStarts = b => streetEntries(0, b);
+const cityJobsFor = kind => kind==='well'?0:(C.JOBS[kind]||0);
 
 function startCity(seed, saved) {
   newGame('human', seed, 0);
   cityPreviewPath = null;
   const t = cityTown(), h = S.you;
-  S.city = {entered: false, loanTaken: false, population: 0, nextArrival: 0};
+  S.city = {entered: false, loanTaken: false, population: 0, nextArrival: 0, marketFootprint: 2};
   S.humans = [h];
   S.towns = [t];
   S.roads = [];
@@ -38,9 +39,7 @@ function startCity(seed, saved) {
   S.walkers = [];
   Object.assign(t, {name:'City', gold:CITY_BALANCE.gold, food:0, wood:0, stone:0, hall:0, pop:0, housing:[], streets:new Map()});
   h.gold = 0;
-  const origin = housingTile(h);
-  const route = cityEdgeRoute(origin);
-  const start = route?.[0] || adjacentTiles(origin).find(p => !cityGroundWhy(p)) || origin;
+  const start = saved ? saved.city.donkey : createCityLand();
   Object.assign(h, start);
   S.city.donkey = {...start, kind:'donkey', town:0};
   if (saved) restoreCity(saved);
@@ -52,7 +51,7 @@ function startCity(seed, saved) {
   farLand = null;
   lastSig = '';
   closeMenu();
-  toast(S.city.endpoint ? 'City resumed.' : 'Open Build and choose Found the city to set the Royal Road endpoint.');
+  toast(S.city.endpoint ? 'City resumed.' : 'Move the donkey to scout. Choose Found City when you find a site.');
 }
 
 function readCitySave() {
@@ -77,8 +76,12 @@ function restoreCity(record) {
   S.t = record.time;
   S.nextId = record.nextId;
   S.city = record.city;
+  if (S.city.frontierRivers)applyCityRivers(S.city.frontierRivers);
   S.builds = record.buildings;
-  S.walkers = record.walkers || [];
+  if(!S.city.marketFootprint)for(const b of S.builds)if(b.k==='market')b.footprint=[1,1];
+  S.city.marketFootprint=2;
+  const wells=new Set(S.builds.filter(b=>b.k==='well').map(w=>{w.staff=w.present=0;return w.id;}));
+  S.walkers = (record.walkers || []).filter(w=>w.role!=='recruiter'||!wells.has(w.source));
   S.trees = record.trees || S.trees;
   S.quarries = record.quarry || S.quarries;
   S.canals = new Map((record.canals || []).map(p => [streetKey(p), p]));
@@ -103,7 +106,7 @@ function cityGroundWhy(p) {
     const river = new Set();
     for (const line of S.rivers) for (const point of line) {
       const tile = housingTile(point);
-      for (const q of [tile,...adjacentTiles(tile)]) if (distSq(q,point)<28**2) river.add(streetKey(q));
+      for (const q of [tile,...adjacentTiles(tile)]) if (distSq(q,point)<38**2) river.add(streetKey(q));
     }
     S.cityRiverTiles=river;
   }
@@ -196,13 +199,6 @@ function cityConfirmPlacement(h) {
   if (kind === 'royalroad') {
     const route = cityEdgeRoute(p);
     if (!route) { toast('No buildable route reaches the map edge.'); return true; }
-    if (distSq(S.city.donkey,p)>1) {
-      const wayToSite = cityApproachRoute(housingTile(S.city.donkey),p);
-      if (!wayToSite.length) { toast('The donkey cannot reach that site.'); return true; }
-      S.city.donkeyApproach = wayToSite;
-      toast('The donkey is heading to the site. Confirm when it arrives.');
-      return true;
-    }
     S.city.endpoint = p;
     S.city.royalRoute = route;
     S.city.donkeyApproach = [];
@@ -220,7 +216,7 @@ function cityConfirmPlacement(h) {
     return true;
   } else if (kind === 'house' || kind === 'road') {
     if (!h.zoneStart) { h.zoneStart = p; return true; }
-    const tiles = kind === 'house' ? housingTiles(h.zoneStart,p).filter(q => !cityPlacementWhy(kind,q)) : streetTiles(h.zoneStart,p);
+    const tiles = kind === 'house' ? housingTiles(h.zoneStart,p).filter(q => !cityPlacementWhy(kind,q)) : cityRoadPreview(h.zoneStart,p);
     if (!tiles.length || tiles.some(q => cityPlacementWhy(kind,q))) { toast('Choose a clear route or housing plot.'); return true; }
     if (kind === 'house') {
       if (!citySpend(tiles.length * CITY_BALANCE.plotPrice)) { toast('Not enough gold for those plots.'); return true; }
@@ -255,6 +251,71 @@ function cityApproachRoute(start, end) {
   return [];
 }
 
+function cityRoadRoute(start,end,flip=false) {
+  if(cityRoadWhy(start)||cityRoadWhy(end))return [];
+  const corners=[{x:end.x,y:start.y},{x:start.x,y:end.y}];
+  if(flip)corners.reverse();
+  for(const corner of corners){
+    const route=[...streetTiles(start,corner),...streetTiles(corner,end).slice(1)];
+    if(route.every(p=>!cityRoadWhy(p)))return route;
+  }
+  const target=streetKey(end), blocked=new Set(), checked=new Set();
+  let layer=[{p:start,dir:-1,turns:0,parent:null}];
+  while(layer.length){
+    const found=layer.filter(node=>streetKey(node.p)===target).sort((a,b)=>a.turns-b.turns)[0];
+    if(found){const route=[];for(let node=found;node;node=node.parent)route.push(node.p);return route.reverse();}
+    const next=new Map();
+    for(const node of layer)adjacentTiles(node.p).forEach((p,dir)=>{
+      const tile=streetKey(p), key=tile+':'+dir;
+      if(checked.has(key)||blocked.has(tile))return;
+      if(cityRoadWhy(p)){blocked.add(tile);return;}
+      const turns=node.turns+Number(node.dir>=0&&node.dir!==dir);
+      const previous=next.get(key);
+      if(!previous||turns<previous.turns)next.set(key,{p,dir,turns,parent:node});
+    });
+    for(const key of next.keys())checked.add(key);
+    layer=[...next.values()];
+  }
+  return [];
+}
+
+let cityRoadCache;
+function cityRoadPreview(start,end) {
+  const key=[streetKey(start),streetKey(end),S.you.roadFlip,S.streetRevision,S.nextId,S.builds.length].join(':');
+  if(cityRoadCache?.city!==S.city||cityRoadCache.key!==key)cityRoadCache={city:S.city,key,route:cityRoadRoute(start,end,S.you.roadFlip)};
+  return cityRoadCache.route;
+}
+
+function cityFocusTile() {
+  return S.city.pointerFocus || housingTile({x:clamp(S.cam.x,0,C.MAP-1),y:clamp(S.cam.y,0,C.MAP-1)});
+}
+
+function citySetPointer(point) {
+  if(!Number.isFinite(point.x)||!Number.isFinite(point.y))return;
+  const p=housingTile({x:clamp(point.x,0,C.MAP-1),y:clamp(point.y,0,C.MAP-1)});
+  if(!S.city.endpoint && !S.you.placing){
+    const route=cityApproachRoute(housingTile(S.city.donkey),p);
+    if(route.length)S.city.donkeyApproach=route;
+    else toast('The donkey cannot reach that tile.');
+  }else if(S.city.entered){S.city.pointerFocus=p;}
+}
+
+function stepCityScout(dt) {
+  const city=S.city;
+  if(city.endpoint||S.you.placing||!view.R||!view.F)return;
+  const m=rawMove();
+  if(!m.x&&!m.y)return;
+  city.donkeyApproach=[];
+  const distance=CITY_BALANCE.donkeySpeed*dt;
+  const dx=(m.x*view.R.x-m.y*view.F.x)*distance,dy=(m.x*view.R.y-m.y*view.F.y)*distance;
+  const d=city.donkey;
+  const a={x:d.x+dx,y:d.y+dy};
+  for(const p of [a,{x:a.x,y:d.y},{x:d.x,y:a.y}]){
+    if(cityGroundWhy(housingTile(p)))continue;
+    cityMove(d,p,distance);break;
+  }
+}
+
 function cityMove(actor, point, distance) {
   const dx = point.x - actor.x, dy = point.y - actor.y, remaining = Math.hypot(dx,dy);
   if (remaining > .01) actor.fa = Math.atan2(dy,dx);
@@ -262,6 +323,38 @@ function cityMove(actor, point, distance) {
   actor.x += dx * part;
   actor.y += dy * part;
   return remaining <= distance;
+}
+
+function cityNearestWood(b,claimed) {
+  const targets=new Map();
+  for(let i=0;i<S.trees.length;i++){
+    const tree=S.trees[i];
+    if(tree.fell!=null||claimed.has(i)||distSq(tree,b)>C.WORK_REACH**2)continue;
+    const key=streetKey(housingTile(tree));
+    if(!targets.has(key)||distSq(tree,b)<distSq(S.trees[targets.get(key)],b))targets.set(key,i);
+  }
+  if(!targets.size)return null;
+  const queue=[], previous=new Map();
+  for(const p of footprintTiles(b.k,b).flatMap(adjacentTiles)){
+    const key=streetKey(p);
+    if(previous.has(key)||cityRoadWhy(p))continue;
+    previous.set(key,null);queue.push(p);
+  }
+  for(const p of queue){
+    const key=streetKey(p);
+    if(targets.has(key)){
+      const tree=targets.get(key), route=[];
+      for(let q=p;q;q=previous.get(streetKey(q)))route.push(q);
+      return {tree,route:[{x:b.x,y:b.y},...route.reverse(),S.trees[tree]]};
+    }
+    for(const q of adjacentTiles(p)){
+      const next=streetKey(q);
+      if(previous.has(next)||distSq(q,b)>(C.WORK_REACH+BUILD_TILE)**2)continue;
+      if(cityRoadWhy(q)){previous.set(next,null);continue;}
+      previous.set(next,p);queue.push(q);
+    }
+  }
+  return null;
 }
 
 function stepRoyalRoad(dt) {
@@ -280,6 +373,8 @@ function stepRoyalRoad(dt) {
   if (city.royalIndex < path.length) return;
   city.entry = tile;
   city.entered = true;
+  Object.assign(townView,city.endpoint);
+  Object.assign(S.cam,city.endpoint);
   city.nextArrival = S.t;
   toast('The Royal Road is open. Zone plots beside connected roads.');
   saveCity(true);
@@ -345,45 +440,65 @@ function citySendMigrant(houses) {
 }
 
 function cityRecruit(t, buildings, houses) {
-  const housing = houses.reduce((sum,h) => sum + h.occ, 0);
-  S.city.population = t.pop = housing;
-  const inhabited = new Set(houses.filter(h => h.occ).map(h => String(h.id)));
-  const coverage = b => Object.entries(b.laborCoverage || {}).filter(([id,until]) => inhabited.has(id) && until>S.t).length;
-  const active = new Set(S.walkers.filter(w => w.role === 'recruiter').map(w => w.source));
   const hall = buildings.find(b => b.k === 'cityhall' && b.upgrade);
-  let available = Math.max(0,housing - (hall?.upgrade.workers || 0));
-  for (const b of buildings) {
-    if (C.JOBS[b.k]) b.present = b.staff = 0;
-    if (!C.JOBS[b.k] && b !== hall || !cityStarts(b).length || active.has(b.id) || S.t < (b.nextRecruit || 0)) continue;
-    const route = cityPatrol(b,CITY_BALANCE.recruitRange);
-    if (route.length) {
-      cityWalk('recruiter','recruiter',route,{source:b.id});
-      b.routeTurn = (b.routeTurn || 0) + 1;
-      b.nextRecruit = S.t + CITY_BALANCE.recruitRefresh;
-    }
-  }
-  if (hall?.upgrade.started && coverage(hall) && hall.upgrade.workers < CITY_BALANCE.hallCrew) {
-    const crew = Math.min(available,CITY_BALANCE.hallCrew - hall.upgrade.workers);
-    hall.upgrade.workers += crew;
-    available -= crew;
-  }
   const order = S.city.priorities || CITY_JOBS;
-  for (const category of order) {
-    const eligible = buildings.filter(b => CITY_CATEGORY[b.k] === category && !b.fire && cityStarts(b).length)
-      .map(b => ({b,homes:coverage(b)})).filter(worker => worker.homes > 0);
-    const demand = eligible.reduce((total,{b}) => total+C.JOBS[b.k],0);
-    const weight = eligible.reduce((total,{homes}) => total+homes,0);
-    const quota = Math.min(available,demand);
-    let remaining = quota;
-    for (const {b,homes} of eligible) {
-      b.staff = Math.min(C.JOBS[b.k],Math.floor(quota*homes/weight));
-      remaining -= b.staff;
+  const workplaces=order.flatMap(category=>buildings.filter(b=>cityJobsFor(b.k)&&CITY_CATEGORY[b.k]===category));
+  if(hall?.upgrade.started)workplaces.unshift(hall);
+  const limits=new Map(workplaces.map(b=>[b.id,b===hall?CITY_BALANCE.hallCrew:cityJobsFor(b.k)]));
+  const counts=new Map(), available=[];
+  const inhabited=new Set(houses.filter(h=>h.occ).map(h=>String(h.id)));
+  const active=new Map(S.walkers.filter(w=>w.role==='recruiter').map(w=>[w.source,w]));
+  let seeking=[...active.values()].filter(w=>!w.returning).length;
+  S.city.population=t.pop=houses.reduce((sum,h)=>sum+h.occ,0);
+  for(const h of houses){
+    h.jobs ??= [];
+    h.jobs.length=h.occ;
+    for(let i=0;i<h.occ;i++){
+      const job=h.jobs[i], count=counts.get(job)||0;
+      if(limits.has(job)&&count<limits.get(job))counts.set(job,count+1);
+      else {h.jobs[i]=null;available.push({h,i});}
     }
-    while (remaining>0) for (const {b} of eligible) {
-      if (remaining>0 && b.staff<C.JOBS[b.k]) {b.staff++;remaining--;}
+  }
+  const staff=b=>counts.get(b.id)||0;
+  function hire(b,total,nearby){
+    for(let i=0;i<total&&available.length;i++){
+      const nearest=available.findIndex(worker=>nearby.has(String(worker.h.id)));
+      const [{h,i:slot}]=available.splice(Math.max(0,nearest),1);
+      h.jobs[slot]=b.id;
+      counts.set(b.id,staff(b)+1);
     }
-    for (const {b} of eligible) b.present=b.staff;
-    available -= quota;
+  }
+  if(!S.city.persistentJobs){
+    for(const b of workplaces){
+      const occupied=b===hall?b.upgrade.workers:b.staff;
+      hire(b,Math.max(0,Math.min(occupied||0,limits.get(b.id))-staff(b)),new Set());
+    }
+    S.city.persistentJobs=true;
+  }
+  for(const b of workplaces){
+    const capacity=limits.get(b.id);
+    const nearby=new Set(Object.entries(b.laborCoverage||{}).filter(([id,until])=>inhabited.has(id)&&until>S.t).map(([id])=>id));
+    const canHire=available.length&&staff(b)<capacity&&!b.fire&&cityStarts(b).length;
+    if(canHire && nearby.size)hire(b,capacity-staff(b),nearby);
+    if(staff(b)>=capacity){
+      const recruiter=active.get(b.id);
+      if(recruiter&&!recruiter.returning){
+        recruiter.route=cityPath(housingTile(recruiter),b);
+        recruiter.index=0;
+        recruiter.returning=true;
+        seeking--;
+      }
+    } else if(canHire&&!nearby.size&&!active.has(b.id)&&seeking<available.length&&S.t>=(b.nextRecruit||0)){
+      const route=cityPatrol(b,CITY_BALANCE.recruitRange);
+      if(route.length){
+        cityWalk('recruiter','recruiter',route,{source:b.id});
+        seeking++;
+        b.routeTurn=(b.routeTurn||0)+1;
+        b.nextRecruit=S.t+CITY_BALANCE.recruitRefresh;
+      }
+    }
+    if(b===hall)b.upgrade.workers=staff(b);
+    else b.present=b.staff=staff(b);
   }
 }
 
@@ -458,6 +573,7 @@ function cityService(b) {
 }
 
 function cityServe(w, tile, houses) {
+  const wells=w.k==='water'?cityBuildings('well'):[];
   for (const h of cityWalkHomes(tile,houses)) {
     if (w.visited.includes(h.id)) continue;
     w.visited.push(h.id);
@@ -465,6 +581,7 @@ function cityServe(w, tile, houses) {
       if (S.t >= (h.nextTax || 0)) { w.gold += C.HOUSE_TAX; h.nextTax = S.t + C.TAX_INTERVAL; }
       continue;
     }
+    if(w.k==='water'&&cityHasWell(h,wells))continue;
     const cap = cityHouseCapacity(h) * CITY_BALANCE.pantryMeals * (w.k === 'food' ? CITY_BALANCE.foodPerResident : CITY_BALANCE.waterPerResident);
     const accepted = Math.min(w.load,Math.max(0,cap - h[w.k]));
     h[w.k] += accepted;
@@ -481,7 +598,7 @@ function cityFinishWalk(w, buildings) {
   const source = buildings.find(b => b.id === w.source);
   const destination = buildings.find(b => b.id === w.destination);
   if (w.role === 'buyer' && !w.returning && source && destination) {
-    w.load = source.k === 'well' ? w.order : Math.min(w.order,cityStock(source,w.material));
+    w.load = source.k === 'well' ? !source.fire?w.order:0 : Math.min(w.order,cityStock(source,w.material));
     if (source.k !== 'well') source.goods[w.material] -= w.load;
     w.order = 0;
     w.route.reverse();
@@ -521,7 +638,8 @@ function cityFinishWalk(w, buildings) {
 function stepCityWalkers(dt, buildings, houses) {
   for (let i=S.walkers.length - 1;i>=0;i--) {
     const w = S.walkers[i], tile = w.route[w.index];
-    if (tile && !cityMove(w,tile,CITY_BALANCE.walkSpeed*dt)) continue;
+    const speed = CITY_BALANCE.walkSpeed * (w.role === 'migrant' ? CITY_BALANCE.migrantSpeedMultiplier : 1);
+    if (tile && !cityMove(w,tile,speed*dt)) continue;
     if (tile && w.role === 'seller' && !w.returning) {
       cityServe(w,tile,houses);
       if (w.k !== 'tax' && !w.load && !w.furn) {
@@ -532,7 +650,7 @@ function stepCityWalkers(dt, buildings, houses) {
         continue;
       }
     }
-    if (tile && w.role === 'recruiter') {
+    if (tile && w.role === 'recruiter' && !w.returning) {
       const source = buildings.find(b => b.id === w.source);
       if (source) for (const home of cityWalkHomes(tile,houses)) {
         source.laborCoverage ??= {};
@@ -566,13 +684,8 @@ function cityProduce(buildings,dt) {
       case 'woodcutter': {
         if (!S.walkers.some(w => w.source === b.id && w.role === 'logger') && cityStock(b,'wood') < 250) {
           const claimed = new Set(S.walkers.filter(w => w.role === 'logger').map(w => w.treeIndex));
-          const trees = S.trees.map((tree,index) => ({tree,index})).filter(({tree,index}) => tree.fell == null &&
-            !claimed.has(index) && distSq(tree,b) <= C.WORK_REACH ** 2).sort((a,c) => distSq(a.tree,b)-distSq(c.tree,b));
-          for (const {tree,index} of trees.slice(0,4)) {
-            const site = housingTile(tree);
-            const route = cityApproachRoute(housingTile(b),site);
-            if (route.length) { cityWalk('wood','logger',route,{source:b.id,treeIndex:index,load:0}); break; }
-          }
+          const wood=cityNearestWood(b,claimed);
+          if(wood)cityWalk('wood','logger',wood.route,{source:b.id,treeIndex:wood.tree,load:0});
         }
         if (cityStock(b,'wood')) citySendStock(b,yards,'wood','storage');
         break;
@@ -597,7 +710,7 @@ function cityProduce(buildings,dt) {
         break;
       case 'waterdepot':
         if (b.staff === C.JOBS.waterdepot) {
-          cityBuyStock(b,buildings.filter(w => w.k === 'well' && w.staff),'water','water');
+          cityBuyStock(b,buildings.filter(w => w.k === 'well' && !w.fire),'water','water');
           cityService(b);
         }
         break;
@@ -642,7 +755,7 @@ function cityFireStep(buildings) {
 
 function cityHasWell(h, wells) {
   const radius = CITY_BALANCE.wellRange * BUILD_TILE;
-  return wells.some(w => w.staff && distSq(w,h) <= radius ** 2 && shareStreets(0,w,h));
+  return wells.some(w => !w.fire && distSq(w,h) <= radius ** 2);
 }
 
 function cityMissing(h,water,next = false) {
@@ -705,8 +818,10 @@ function cityHouseBounds(x,y,size) {
 }
 
 function cityAbsorbHouse(h, target, others) {
+  h.jobs ??= Array(h.occ).fill(null);
   for (const other of others) {
     if (other === h) continue;
+    h.jobs.push(...(other.jobs||Array(other.occ).fill(null)));
     for (const key of ['occ','inc','food','water','furn']) h[key] += other[key];
     for (const w of S.walkers) if (!w.plot && w.destination === other.id && w.role === 'migrant') w.destination = h.id;
   }
@@ -780,6 +895,7 @@ function cityHallStep(hall, houses, buildings, dt) {
 function stepCity(dt) {
   S.t += dt;
   for (const action of takePresses()) cityAction(action);
+  stepCityScout(dt);
   stepRoyalRoad(dt);
   const buildings = cityBuildings(), houses = buildings.filter(b => b.k === 'house');
   stepCityWalkers(dt,buildings,houses);
@@ -805,7 +921,9 @@ function cityBuildMenu(tab = buildTab) {
     act:() => startPlacing(S.you,k),
   }));
   const tabs = CITY_TABS.map(([name],i) => ({label:name,tab:true,sel:name===tab,act:() => {cityBuildMenu(name);setFocus(i);}}));
-  openMenu({title:'Build here',body:'<p class="stock">'+cityTown().gold+' gold</p>',
+  const preview = tab === 'Government' && !cityBuildings('cityhall').length
+    ? '<div class="city-hall-portraits">'+cityHallPortrait(1)+'</div>' : '';
+  openMenu({title:'Build here',body:'<p class="stock">'+cityTown().gold+' gold</p>'+preview,
     items:[...tabs,...labels,{label:'Close',act:closeMenu}],grid:true,back:closeMenu});
 }
 
@@ -827,16 +945,34 @@ function cityLaborMenu() {
       {label:'Back',act:cityOverview}],back:cityOverview});
 }
 
+function cityHallPortrait(level, caption = '') {
+  const index = clamp(level,1,CITY_BALANCE.hallMax) - 1;
+  const column = index % 4, row = Math.floor(index / 4);
+  const label = 'Town Hall at level ' + level;
+  return '<figure class="city-hall-portrait"><div class="city-hall-atlas" role="img" aria-label="'+label+'"'+
+    ' style="background-position:'+column*100/3+'% '+row*100+'%"></div>'+
+    (caption?'<figcaption>'+caption+'</figcaption>':'')+'</figure>';
+}
+
 function cityInspect(p) {
   const tile = housingTile(p), b = cityBuildings().find(candidate => buildOverlap('house',tile,candidate));
-  if (!b) { cityOverview(); return; }
+  if (!b) {
+    const plot=cityTown().housing.find(q=>streetKey(q)===streetKey(tile));
+    if(!plot){cityOverview();return;}
+    const connected=S.city.entered&&shareStreets(0,S.city.entry,{...plot,k:'house'});
+    const status=plot.incoming?'A migrant is on the way.':connected?'Waiting for a migrant.':'Connect this plot to the Royal Road.';
+    openMenu({title:'Vacant housing plot',body:'<p>'+status+'</p>',items:[{label:'Close',act:closeMenu}],back:closeMenu});
+    return;
+  }
   const items = [{label:'Close',act:closeMenu}];
-  let detail = '';
+  let detail = '', portrait = '';
   if (b.k === 'house') {
     detail = b.occ+' of '+cityHouseCapacity(b)+' residents · '+b.food+' food · '+b.water+' stored water · '+b.furn+' furniture';
     if (cityHasWell(b,cityBuildings('well'))) detail += '<p>Water supplied by a well.</p>';
     if (b.growWhy) detail += '<p>'+b.growWhy+'</p>';
   } else if (b.k === 'cityhall') {
+    portrait = '<div class="city-hall-portraits">'+cityHallPortrait(b.lvl,'Current · Level '+b.lvl)+
+      (b.lvl < CITY_BALANCE.hallMax ? cityHallPortrait(b.lvl+1,'Next · Level '+(b.lvl+1)) : '')+'</div>';
     detail = b.upgrade ? 'Delivered: '+cityStock(b,'wood')+'/'+CITY_BALANCE.hallMaterial+' wood · '+cityStock(b,'stone')+'/'+CITY_BALANCE.hallMaterial+' stone'+
       '<p>'+b.upgrade.arrived+'/'+CITY_BALANCE.hallCrew+' workers on site · '+Math.floor(b.upgrade.progress)+'/'+CITY_BALANCE.hallTime+' seconds</p>' : 'Fixed south entrance';
     if (!b.upgrade && b.lvl < CITY_BALANCE.hallMax) items.unshift({label:'Start level '+(b.lvl+1),
@@ -844,17 +980,21 @@ function cityInspect(p) {
         b.upgrade={workers:0,dispatched:0,arrived:0,progress:0,started:false};
         saveCity(true);closeMenu();
       }});
+  } else if(b.k==='well'){
+    detail='Supplies homes within '+CITY_BALANCE.wellRange+' tiles.';
   } else {
-    detail = (b.staff||0)+' / '+(C.JOBS[b.k]||0)+' workers';
+    detail = (b.staff||0)+' / '+cityJobsFor(b.k)+' workers';
     if (!cityStarts(b).length) detail += '<p>Needs road access.</p>';
     else if (b.staff === 0) detail += '<p>Waiting for labor access or available workers.</p>';
     const stocks = Object.entries(b.goods).filter(([,value]) => value > 0).map(([key,value]) => Math.floor(value)+' '+key);
     if (stocks.length && b.k !== 'cityhall') detail += '<p>'+stocks.join(' · ')+'</p>';
+    if(b.k==='waterdepot'&&b.staff===C.JOBS.waterdepot&&!cityBuildings('well').some(w=>!w.fire&&shareStreets(0,w,b)))
+      detail+='<p>Connect the depot by road to a well.</p>';
   }
   if (b.k !== 'cityhall') items.splice(items.length-1,0,{label:'Demolish',act:() => openMenu({title:'Demolish '+cityName(b.k)+'?',
     body:'<p>Stored goods and construction costs are lost.</p>',items:[{label:'Cancel',act:() => cityInspect(p)},
       {label:'Demolish',cls:'danger',act:() => {cityRemoveBuilding(b);saveCity(true);closeMenu();}}],back:() => cityInspect(p)})});
-  openMenu({title:cityName(b.k)+(b.k==='house'||b.k==='cityhall'?' · Level '+b.lvl:''),body:'<p>'+detail+'</p>',items,back:closeMenu});
+  openMenu({title:cityName(b.k)+(b.k==='house'||b.k==='cityhall'?' · Level '+b.lvl:''),body:portrait+'<p>'+detail+'</p>',items,back:closeMenu});
 }
 
 function cityPause() {
@@ -870,17 +1010,24 @@ function cityNewFromTitle(hasSave) {
 }
 
 function cityAction(action) {
-  if (action === 'X') { if (S.you.placing) confirmPlacing(S.you); else cityBuildMenu(); }
-  if (action === 'A') cityInspect(townView || S.you);
+  if (action === 'X') {
+    if (S.you.placing) confirmPlacing(S.you);
+    else if(!S.city.endpoint){S.city.donkeyApproach=[];startPlacing(S.you,'royalroad');}
+    else if(S.city.entered)cityBuildMenu();
+  }
+  if (action === 'A') {
+    if(S.you.placing==='road'&&S.you.zoneStart)S.you.roadFlip=!S.you.roadFlip;
+    else if(S.city.entered)cityInspect(cityFocusTile());
+  }
   if (action === 'B') { if (S.you.placing) cancelPlacing(S.you); else cityPause(); }
   if (action === 'Y') cityOverview();
 }
 
 function citySlots() {
   const kind = S.you.placing, founding = kind === 'royalroad';
-  return {A:{l:'Inspect',why:null},B:{l:kind?'Cancel':'Pause',why:null},
-    X:{l:founding?(distSq(S.city.donkey,placeSpot(S.you))<=1?'Found city':'Lead donkey'):
-      kind?(S.you.zoneStart?'Confirm':'Place'):'Build',why:null},Y:{l:'City',why:null}};
+  const established=S.city.entered;
+  return {A:{l:kind==='road'&&S.you.zoneStart?'Flip corner':'Inspect',why:established?null:'Found the city first'},B:{l:kind?'Cancel':'Pause',why:null},
+    X:{l:founding?'Confirm':kind?(S.you.zoneStart?'Confirm':'Place'):established?'Build':'Found City',why:S.city.endpoint&&!established?'Laying the Royal Road':null},Y:{l:'City',why:null}};
 }
 
 function paintCityHud() {
@@ -888,7 +1035,7 @@ function paintCityHud() {
   const sig = 'city:'+t.gold+':'+t.pop+':'+Boolean(S.city.endpoint)+':'+S.city.entered;
   if (hudSig === sig) return;
   hud1.innerHTML = '<b>City</b> · '+t.gold+' gold · '+t.pop+' residents';
-  if (hud2) hud2.textContent = !S.city.endpoint ? 'Choose a Royal Road endpoint in the Build menu.' :
+  if (hud2) hud2.textContent = !S.city.endpoint ? 'Scout with the donkey, then choose Found City.' :
     !S.city.entered ? 'The donkey is opening the Royal Road.' : 'Build along the road to welcome migrants.';
   if (resSig) {resSig='';resEl.innerHTML='';}
   resEl.hidden=true;
@@ -903,6 +1050,7 @@ function cityPlaceOverlay(project) {
   for (const p of t.streets.values()) if (distSq(p,focus)<3500**2) drawPlacementTile(project,p,'rgba(180,151,108,.62)','#dfbe8c');
   for (const p of S.canals?.values() || []) if (distSq(p,focus)<3500**2) drawPlacementTile(project,p,'rgba(61,123,160,.84)','#75bdd7');
   for (const p of t.housing) if (distSq(p,focus)<3500**2) drawHousingReservation(project,p,true);
+  if(S.city.entered)drawPlacementTile(project,cityFocusTile(),'rgba(255,219,125,.21)','#ffe29c',2.5);
   if (!h.placing) return;
   const kind = h.placing, p = placeSpot(h);
   let tiles = footprintTiles(kind,p), reason = cityPlacementWhy(kind,p);
@@ -910,14 +1058,18 @@ function cityPlaceOverlay(project) {
     const key = streetKey(p);
     if (S.city.previewKey !== key) { S.city.previewKey=key; cityPreviewPath=cityEdgeRoute(p); }
     if (cityPreviewPath) tiles=cityPreviewPath; else reason='No buildable route reaches the edge';
-  } else if (h.zoneStart && kind === 'road') tiles=streetTiles(h.zoneStart,p);
+  } else if (h.zoneStart && kind === 'road') {
+    tiles=cityRoadPreview(h.zoneStart,p);
+    if(!tiles.length){tiles=[p];reason='No valid road route';}
+  }
   else if (kind === 'house' && h.zoneStart) tiles=housingTiles(h.zoneStart,p);
   if (kind === 'cityhall') tiles=[...tiles,cityHallApproach(p)];
   for (const q of tiles) {
     if (distSq(q,focus)>4200**2) continue;
-    const invalid = ['road','canal','house'].includes(kind) ? cityPlacementWhy(kind,q) : reason;
+    const invalid = ['road','canal','house'].includes(kind) ? reason||cityPlacementWhy(kind,q) : reason;
     drawPlacementTile(project,q,invalid?'rgba(255,70,60,.44)':'rgba(110,255,150,.38)',invalid?'#ff9689':'#abffd4',2);
   }
+  if(kind==='well')rangeRing(p.x,p.y,CITY_BALANCE.wellRange*BUILD_TILE,'#7bd4ff',2,project);
   const at=project(p.x,p.y,50);
   if (at) lbl(reason || cityName(kind),at.x,at.y,14,reason?'#ffb6a7':'#c5ffe1');
 }
@@ -930,7 +1082,7 @@ function cityLabels(project) {
   }
   for (const b of cityBuildings()) if (distSq(b,focus)<1050**2) {
     const status = b.fire?'Fire':b.k==='cityhall'?'Town Hall · Level '+b.lvl:
-      b.k==='house'&&b.growWhy?b.growWhy:C.JOBS[b.k]&&!cityStarts(b).length?'Needs a road':'';
+      b.k==='house'&&b.growWhy?b.growWhy:cityJobsFor(b.k)&&!cityStarts(b).length?'Needs a road':'';
     const at=status&&project(b.x,b.y,b.k==='cityhall'?240:100);
     if (at) lbl(status,at.x,at.y,11,b.fire?'#ff8a3a':'#ffe5ad');
   }
@@ -977,11 +1129,29 @@ function drawCityHall2D(b,project) {
   }
 }
 
+let cityDonkeySprite;
+
 function drawCityDonkey(project) {
   if (!S?.city?.donkey) return;
-  const d=S.city.donkey,p=project(d.x,d.y,20);
+  const d = S.city.donkey, p = project(d.x,d.y,0);
   if (!p) return;
-  const s=clamp(p.s*48,10,28);
+  const s = clamp(p.s*48,10,28);
+  if (!cityDonkeySprite) {
+    cityDonkeySprite = new Image();
+    cityDonkeySprite.src = 'assets/city/pack-donkey.png';
+  }
+  if (cityDonkeySprite.naturalWidth) {
+    const width = s * 2.45;
+    const height = width * cityDonkeySprite.naturalHeight / cityDonkeySprite.naturalWidth;
+    const facing = d.fa ?? 0;
+    const heading = view.R ? Math.cos(facing)*view.R.x + Math.sin(facing)*view.R.y : 1;
+    ctx.save();
+    ctx.translate(p.x,p.y);
+    if (heading < 0) ctx.scale(-1,1);
+    ctx.drawImage(cityDonkeySprite,-width/2,-height*.95,width,height);
+    ctx.restore();
+    return;
+  }
   ctx.save();ctx.translate(p.x,p.y);ctx.scale(s,s);ctx.fillStyle='#60584f';
   ctx.fillRect(-.65,-.35,1.18,.43);ctx.fillRect(.36,-.63,.35,.38);
   ctx.fillRect(.40,-.84,.09,.28);ctx.fillRect(.57,-.86,.08,.26);

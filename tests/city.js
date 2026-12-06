@@ -179,6 +179,37 @@ const {chromium} = require('playwright');
       const merged=cityBuildings('house').find(h => h.size===2);
       out.merge=merged?.occ===8 && merged.food===12 && merged.water===16;
 
+      const displaced=cityMakeBuilding('house',tile(30,11));
+      const receiving=cityMakeBuilding('house',tile(30,13));
+      displaced.occ=2;
+      S.city.nextArrival=S.t+120;
+      cityRemoveBuilding(displaced);
+      const reserved=receiving.inc===2;
+      tick(6);
+      out.rehousing=reserved&&receiving.inc===0&&receiving.occ===2;
+
+      const taxOffice=cityMakeBuilding('taxoffice',tile(29,13));
+      const isolated=cityMakeBuilding('house',tile(34,17));
+      isolated.occ=1;
+      taxOffice.laborCoverage={[receiving.id]:S.t+600};
+      const beforeTaxes=cityTown().gold;
+      tick(45);
+      out.roadTaxes=cityTown().gold>beforeTaxes&&Boolean(taxOffice.lastRound)&&receiving.nextTax>0&&!isolated.nextTax;
+      cityInspect(taxOffice);
+      const routeItem=menu.items.find(item=>item.label==='Show road route');
+      const hasTotals=menu.body.includes('gold collected');
+      routeItem?.act();
+      const hasRoute=townView.serviceBuilding===taxOffice.id;
+      cityAction('B');
+      out.taxInspector=hasTotals&&hasRoute&&!townView.serviceBuilding;
+
+      hall.goods={wood:CITY_BALANCE.hallMaterial,stone:CITY_BALANCE.hallMaterial};
+      hall.upgrade={started:true,workers:3,arrived:3,progress:20,onSite:{[resident.id]:3}};
+      resident.jobs.fill(null);
+      resident.jobs[0]=resident.jobs[1]=hall.id;
+      cityHallStep(hall,cityBuildings('house'),cityBuildings(),1);
+      out.hallCrewLossPauses=hall.upgrade.arrived===2&&hall.upgrade.progress===20;
+
       cityTown().gold=5;
       citySpend(5);
       const loan=cityTown().gold===1000 && S.city.loanTaken;
@@ -186,12 +217,14 @@ const {chromium} = require('playwright');
       out.loan=loan && cityTown().gold===0;
       const population=cityBuildings('house').reduce((n,h) => n+h.occ,0);
       const streetCount=cityTown().streets.size;
+      Object.assign(townView,tile(29,13));S.cam.zoom=.47;cam.yaw=.12;
       out.save=saveCity();
       const stored=readCitySave();
       start('city',null,true);
       out.resume=stored && S.city.entered && S.city.loanTaken && cityTown().gold===0 &&
         cityTown().streets.size===streetCount && cityBuildings('cityhall')[0]?.lvl>=2 &&
         cityBuildings('house').reduce((n,h) => n+h.occ,0)===population;
+      out.resumeView=townView.x===tile(29,13).x&&townView.y===tile(29,13).y&&S.cam.zoom===.47&&cam.yaw===.12;
       const restoredHall=cityBuildings('cityhall')[0];
       if (restoredHall) {restoredHall.lvl=6;cityInspect(restoredHall);}
       return out;

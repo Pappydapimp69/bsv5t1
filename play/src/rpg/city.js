@@ -43,10 +43,14 @@ function startCity(seed, saved) {
   Object.assign(h, start);
   S.city.donkey = {...start, kind:'donkey', town:0};
   if (saved) restoreCity(saved);
-  const focus = S.city.endpoint || S.city.donkey;
-  Object.assign(S.cam, {x:focus.x,y:focus.y,zoom:.65,czoom:.65});
+  const savedView = S.city.entered ? saved?.view : null;
+  const focus = savedView&&Number.isFinite(savedView.x)&&Number.isFinite(savedView.y)
+    ? {x:clamp(savedView.x,0,C.MAP),y:clamp(savedView.y,0,C.MAP)} : S.city.endpoint || S.city.donkey;
+  const zoom = Number.isFinite(savedView?.zoom) ? clamp(savedView.zoom,.28,.9) : .65;
+  Object.assign(S.cam, {x:focus.x,y:focus.y,zoom,czoom:zoom});
   townView = {x:focus.x,y:focus.y};
-  cam.pitch = 1;
+  cam.yaw = Number.isFinite(savedView?.yaw) ? savedView.yaw : 0;
+  cam.pitch = Number.isFinite(savedView?.pitch) ? clamp(savedView.pitch,-.9,1.4) : 1;
   groundSeed = -1;
   farLand = null;
   lastSig = '';
@@ -67,7 +71,8 @@ function saveCity(quiet = false) {
   delete city.previewKey;
   const record = {version:1, seed:S.seed, time:S.t, nextId:S.nextId, city, gold:t.gold,
     housing:t.housing, streets:[...t.streets.values()], canals:[...S.canals?.values() || []],
-    buildings:S.builds, walkers:S.walkers, trees:S.trees, quarry:S.quarries};
+    buildings:S.builds, walkers:S.walkers, trees:S.trees, quarry:S.quarries,
+    view:townView&&{x:townView.x,y:townView.y,zoom:S.cam.zoom,yaw:cam.yaw,pitch:cam.pitch}};
   try { localStorage.setItem(CITY_SAVE, JSON.stringify(record)); return true; }
   catch { if (!quiet) toast('The browser could not save this city.'); return false; }
 }
@@ -574,7 +579,7 @@ function cityService(b) {
   if (furn) b.goods.furniture -= furn;
   b.routeTurn = (b.routeTurn || 0) + 1;
   b.nextSale = S.t + 5;
-  cityWalk(kind,'seller',patrol,{source:b.id,load,furn,visited:[],gold:0});
+  cityWalk(kind,'seller',patrol,{source:b.id,load,furn,visited:[],served:[],delivered:0,goodsDelivered:0,gold:0});
 }
 
 function cityServe(w, tile, houses) {
@@ -583,7 +588,11 @@ function cityServe(w, tile, houses) {
     if (w.visited.includes(h.id)) continue;
     w.visited.push(h.id);
     if (w.k === 'tax') {
-      if (S.t >= (h.nextTax || 0)) { w.gold += C.HOUSE_TAX; h.nextTax = S.t + C.TAX_INTERVAL; }
+      if (S.t >= (h.nextTax || 0)) {
+        w.gold += C.HOUSE_TAX;
+        h.nextTax = S.t + C.TAX_INTERVAL;
+        (w.served??=[]).push(h.id);
+      }
       continue;
     }
     if(w.k==='water'&&cityHasWell(h,wells))continue;
@@ -591,10 +600,16 @@ function cityServe(w, tile, houses) {
     const accepted = Math.min(w.load,Math.max(0,cap - h[w.k]));
     h[w.k] += accepted;
     w.load -= accepted;
+    let furniture=0;
     if (w.furn && h.lvl >= 2) {
-      const furniture = Math.min(w.furn,Math.max(0,CITY_BALANCE.furnitureReserve - h.furn));
+      furniture = Math.min(w.furn,Math.max(0,CITY_BALANCE.furnitureReserve - h.furn));
       h.furn += furniture;
       w.furn -= furniture;
+    }
+    if(accepted||furniture){
+      (w.served??=[]).push(h.id);
+      w.delivered=(w.delivered||0)+accepted;
+      w.goodsDelivered=(w.goodsDelivered||0)+furniture;
     }
   }
 }
@@ -614,6 +629,7 @@ function cityFinishWalk(w, buildings) {
   if ((w.role === 'cargo' || w.role === 'buyer') && destination) {
     destination.goods[w.material] = cityStock(destination,w.material) + w.load;
   } else if (w.role === 'seller' && source) {
+    source.lastRound={homes:w.served?.length||0,amount:w.k==='tax'?w.gold:w.delivered||0,goods:w.goodsDelivered||0};
     if (w.k === 'tax') cityTown().gold += w.gold;
     else if(w.k==='food'){
       source.goods[w.k] = cityStock(source,w.k) + w.load;
@@ -623,7 +639,13 @@ function cityFinishWalk(w, buildings) {
     if (w.plot) {
       const plots = cityTown().housing, index = plots.findIndex(p => streetKey(p) === w.destination);
       if (index >= 0) cityMakeBuilding('house',plots.splice(index,1)[0]).occ = 1;
-    } else if (destination) { destination.inc--; destination.occ++; }
+    } else if (destination) {
+      const people=w.people||1;
+      const admitted=Math.min(people,Math.max(0,cityHouseCapacity(destination)-destination.occ));
+      destination.inc=Math.max(0,destination.inc-people);
+      destination.occ+=admitted;
+      if(admitted<people)cityRehouse(destination,people-admitted);
+    }
   } else if (w.role === 'logger' && source) {
     const target = S.trees[w.treeIndex];
     if (!w.back && target && target.fell == null) {
@@ -636,7 +658,11 @@ function cityFinishWalk(w, buildings) {
       return false;
     }
     if (w.back) source.goods.wood = cityStock(source,'wood') + w.load;
-  } else if (w.role === 'builder' && destination?.upgrade) destination.upgrade.arrived++;
+  } else if (w.role === 'builder' && destination?.upgrade && w.home!=null) {
+    const work=destination.upgrade;
+    work.onSite ??= {};
+    work.onSite[w.home]=(work.onSite[w.home]||0)+1;
+  }
   return true;
 }
 
@@ -762,7 +788,24 @@ function cityRemoveBuilding(building) {
     if (w.material && w.load > 0 && sender && sender.k !== 'well') sender.goods[w.material] = cityStock(sender,w.material) + w.load;
     return false;
   });
+  if(building.k==='house'&&building.occ)cityRehouse(building,building.occ);
   S.city.population = cityTown().pop = cityBuildings('house').reduce((total,h) => total+h.occ,0);
+}
+
+function cityRehouse(from,count) {
+  const homes=cityBuildings('house').filter(h=>h!==from&&h.occ+h.inc<cityHouseCapacity(h))
+    .map(h=>({h,route:cityPath(from,h)})).filter(item=>item.route.length).sort((a,b)=>a.route.length-b.route.length);
+  let moved=0;
+  for(const {h,route} of homes){
+    const fill=Math.min(count-moved,cityHouseCapacity(h)-h.occ-h.inc);
+    if(fill)cityWalk('settler','migrant',route,{destination:h.id,plot:false,people:fill});
+    h.inc+=fill;
+    moved+=fill;
+    if(moved===count)return moved;
+  }
+  const exit=S.city.entry&&cityPath(from,S.city.entry);
+  if(exit?.length&&moved<count)cityWalk('leaver','leaver',exit,{people:count-moved});
+  return moved;
 }
 
 function cityFireStep(buildings) {
@@ -825,6 +868,13 @@ function cityHouseUpkeep(houses,wells) {
           const bounds=buildBounds('house',h);
           Object.assign(h,cityHouseBounds(bounds.left+BUILD_TILE/2,bounds.top+BUILD_TILE/2,size));
         }
+        const limit=cityHouseCapacity(h);
+        if(h.occ>limit){
+          const displaced=h.occ-limit;
+          h.occ=limit;
+          if(h.jobs)h.jobs.length=limit;
+          cityRehouse(h,displaced);
+        }
         h.shortSince = null;
       }
       h.growWhy = shortage;
@@ -850,11 +900,17 @@ function cityHouseBounds(x,y,size) {
 
 function cityAbsorbHouse(h, target, others) {
   h.jobs ??= Array(h.occ).fill(null);
+  const hall=cityBuildings('cityhall')[0], onSite=hall?.upgrade?.onSite;
   for (const other of others) {
     if (other === h) continue;
     h.jobs.push(...(other.jobs||Array(other.occ).fill(null)));
     for (const key of ['occ','inc','food','water','furn']) h[key] += other[key];
     for (const w of S.walkers) if (!w.plot && w.destination === other.id && w.role === 'migrant') w.destination = h.id;
+    for(const w of S.walkers)if(w.role==='builder'&&w.home===other.id)w.home=h.id;
+    if(onSite?.[other.id]){
+      onSite[h.id]=(onSite[h.id]||0)+onSite[other.id];
+      delete onSite[other.id];
+    }
   }
   Object.assign(h,target);
   S.builds = S.builds.filter(b => b === h || !others.includes(b));
@@ -906,13 +962,40 @@ function cityHallStep(hall, houses, buildings, dt) {
   }
   if (cityStock(hall,'wood') < CITY_BALANCE.hallMaterial || cityStock(hall,'stone') < CITY_BALANCE.hallMaterial) return;
   work.started = true;
-  if (work.dispatched < work.workers) {
-    const origins = houses.filter(h => h.occ).map(h => cityPath(h,hall)).filter(path => path.length).sort((a,b) => a.length-b.length);
-    if (origins.length) while (work.dispatched < work.workers) {
-      cityWalk('cityhall','builder',origins[work.dispatched % origins.length],{destination:hall.id});
-      work.dispatched++;
+  const assigned=new Map();
+  for(const h of houses){
+    const workers=h.jobs?.filter(id=>id===hall.id).length||0;
+    if(workers)assigned.set(h.id,{h,workers});
+  }
+  if(!work.onSite){
+    work.onSite={};
+    let legacyArrived=work.arrived||0;
+    for(const [id,{workers}] of assigned){
+      const keep=Math.min(legacyArrived,workers);
+      if(keep)work.onSite[id]=keep;
+      legacyArrived-=keep;
     }
   }
+  for(const id of Object.keys(work.onSite)){
+    const keep=Math.min(work.onSite[id],assigned.get(+id)?.workers||0);
+    if(keep)work.onSite[id]=keep;else delete work.onSite[id];
+  }
+  const travelling=new Map();
+  S.walkers=S.walkers.filter(w=>{
+    if(w.role!=='builder'||w.destination!==hall.id)return true;
+    const count=travelling.get(w.home)||0;
+    if((work.onSite[w.home]||0)+count>=(assigned.get(w.home)?.workers||0))return false;
+    travelling.set(w.home,count+1);
+    return true;
+  });
+  for(const [id,{h,workers}] of assigned){
+    const missing=workers-(work.onSite[id]||0)-(travelling.get(id)||0);
+    if(!missing)continue;
+    const route=cityPath(h,hall);
+    if(!route.length)continue;
+    for(let i=0;i<missing;i++)cityWalk('cityhall','builder',route,{destination:hall.id,home:id});
+  }
+  work.arrived=Object.values(work.onSite).reduce((total,count)=>total+count,0);
   if (work.arrived < CITY_BALANCE.hallCrew) return;
   work.progress += dt;
   if (work.progress < CITY_BALANCE.hallTime) return;
@@ -985,6 +1068,29 @@ function cityHallPortrait(level, caption = '') {
     (caption?'<figcaption>'+caption+'</figcaption>':'')+'</figure>';
 }
 
+function cityFreightStatus(building,kind,key,shipping=false) {
+  const label=kind==='granary'?'granary':'storage yard';
+  const stores=cityBuildings(kind);
+  if(!stores.length)return 'Build a '+label+'.';
+  const connected=stores.filter(b=>shareStreets(0,building,b));
+  if(!connected.length)return 'Connect a '+label+' by road.';
+  const staffed=connected.filter(b=>b.staff&&!b.fire);
+  if(!staffed.length)return 'The connected '+label+' needs workers.';
+  if(shipping)return staffed.every(b=>cityStock(b,key)+cityIncoming(b,key)>=cityStorageLimit(b,key))
+    ? 'Connected granaries are full.' : 'Waiting for a hauler.';
+  return staffed.some(b=>cityStock(b,key)>0)?key[0].toUpperCase()+key.slice(1)+' is ready for pickup.' :
+    'The connected '+label+' is out of '+key+'.';
+}
+
+function cityServiceStatus(b) {
+  const last=b.lastRound;
+  if(!last)return '<p>No completed rounds yet.</p>';
+  const homes=last.homes+' '+(last.homes===1?'home':'homes');
+  if(b.k==='taxoffice')return '<p>Last round: '+last.amount+' gold collected from '+homes+'.</p>';
+  const load=last.amount+' '+(b.k==='market'?'food':'water')+(last.goods?' and '+last.goods+' furniture':'');
+  return '<p>Last round: '+load+' delivered to '+homes+'.</p>';
+}
+
 function cityInspect(p) {
   const tile = housingTile(p), b = cityBuildings().find(candidate => buildOverlap('house',tile,candidate));
   if (!b) {
@@ -1006,9 +1112,14 @@ function cityInspect(p) {
       (b.lvl < CITY_BALANCE.hallMax ? cityHallPortrait(b.lvl+1,'Next · Level '+(b.lvl+1)) : '')+'</div>';
     detail = b.upgrade ? 'Delivered: '+cityStock(b,'wood')+'/'+CITY_BALANCE.hallMaterial+' wood · '+cityStock(b,'stone')+'/'+CITY_BALANCE.hallMaterial+' stone'+
       '<p>'+b.upgrade.arrived+'/'+CITY_BALANCE.hallCrew+' workers on site · '+Math.floor(b.upgrade.progress)+'/'+CITY_BALANCE.hallTime+' seconds</p>' : 'Fixed south entrance';
+    if(b.upgrade)for(const resource of ['wood','stone']){
+      if(cityStock(b,resource)>=CITY_BALANCE.hallMaterial)continue;
+      const incoming=cityIncoming(b,resource);
+      detail+='<p>'+(incoming?incoming+' '+resource+' in transit.':cityFreightStatus(b,'storageyard',resource))+'</p>';
+    }
     if (!b.upgrade && b.lvl < CITY_BALANCE.hallMax) items.unshift({label:'Start level '+(b.lvl+1),
       sub:CITY_BALANCE.hallMaterial+' wood and '+CITY_BALANCE.hallMaterial+' stone delivered by storage yards',act:() => {
-        b.upgrade={workers:0,dispatched:0,arrived:0,progress:0,started:false};
+        b.upgrade={workers:0,arrived:0,onSite:{},progress:0,started:false};
         saveCity(true);closeMenu();
       }});
   } else if(b.k==='well'){
@@ -1024,16 +1135,28 @@ function cityInspect(p) {
         const projected=cityFarmYield((b.farmWorked||0)+(phase.harvest-S.t)*(b.staff&&!b.fire?staffK(b):0));
         detail+='<p>Harvest in '+clock+' · '+projected+' projected food</p>';
       }else{
-        detail+='<p>Next growth in '+clock+' · '+cityStock(b,'food')+' food awaiting pickup</p>';
+        const food=cityStock(b,'food');
+        detail+='<p>Next growth in '+clock+' · '+food+' food awaiting pickup</p>';
+        if(food&&b.staff&&cityStarts(b).length)detail+='<p>'+cityFreightStatus(b,'granary','food',true)+'</p>';
       }
     }
     if(b.k==='granary')detail+='<p>'+cityStock(b,'food')+' / '+CITY_BALANCE.granaryCapacity+' food</p>';
     if(b.k==='waterdepot')detail+='<p>On-site water source · '+CITY_BALANCE.waterLoad+' water per carrier load</p>';
+    if(b.k==='market'&&!cityStock(b,'food')&&b.staff&&cityStarts(b).length){
+      const incoming=cityIncoming(b,'food');
+      detail+='<p>'+(incoming?'Food delivery in progress.':cityFreightStatus(b,'granary','food'))+'</p>';
+    }
+    if(['market','waterdepot','taxoffice'].includes(b.k)){
+      detail+=cityServiceStatus(b);
+      if(cityStarts(b).length)items.unshift({label:'Show road route',act:()=>{
+        cancelPlacing(S.you,true);townView.serviceBuilding=b.id;closeMenu();
+      }});
+    }
     const stocks = Object.entries(b.goods).filter(([,value]) => value > 0).map(([key,value]) => Math.floor(value)+' '+key);
     if (stocks.length && !['farm','granary','waterdepot'].includes(b.k)) detail += '<p>'+stocks.join(' · ')+'</p>';
   }
   if (b.k !== 'cityhall') items.splice(items.length-1,0,{label:'Demolish',act:() => openMenu({title:'Demolish '+cityName(b.k)+'?',
-    body:'<p>Stored goods and construction costs are lost.</p>',items:[{label:'Cancel',act:() => cityInspect(p)},
+    body:'<p>Stored goods and construction costs are lost.</p>'+(b.k==='house'?'<p>Residents move to reachable homes with room or leave the city.</p>':''),items:[{label:'Cancel',act:() => cityInspect(p)},
       {label:'Demolish',cls:'danger',act:() => {cityRemoveBuilding(b);saveCity(true);closeMenu();}}],back:() => cityInspect(p)})});
   openMenu({title:cityName(b.k)+(b.k==='house'||b.k==='cityhall'?' · Level '+b.lvl:''),body:portrait+'<p>'+detail+'</p>',items,back:closeMenu});
 }
@@ -1060,14 +1183,18 @@ function cityAction(action) {
     if(S.you.placing==='road'&&S.you.zoneStart)S.you.roadFlip=!S.you.roadFlip;
     else if(S.city.entered)cityInspect(cityFocusTile());
   }
-  if (action === 'B') { if (S.you.placing) cancelPlacing(S.you); else cityPause(); }
+  if (action === 'B') {
+    if (S.you.placing) cancelPlacing(S.you);
+    else if(townView?.serviceBuilding)delete townView.serviceBuilding;
+    else cityPause();
+  }
   if (action === 'Y') cityOverview();
 }
 
 function citySlots() {
   const kind = S.you.placing, founding = kind === 'royalroad';
   const established=S.city.entered;
-  return {A:{l:kind==='road'&&S.you.zoneStart?'Flip corner':'Inspect',why:established?null:'Found the city first'},B:{l:kind?'Cancel':'Pause',why:null},
+  return {A:{l:kind==='road'&&S.you.zoneStart?'Flip corner':'Inspect',why:established?null:'Found the city first'},B:{l:kind?'Cancel':townView?.serviceBuilding?'Hide route':'Pause',why:null},
     X:{l:founding?'Confirm':kind?(S.you.zoneStart?'Confirm':'Place'):established?'Build':'Found City',why:S.city.endpoint&&!established?'Laying the Royal Road':null},Y:{l:'City',why:null}};
 }
 
@@ -1092,7 +1219,16 @@ function cityPlaceOverlay(project) {
   for (const p of S.canals?.values() || []) if (distSq(p,focus)<3500**2) drawPlacementTile(project,p,'rgba(61,123,160,.84)','#75bdd7');
   for (const p of t.housing) if (distSq(p,focus)<3500**2) drawHousingReservation(project,p,true);
   if(S.city.entered)drawPlacementTile(project,cityFocusTile(),'rgba(255,219,125,.21)','#ffe29c',2.5);
-  if (!h.placing) return;
+  if (!h.placing) {
+    const source=townView?.serviceBuilding&&S.builds.find(b=>b.id===townView.serviceBuilding);
+    if(source){
+      const worker=S.walkers.find(w=>w.role==='seller'&&w.source===source.id&&!w.returning);
+      const route=worker?.route||cityPatrol(source,CITY_BALANCE.patrolRange);
+      const tiles=new Map(route.map(p=>[streetKey(p),p]));
+      for(const p of tiles.values())if(distSq(p,focus)<3500**2)drawPlacementTile(project,p,'rgba(113,222,255,.28)','#a8e7ff');
+    }
+    return;
+  }
   const kind = h.placing, p = placeSpot(h);
   let tiles = footprintTiles(kind,p), reason = cityPlacementWhy(kind,p);
   if (kind === 'royalroad' && !reason) {

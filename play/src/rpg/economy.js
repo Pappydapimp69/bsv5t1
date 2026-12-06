@@ -676,11 +676,37 @@ function paintRes(){const h=S&&S.you;if(!h||S.role!=='human'||FILM){if(resSig){r
   const t=resTown(h);const short=t&&t.jobs>t.employed,sig=t?resRow(t)+`<span class="rs" title="Your gold">${RES_ICON.gold}<b>${h.gold}</b></span><span class="rs" title="Sky crystals: yours + the town store">${RES_ICON.crystals}<b>${h.crystals}${storeNear(h)?'+'+poolOf(storeNear(h)):''}</b></span><span class="rs" title="Settlers / room in houses">${RES_ICON.folk}<b>${Math.floor(t.pop||0)}/${popCap(t)}</b></span><span class="rs${short?' short':''}" title="Settlers at work / jobs">${RES_ICON.work}<b>${t.employed||0}/${t.jobs||0}</b></span><span class="rn">${t.name} · ${ageOf(t)}</span>`:'';
   if(sig!==resSig){resSig=sig;resEl.innerHTML=sig;resEl.hidden=!sig}}
 // carriers dress for their load: water blue, food and grain ochre, the harvest gold; newcomers pale, leavers grey
-const WALKER_COL={supply:'#ad875c',migrant:'#e0d2a8',commute:'#b8a888',water:'#5f9fd8',food:'#d9a441',grain:'#c8a85a',harvest:'#e8c84a',settler:'#e0d2a8',leaver:'#7a6e62',tax:'#a57ac5',storage:'#a88c61'};
+// Cloth and headwear distinguish jobs at work and on the road.
+const WORKER_SKINS={
+  farm:{cloth:'#7b9444',trim:'#e1bd74',hat:'brim'},
+  granary:{cloth:'#bd9437',trim:'#ead193',hat:'wrap'},
+  market:{cloth:'#bd603a',trim:'#f1d9a4',hat:'wrap'},
+  well:{cloth:'#4f94bd',trim:'#e7dfc8',hat:'band'},
+  waterdepot:{cloth:'#276f9e',trim:'#83c4df',hat:'hood'},
+  woodcutter:{cloth:'#3d805d',trim:'#a85f35',hat:'cap'},
+  quarry:{cloth:'#626b82',trim:'#d3c8ad',hat:'cap'},
+  carpenter:{cloth:'#966b45',trim:'#eed6a0',hat:'band'},
+  smithy:{cloth:'#464651',trim:'#d89555',hat:'hood'},
+  storageyard:{cloth:'#8e784f',trim:'#76aaa2',hat:'wrap'},
+  recruiter:{cloth:'#526463',trim:'#eee0b3',hat:'band'},
+  cityhall:{cloth:'#9f8969',trim:'#f0c676',hat:'cap'},
+  firehouse:{cloth:'#a53733',trim:'#ffd095',hat:'brim'},
+  taxoffice:{cloth:'#8251a2',trim:'#ebbf59',hat:'band'},
+  stable:{cloth:'#458e86',trim:'#b28157',hat:'brim'},
+  tower:{cloth:'#384e6b',trim:'#c7d2d9',hat:'cap'},
+  barracks:{cloth:'#854348',trim:'#cbd1d4',hat:'cap'},
+  supply:{cloth:'#77674a',trim:'#b7d0cb',hat:'brim'},
+  migrant:{cloth:'#d7c3a1',trim:'#97a590',hat:null},
+  leaver:{cloth:'#817462',trim:'#b29f8f',hat:null}
+};
+function workerSkin(w){
+  const role=w.k==='harvest'?'farm':w.k==='commute'?w.person?.job?.k||w.src?.k:w.src?.k||w.k;
+  return WORKER_SKINS[w.skin||role]||WORKER_SKINS.migrant
+}
 const bName=b=>CIVIC[b.k]?CIVIC[b.k].n:b.k==='tower'?'Watchtower':b.k==='barracks'?'Barracks':b.k==='house'?'House':b.k==='outpost'?'Outpost':b.k;
 // Pharaoh's building info: in the town view, a tap (or J / A on the building in the middle) shows who lives or works
 // there, what it holds, and what it still needs
-function inspectAt(p){const b=S.builds.filter(b=>b.hp!==0&&Math.hypot(b.x-p.x,b.y-p.y)<110).sort((a,c)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(c.x-p.x,c.y-p.y))[0];
+function inspectAt(p){if(S.city){cityInspect(p);return}const b=S.builds.filter(b=>b.hp!==0&&Math.hypot(b.x-p.x,b.y-p.y)<110).sort((a,c)=>Math.hypot(a.x-p.x,a.y-p.y)-Math.hypot(c.x-p.x,c.y-p.y))[0];
   if(!b){toast('Nothing built there.');return}if(townView&&S.tut)S.tut.looked=b.k;const t=settleOf(b),own=S.you&&b.town===S.you.town,row=(a,v)=>`<p><b>${a}</b> ${v}</p>`;let title,body='';
   if(b.k==='house'){houseInit(b);const L=lv(b),nm=HOUSE_NAMES[L-1];title=nm[0].toUpperCase()+nm.slice(1)+' (level '+L+')';
     body=row('People',b.occ+' of '+occCap(b))+row('Food',Math.floor(b.food)+' of '+houseMax(b))+row('Water',Math.floor(b.water)+' of '+houseMax(b))+(L>=2?row('Furniture',Math.floor(b.furn||0)+' of '+C.FURN_KEEP):'')+(b.occ&&b.food<=0?row('Hungry','a settler leaves in '+Math.max(0,C.HUNGER_LEAVE-(b.hungry||0))+' s unless food comes'):'');
@@ -703,7 +729,7 @@ function inspectAt(p){const b=S.builds.filter(b=>b.hp!==0&&Math.hypot(b.x-p.x,b.
   if(!own)body=`<p class="dim">${TOWNS[b.town].name}'s</p>`+body;sfx('warn',true);
   openMenu({title,body,items:[{label:'Close',act:closeMenu}],back:closeMenu})}
 // names on the land near you, in either view (proj: x, y, height -> screen): outcrops, fires, houses in need, workplaces short of hands
-function econLabels(proj){const h=S&&S.you;if(!h||S.role!=='human')return;for(const q of S.quarries||[]){if(Math.hypot(q.x-h.x,q.y-h.y)>2600)continue;const p=proj(q.x,q.y,70);if(p)lbl('Stone outcrop',p.x,p.y,11,'#d8d2c2')}
+function econLabels(proj){const h=S&&S.you;if(!h||S.role!=='human')return;if(S.city){cityLabels(proj);return}for(const q of S.quarries||[]){if(Math.hypot(q.x-h.x,q.y-h.y)>2600)continue;const p=proj(q.x,q.y,70);if(p)lbl('Stone outcrop',p.x,p.y,11,'#d8d2c2')}
   for(const b of S.builds){if(b.hp===0||Math.hypot(b.x-h.x,b.y-h.y)>1600)continue;if(b.fire){const p=proj(b.x,b.y,140);if(p)lbl('Fire!',p.x,p.y,14,'#ff8a3a');continue}
     if(b.town!==h.town||Math.hypot(b.x-h.x,b.y-h.y)>500)continue;
     if(b.k==='house'&&b.occ!=null&&(b.food<=0||b.water<=0)){const p=proj(b.x,b.y,90);if(p)lbl('Needs '+(b.water<=0?'water':'')+(b.water<=0&&b.food<=0?' and ':'')+(b.food<=0?'food':''),p.x,p.y,11,'#9fd0ff')}
@@ -767,12 +793,12 @@ function drawHouse(b,z,B,RF,col){const L=lv(b),x=b.x,y=b.y;houseInit(b);
 // what a house shows by its door: water jars (two when over half full) and a grain basket sized by its food
 function houseShows(b){houseInit(b);return{jars:b.water>0?(b.water>houseMax(b)*.5?2:1):0,basket:b.food>0?(b.food>houseMax(b)*.5?6:3.5):0}}
 // the granary: a walled yard of six open bins that fill one after another as the town's food store fills
-function granaryFill(b){const t=settleOf(b);return t?clamp(stockOf(t,'food')/Math.max(1,foodCap(t)),0,1):0}
+function granaryFill(b){if(S.city)return clamp(cityStock(b,'food')/C.GRANARY_CAP,0,1);const t=settleOf(b);return t?clamp(stockOf(t,'food')/Math.max(1,foodCap(t)),0,1):0}
 function drawGranary(b,z,B,RF,col){const x=b.x,y=b.y,f=granaryFill(b);for(const[dx,dy,w,d]of[[0,-36,84,4],[0,36,84,4],[-42,0,4,72],[42,0,4,72]])B(x+dx,y+dy,z+7,w,14,d,MUD2);
   for(let i=0;i<6;i++){const bx=x-26+(i%3)*26,by=y-12+Math.floor(i/3)*24,k=clamp(f*6-i,0,1);XC(bx,by,z+11,10,22,MUD);XC(bx,by,z+22.2,8.5,.6,'#6b5034');if(k>0)XD(bx,by,z+22,8.5,2+12*k,'#e8c84a')}
   B(x+34,y+30,z+12,18,24,14,MUD);B(x+34,y+30,z+25,20,3,16,ROOFC);B(x,y-36,z+18,8,8,8,col)}
 // the bazaar: a paved square of striped stalls; the heaps on the counters follow its food
-function drawBazaar(b,z,B,RF,col){const x=b.x,y=b.y,f=clamp((b.store||0)/C.BAZAAR_MAX,0,1);B(x,y,z+1,96,2,72,'#d8c8a2');
+function drawBazaar(b,z,B,RF,col){const x=b.x,y=b.y,f=clamp((S.city?cityStock(b,'food'):b.store||0)/C.BAZAAR_MAX,0,1);B(x,y,z+1,96,2,72,'#d8c8a2');
   const cols=[['#d07a4a','#f2e6c8'],['#4a8ad0','#f2e6c8'],['#d0b04a','#f2e6c8'],['#8a5ac0','#f2e6c8']];
   for(let i=0;i<4;i++){const sx=x-30+(i%2)*60,sy=y-18+Math.floor(i/2)*36;for(const[px,py]of[[-12,-9],[12,-9],[-12,9],[12,9]])B(sx+px,sy+py,z+12,2,24,2,'#6b5a44');
     for(let s=0;s<4;s++)B(sx-9+s*6,sy,z+25,6,2,22,cols[i][s%2]);B(sx,sy+6,z+8,24,6,8,'#8a6a44');if(f>0)XD(sx-4,sy+6,z+11,5,2+6*f,i%2?'#c9a040':'#a8c050');if(f>.4)XD(sx+5,sy+6,z+11,4,2+5*f,'#d08040')}

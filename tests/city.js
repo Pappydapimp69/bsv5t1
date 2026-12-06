@@ -1,0 +1,110 @@
+'use strict';
+
+// Run alongside tests/load.js. Exercises the City UI and the simulation without a manual playthrough.
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+const {chromium} = require('playwright');
+
+(async () => {
+  const threeFile = process.env.COLOSSUS_THREE_FILE;
+  const browser = await chromium.launch({args:threeFile?['--use-angle=swiftshader','--enable-unsafe-swiftshader']:[]});
+  try {
+    const page = await browser.newPage();
+    const errors = [];
+    page.on('pageerror',error => errors.push(error.message));
+    page.on('console',entry => {if (entry.type()==='error' && !/ERR_|Failed to load resource/.test(entry.text())) errors.push(entry.text());});
+    await page.route('**/three.min.js', route => threeFile
+      ? route.fulfill({path:threeFile,contentType:'application/javascript',headers:{'access-control-allow-origin':'*'}})
+      : route.abort());
+    const publishedEntry = path.resolve(__dirname,'../play/index.html');
+    const entry = fs.existsSync(publishedEntry) ? publishedEntry : path.resolve(__dirname,'../index.html');
+    await page.goto(pathToFileURL(entry).href);
+    await page.getByRole('button',{name:/New City/}).click();
+    await page.waitForFunction(() => __col.S?.city);
+    if (threeFile) await page.waitForFunction(() => G3.active && G3.renderer?.info.render.calls > 0);
+    const result = await page.evaluate(() => {
+      const out = {};
+      const tick = seconds => {for (let i=0; i<seconds*4; i++) stepCity(.25);};
+      const tile = (x,y) => ({x:(x+.5)*BUILD_TILE,y:(y+.5)*BUILD_TILE});
+      const place = (kind,p,corner) => {
+        startPlacing(S.you,kind);
+        if (corner) S.you.zoneStart=corner;
+        Object.assign(townView,p);
+        confirmPlacing(S.you);
+      };
+      const clean = () => {
+        S.headless=true;
+        C.FIRE_P=0;
+        S.marks=[];S.markCols=null;S.rivers=[];S.cityRiverTiles=null;S.cityEdgePaths=null;
+        S.land.wet.fill(0);
+      };
+      out.start = S.humans.length===1 && S.towns.length===1 && !S.tut && !S.opening &&
+        S.builds.length===0 && cityTown().gold===1000 && cityTown().wood===0 && cityTown().stone===0;
+      clean();
+      const point=tile(5,12);
+      Object.assign(S.city.donkey,point);
+      place('royalroad',point);
+      tick(4);
+      out.founding=S.city.entered && S.city.entry.x===BUILD_TILE/2 && cityTown().streets.size===6;
+      const plot=tile(5,11);
+      place('house',plot,plot);
+      const paid=cityTown().gold===995 && cityTown().housing.length===1;
+      tick(25);
+      const resident=cityBuildings('house')[0];
+      out.migration=paid && resident?.occ>0 && cityTown().housing.length===0;
+      place('road',tile(30,12),tile(5,12));
+      out.instantRoad=cityTown().streets.has(streetKey(tile(30,12))) && !!cityPlacementWhy('well',tile(30,12));
+      place('well',tile(6,11));
+      tick(45);
+      const well=cityBuildings('well')[0];
+      out.staffing=well?.staff===1 && resident?.lvl>=2 && S.city.population>0;
+
+      // Set up independent production inputs, then let the regular route and delivery systems run.
+      const yard=cityMakeBuilding('storageyard',{x:10*BUILD_TILE,y:11*BUILD_TILE});
+      const granary=cityMakeBuilding('granary',{x:13.5*BUILD_TILE,y:11*BUILD_TILE});
+      const bazaar=cityMakeBuilding('market',tile(16,11));
+      const water=cityMakeBuilding('waterdepot',{x:19*BUILD_TILE,y:11*BUILD_TILE});
+      const hall=cityMakeBuilding('cityhall',{x:25*BUILD_TILE,y:7*BUILD_TILE});
+      const farHome=cityMakeBuilding('house',tile(17,11));
+      farHome.occ=5;
+      const extraHome=cityMakeBuilding('house',tile(22,11));
+      extraHome.occ=10;
+      resident.occ=12;
+      yard.goods={wood:80,stone:80,furniture:20};
+      granary.goods.food=400;
+      for (const b of [yard,granary,bazaar,water,hall]) b.laborCoverage={[resident.id]:S.t+600};
+      hall.upgrade={workers:0,dispatched:0,arrived:0,progress:0,started:false};
+      out.hallApproach=streetKey(cityHallApproach(hall))===streetKey(tile(25,12));
+      tick(175);
+      out.freight=(farHome.food>0 || extraHome.food>0) && (farHome.water>0 || extraHome.water>0) &&
+        granary.goods.food<400;
+      out.hall=hall.lvl>=2 && cityStock(yard,'wood')<=30 && cityStock(yard,'stone')<=30;
+
+      const square=[tile(6,17),tile(7,17),tile(6,18),tile(7,18)].map(p => cityMakeBuilding('house',p));
+      for (const h of square) Object.assign(h,{lvl:3,occ:2,food:3,water:4});
+      cityMergeHouses(square);
+      const merged=cityBuildings('house').find(h => h.size===2);
+      out.merge=merged?.occ===8 && merged.food===12 && merged.water===16;
+
+      cityTown().gold=5;
+      citySpend(5);
+      const loan=cityTown().gold===1000 && S.city.loanTaken;
+      citySpend(1000);
+      out.loan=loan && cityTown().gold===0;
+      const population=cityBuildings('house').reduce((n,h) => n+h.occ,0);
+      const streetCount=cityTown().streets.size;
+      out.save=saveCity();
+      const stored=readCitySave();
+      start('city',null,true);
+      out.resume=stored && S.city.entered && S.city.loanTaken && cityTown().gold===0 &&
+        cityTown().streets.size===streetCount && cityBuildings('cityhall')[0]?.lvl>=2 &&
+        cityBuildings('house').reduce((n,h) => n+h.occ,0)===population;
+      return out;
+    });
+    for (const [scenario, passed] of Object.entries(result)) assert.ok(passed,scenario);
+    assert.deepEqual(errors,[]);
+    console.log('City start, founding, migration, placement, staffing, freight, Hall, merger, loan and save/resume');
+  } finally { await browser.close(); }
+})().catch(error => {console.error(error); process.exit(1);});

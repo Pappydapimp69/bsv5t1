@@ -154,7 +154,7 @@ function g3Update(){const g=S.g,t=S.t;
   // people: on the ground, or clinging to the giant
   // every figure is posed from what it is doing (walk stride from the distance it really moved, a sword swing, hammering at a job, reaching hold to hold,
   // flailing in a fall); render only, the sim never reads a pose
-  let hi=0,bi=0,li=0,oi=0;
+  let hi=0,bi=0,li=0,oi=0;const uniforms=[];
   const limb=(mesh,i,x,y,z,len,w,face,a,roll,col)=>{_p.set(x,z,y);G3.e2.set(-a,Math.PI/2-face,roll||0);_q.setFromEuler(G3.e2);_s.set(w,len,w);_m.compose(_p,_q,_s);mesh.setMatrixAt(i,_m);mesh.setColorAt(i,_c.set(col))};
   const L=(x,y,z,len,w,face,a,roll,col)=>{if(li<C.LIMB_MAX)limb(G3.limb,li++,x,y,z,len,w,face,a,roll,col)};
   // the tip of a limb hung from (x,y,z) and swung forward by a: where a hand holds its tool
@@ -162,7 +162,7 @@ function g3Update(){const g=S.g,t=S.t;
   const stride=(o,x,y,r)=>{let w=G3.walk.get(o);if(!w){w={x,y,ph:0,sp:0};G3.walk.set(o,w)}const d=Math.hypot(x-w.x,y-w.y);w.x=x;w.y=y;if(d<80)w.ph+=d/r;w.sp+=((d>.2&&d<80?1:0)-w.sp)*.25;return w};
   // each workplace's own work (owner, 2026-12-01): axes at woodcutters, picks at quarries, hoes on farms, saws at the carpenter...
   const WORK_POSE={farm:'hoe',woodcutter:'axe',quarry:'pick',carpenter:'saw',smithy:'hammer',well:'draw',granary:'lift',market:'lift',stable:'brush',tower:'guard',barracks:'guard',firehouse:'guard',taxoffice:'lift',storageyard:'lift'};
-  const fig=(h,x,y,z,col,badge,you,face)=>{if(hi>=C.FIG_MAX)return;const s=you?1.25:1,w=stride(h,x,y,9*s),sw=Math.sin(w.ph)*.7*w.sp,cl=h.mode==='climb'&&h.cl,fall=cl&&cl.fall;
+  const fig=(h,x,y,z,col,badge,you,face,skin)=>{if(hi>=C.FIG_MAX)return;const s=you?1.25:1,w=stride(h,x,y,9*s),sw=Math.sin(w.ph)*.7*w.sp,cl=h.mode==='climb'&&h.cl,fall=cl&&cl.fall;
     let legA=sw,legB=-sw,armL=-sw*.8,armR=sw*.8,bob=Math.abs(Math.sin(w.ph))*3*w.sp,tool=true;
     if(w.sp<.05){armL=.08+Math.sin(t*1.7+h.id)*.05;armR=.08+Math.sin(t*1.7+h.id+1)*.05;bob=Math.sin(t*1.7+h.id)*.6}
     if(fall){armL=2.6+Math.sin(t*21)*.5;armR=2.6-Math.sin(t*21)*.5;legA=Math.sin(t*17)*.7;legB=-legA;tool=false}
@@ -180,6 +180,7 @@ function g3Update(){const g=S.g,t=S.t;
     else if(h.job){armR=1.7+Math.sin(t*11)*.9;armL=.5;legA=legB=0}
     if(h.charge&&h.charge.t>CB.CHARGE_MIN){armR=2.5+.6*chargeK(h.charge.t)}else if(h.swing>0){const k=1-h.swing/.2;armR=3-2.5*k}
     const sx=-Math.sin(face),sy=Math.cos(face),zb=z+bob;
+    if(skin&&distSq(h,S.cam)<3500**2)uniforms.push({x,y,z:zb,face,skin});
     put(G3.cloak,hi,x,y,zb+30*s,13*s,32*s,13*s,0);put(G3.head,hi,x,y,zb+51*s,7*s,7*s,7*s,0);{const bs=h.nobadge?.001:1;put(G3.badge,hi,x,y,zb+72*s,6*s*bs,8*s*bs,6*s*bs,t*2)}
     G3.cloak.setColorAt(hi,_c.set(col));G3.badge.setColorAt(hi,_c.set(badge));hi++;
     L(x+sx*4*s,y+sy*4*s,zb+17*s,17*s,4.5*s,face,legA,0,'#3b3329');L(x-sx*4*s,y-sy*4*s,zb+17*s,17*s,4.5*s,face,legB,0,'#3b3329');
@@ -191,7 +192,7 @@ function g3Update(){const g=S.g,t=S.t;
     // heroes wear a hood in their town's colour (yours is red) with a short cape behind
     else if(h.hero&&!cl)L(x,y,zb+60*s,4*s,8*s,face,0,0,you?'#8e2a1f':col)};
   // people nearest the camera first, so the figure pool never drops those you can see (it used to hold 30, in list order)
-  const folkView=S.humans.filter(h=>!h.dead&&(h.mode!=='ground'||Math.hypot(h.x-S.cam.x,h.y-S.cam.y)<9000)).sort((a,b)=>(b.you-a.you)||Math.hypot(a.x-S.cam.x,a.y-S.cam.y)-Math.hypot(b.x-S.cam.x,b.y-S.cam.y));
+  const folkView=S.humans.filter(h=>!S.city&&!h.dead&&(h.mode!=='ground'||Math.hypot(h.x-S.cam.x,h.y-S.cam.y)<9000)).sort((a,b)=>(b.you-a.you)||Math.hypot(a.x-S.cam.x,a.y-S.cam.y)-Math.hypot(b.x-S.cam.x,b.y-S.cam.y));
   for(const h of folkView){const T=TOWNS[h.town],fl=S.t-(h.hurtAt??-9)<.12;if(h.mode==='ground'){const z=groundH(h.x,h.y)+(h.riding?24:0);fig(h,h.x,h.y,z,fl?'#ffffff':h.you?'#c0392b':T.col,h.sol?'#ffffff':T.col,h.you||!!h.sol,h.face||0);
       if(bi<200){put(G3.blobs,bi++,h.x,h.y,z+1,16,1,16,0)}}
     else if(h.cl){const a=climberWorld(h);fig(h,a.x,a.y,groundH(a.x,a.y)+a.z,h.you?'#c0392b':T.col,T.col,h.you,g.ang+(h.cl.face===1?Math.PI:0))}}
@@ -199,11 +200,11 @@ function g3Update(){const g=S.g,t=S.t;
   // kept in G3.villagers, which the speech bubbles read
   {const vs=G3.villagers||(G3.villagers=new Map()),c=S.cam,seen=new Set();for(const bd of S.builds.filter(b=>b.staff>0&&b.hp!==0&&!b.fire&&Math.hypot(b.x-c.x,b.y-c.y)<4000).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y))){
       workerSpots(bd,t).forEach((p,i)=>{const key=(bd.id||(bd.id=S.nextId++))*10+i;let v=vs.get(key);if(!v){v={id:key,x:p.x,y:p.y,fa:0,nobadge:1,job:{},town:bd.town};vs.set(key,v)}seen.add(key);v.x=p.x;v.y=p.y;v.fa=p.face;v.pose=p.idle||p.walk&&!p.carry?null:p.carry?'carry':p.work||WORK_POSE[bd.k]||'hammer';v.job=p.idle||p.walk?null:v.job||{};
-        fig(v,v.x,v.y,groundH(v.x,v.y),['#c9b896','#a8b4a0','#b8a0a0','#a0a8b8'][i%4],TOWNS[bd.town].col,false,v.fa)})}
+        const skin=workerSkin(bd);fig(v,v.x,v.y,groundH(v.x,v.y),skin.cloth,TOWNS[bd.town].col,false,v.fa,skin)})}
     for(const k of vs.keys())if(!seen.has(k))vs.delete(k)}
   // settlers on the move (immigrants, workers going to and from work), nearest the camera first so the pool keeps those in view
   {const c=S.cam,ws=(S.walkers||[]).filter(w=>Math.hypot(w.x-c.x,w.y-c.y)<4500).sort((a,b)=>Math.hypot(a.x-c.x,a.y-c.y)-Math.hypot(b.x-c.x,b.y-c.y));
-    for(const w of ws)fig(w,w.x,w.y,groundH(w.x,w.y),WALKER_COL[w.k]||'#c9b896',TOWNS[w.town].col,false,w.fa||0)}
+    for(const w of ws){const skin=workerSkin(w);fig(w,w.x,w.y,groundH(w.x,w.y),skin.cloth,TOWNS[w.town].col,false,w.fa||0,skin)}}
   for(const m of S.monsters)if(m.kind==='knight'&&Math.hypot(m.x-S.cam.x,m.y-S.cam.y)<7000){const fl=m.hitT&&t-m.hitT<.15;if(m.wind)m.swing=.15*(1-m.wind.t/m.wind.dur);m.gear={blade:4,armour:4};fig(m,m.x,m.y,groundH(m.x,m.y),fl?'#ffffff':'#4a5468','#ffd24a',true,m.fa||0)}
   for(const m of S.monsters)if(m.kind==='archer'&&Math.hypot(m.x-S.cam.x,m.y-S.cam.y)<7000){const fl=m.hitT&&t-m.hitT<.15;if(m.wind)m.swing=.15;fig(m,m.x,m.y,groundH(m.x,m.y),fl?'#ffffff':m.elite?'#3a1414':'#5a2a2a',m.elite?'#ff5a4a':'#222222',!!m.elite,m.fa||0)}
   for(const p of S.pois||[])if((p.k==='traveller'||p.k==='merchant')&&Math.hypot(p.x-S.cam.x,p.y-S.cam.y)<7000)fig(p,p.x,p.y,groundH(p.x,p.y),p.k==='merchant'?'#7d4fa8':'#9a9384','#ffffff',false,p.fa||0);
@@ -243,18 +244,35 @@ function g3Update(){const g=S.g,t=S.t;
   let wa=0;for(const pd of S.prints){if(wa>=200)break;const f=Math.min(1,(t-pd.t)/4);if(f<=0)continue;put(G3.water,wa++,pd.x,pd.y,groundH(pd.x,pd.y)+3,C.FOOT_R*1.15*f,1,C.FOOT_R*.75*f,-pd.a)}G3.water.count=wa;G3.water.instanceMatrix.needsUpdate=true;
   // towns, what people built, ruins, caravans, cannons and braces on the giant, shots
   let bx=0,rf=0,dc=0,ba=0;econ3dStart();const B=(x,y,z,sx,sy,sz,col,ry)=>{if(bx<1800){put(G3.box,bx,x,y,z,sx,sy,sz,ry||0);G3.box.setColorAt(bx++,_c.set(col))}};
+  for(const {x,y,z,face,skin} of uniforms){
+    B(x,y,z+26,14,4,14,skin.trim,face);
+    if(skin.hat==='brim'){B(x,y,z+54,23,2,20,skin.trim,face);B(x,y,z+57,12,5,12,skin.trim,face)}
+    else if(skin.hat==='hood')B(x,y,z+57,16,10,15,skin.trim,face);
+    else if(skin.hat==='wrap')B(x,y,z+57,15,7,13,skin.trim,face);
+    else if(skin.hat==='cap')B(x,y,z+56,14,5,14,skin.trim,face);
+    else if(skin.hat==='band')B(x,y,z+53,15,2,15,skin.trim,face)
+  }
+  for(const w of S.walkers||[]){
+    if(!w.load||distSq(w,S.cam)>3000**2)continue;
+    const z=groundH(w.x,w.y),a=w.fa||0,x=w.x-Math.sin(a)*13,y=w.y+Math.cos(a)*13;
+    if(w.k==='water'){XC(x,y,z+34,7,13,'#72b7dc');XC(x,y,z+42,4,4,'#c6e1ed')}
+    else if(['food','grain','harvest'].includes(w.k))B(x,y,z+32,13,11,13,'#d7ad59',a)
+  }
     // bazaar traders carrying furniture wear a crate on their shoulders
     for(const w of S.walkers||[])if(w.furn>0&&Math.hypot(w.x-S.cam.x,w.y-S.cam.y)<3000){const wz=groundH(w.x,w.y);B(w.x,w.y,wz+50,13,10,13,'#8a5a2e',w.fa||0);B(w.x,w.y,wz+55.5,14,1.5,14,'#6b4422',w.fa||0)}
     for(const w of S.walkers||[])if(w.k==='wood'&&w.load>0&&dist(w,S.cam)<3000)B(w.x,w.y,groundH(w.x,w.y)+54,37,10,10,'#7a5a36',w.fa+Math.PI/2);
     for(const w of S.walkers||[])if(w.k==='storage'&&w.load>0&&dist(w,S.cam)<3000)B(w.x,w.y,groundH(w.x,w.y)+54,22,11,15,w.material==='wood'?'#805534':'#bdb7ab',w.fa||0);
   const RF=(x,y,z,r,h,col)=>{if(rf<600){put(G3.roof,rf,x,y,z,r,h,r,Math.PI/4);G3.roof.setColorAt(rf++,_c.set(col))}};
-  for(const tw of S.towns){const z=groundH(tw.x,tw.y);if(dc<40){put(G3.disc,dc,tw.x,tw.y,z-2,tw.r,8,tw.r,0);G3.disc.setColorAt(dc++,_c.set(tw.alive?'#a58f69':'#4a423b'))}
+  for(const tw of S.city?[]:S.towns){const z=groundH(tw.x,tw.y);if(dc<40){put(G3.disc,dc,tw.x,tw.y,z-2,tw.r,8,tw.r,0);G3.disc.setColorAt(dc++,_c.set(tw.alive?'#a58f69':'#4a423b'))}
     const r2=mulberry32(tw.id*97+11),n=tw.alive?(tw.outpost?4:6):5;for(let i=0;i<n;i++){const a=r2()*6.28,dd=r2()*tw.r*.82,hx=tw.x+Math.cos(a)*dd,hy=tw.y+Math.sin(a)*dd,w=20+r2()*12,hh=tw.alive?16+r2()*14:5,roof=i%3?'#8a4a36':'#5a5f6b';
       B(hx,hy,z+hh/2,w,hh,w*.8,tw.alive?'#ddd1b6':'#4e4740',a);if(tw.alive)RF(hx,hy,z+hh+8,w*.78,16,roof)}
     if(tw.alive){B(tw.x,tw.y,z+55,10,110,10,'#cfc3aa');RF(tw.x,tw.y,z+125,10,30,'#cfc3aa');B(tw.x,tw.y,z+150,14,14,14,tw.col,t)}}
   for(const o of S.humans)if(o.job&&!o.dead){const j=o.job,f=j.t/j.dur;if(j.kind==='ground'){const z=groundH(j.x,j.y),hh=(j.k==='tower'?95:j.k==='outpost'?60:34)*Math.max(.08,f);B(j.x+30,j.y,z+hh/2,j.k==='outpost'?90:40,hh,j.k==='outpost'?90:32,'#9a7a4e');B(j.x+30,j.y,z+hh+4,j.k==='outpost'?100:48,4,j.k==='outpost'?100:40,'#6b5236')}else{const a=bodyWorld(j.s.c+.5,j.s.r+.5,climbing3D()?.face??o.cl?.face),z=groundH(a.x,a.y)+a.z;B(a.x,a.y,z,50*f+8,10,30,'#9a7a4e',g.ang)}}
   for(const b of S.builds){const z=groundH(b.x,b.y),L=lv(b),col=TOWNS[b.town].col;if(b.k==='house'&&Math.hypot(b.x-S.cam.x,b.y-S.cam.y)<3500){const hh=18+8*L;for(let k=0;k<2;k++){const ph=(t*.35+k*.5+b.x*.001)%1;B(b.x+8+ph*10,b.y-6,z+hh+34+ph*50,6+ph*10,6+ph*10,6+ph*10,ph<.5?'#d8d8d8':'#eeeeee')}}
-    if(drawEconBuild(b,z,B,RF,col,t)){}
+    if(b.hp===0)continue;
+    if(b.k==='cityhall')drawCityHall(b,z,B,RF);
+    else if(S.city&&b.k==='house'&&b.size>1)drawCityResidence(b,z,B,RF);
+    else if(drawEconBuild(b,z,B,RF,col,t)){}
     else if(b.k==='house'){const w=16+5*L,hh=18+8*L;B(b.x,b.y,z+hh/2,w*2,hh,w*1.6,'#e0d4ba');RF(b.x,b.y,z+hh+10,w*1.5,20,'#8a4e38');B(b.x,b.y,z+hh+30,6,6,6,col)}
     else if(b.k==='barracks'){B(b.x,b.y,z+17,74,34,48,'#9a8a72');B(b.x,b.y,z+36,78,6,52,'#4a3f33');RF(b.x,b.y,z+50,46,28,'#5b4a3a');B(b.x-30,b.y+30,z+11,6,22,6,'#6b5a44');B(b.x+30,b.y+30,z+11,6,22,6,'#6b5a44');B(b.x,b.y+30,z+16,60,6,4,'#6b5a44');B(b.x+40,b.y-20,z+70,4,80,4,'#d6d9de');B(b.x+52,b.y-20,z+98,22,16,3,col)}
     else if(b.k==='farm')drawFarm(b,z,B,RF,Math.hypot(b.x-S.cam.x,b.y-S.cam.y)<3000)
@@ -265,7 +283,7 @@ function g3Update(){const g=S.g,t=S.t;
     else{const hh=60+35*L;B(b.x,b.y,z+hh/2,18,hh,18,'#b9ab8e');B(b.x,b.y,z+hh+4,28,8,28,'#5a4a3a');B(b.x,b.y,z+hh+16,8,8,8,col)}}
   const dk=clamp((phase()/C.DUSK-.7)/.3,0,1)+(isNight()?1:0);
   for(const tw of S.towns){if(!tw.alive||lv(tw)<2||Math.hypot(tw.x-S.cam.x,tw.y-S.cam.y)>5000)continue;const n=Math.min(40,Math.round(tw.r/14)),hh=lv(tw)>=3?44:30;for(let k=0;k<n;k++){if(k%10===0)continue;const a=k/n*6.283,px=tw.x+Math.cos(a)*(tw.r+20),py=tw.y+Math.sin(a)*(tw.r+20),pz=groundH(px,py);B(px,py,pz+hh/2,10,hh,10,lv(tw)>=3?'#8d8f94':'#7a5a3c')}}
-  for(const tw of S.towns){if(!tw.alive||Math.hypot(tw.x-S.cam.x,tw.y-S.cam.y)>9000)continue;const z=groundH(tw.x,tw.y),hh=tw.outpost?90:130;if(dk>0)for(let k=0;k<8;k++){const a=k*.785,lx=tw.x+Math.cos(a)*tw.r*.95,ly=tw.y+Math.sin(a)*tw.r*.95,lz=groundH(lx,ly);B(lx,ly,lz+22,4,44,4,'#4a3a2a');B(lx,ly,lz+50,12+Math.sin(t*7+k)*1.5,14,12,dk>=.5?'#ffd27a':'#c8a860')}B(tw.x+tw.r*.35,tw.y,z+hh/2,7,hh,7,'#5a4a36');for(let k=0;k<3;k++)B(tw.x+tw.r*.35+8+k*10,tw.y,z+hh-14+Math.sin(t*3+k*.9)*3,10,22-k*3,2,tw.col,Math.sin(t*2+k)*.25)}
+  for(const tw of S.city?[]:S.towns){if(!tw.alive||Math.hypot(tw.x-S.cam.x,tw.y-S.cam.y)>9000)continue;const z=groundH(tw.x,tw.y),hh=tw.outpost?90:130;if(dk>0)for(let k=0;k<8;k++){const a=k*.785,lx=tw.x+Math.cos(a)*tw.r*.95,ly=tw.y+Math.sin(a)*tw.r*.95,lz=groundH(lx,ly);B(lx,ly,lz+22,4,44,4,'#4a3a2a');B(lx,ly,lz+50,12+Math.sin(t*7+k)*1.5,14,12,dk>=.5?'#ffd27a':'#c8a860')}B(tw.x+tw.r*.35,tw.y,z+hh/2,7,hh,7,'#5a4a36');for(let k=0;k<3;k++)B(tw.x+tw.r*.35+8+k*10,tw.y,z+hh-14+Math.sin(t*3+k*.9)*3,10,22-k*3,2,tw.col,Math.sin(t*2+k)*.25)}
   for(const p of S.pois||[]){if(Math.hypot(p.x-S.cam.x,p.y-S.cam.y)>9000)continue;const z=groundH(p.x,p.y),rd=S.t>=p.ready;
     if(p.k==='shrine'){const c=SHRINES[p.sub].col;B(p.x,p.y,z+6,70,12,70,'#8f8a80');B(p.x-24,p.y,z+40,12,70,12,'#a39d92');B(p.x+24,p.y,z+40,12,70,12,'#a39d92');B(p.x,p.y,z+80,70,10,16,'#6b665e');B(p.x,p.y,z+48+(rd?Math.sin(t*2)*6:0),16,16,16,rd?c:'#555',t*1.5)}
     else if(p.k==='spring'){B(p.x,p.y,z+2,150,4,110,'#7fb8c9');B(p.x,p.y,z+3,110,4,150,'#8fc8d8');for(let k=0;k<6;k++){const a=k*1.05;B(p.x+Math.cos(a)*85,p.y+Math.sin(a)*85,z+10,26,20,22,'#8a8478')}if(rd)for(let k=0;k<3;k++)B(p.x+Math.sin(t+k*2)*20,p.y+Math.cos(t*.7+k)*20,z+30+((t*30+k*25)%60),8,8,8,'#e8eef0')}
@@ -297,6 +315,6 @@ function g3Update(){const g=S.g,t=S.t;
       G3.box.count=bx2;G3.box.instanceMatrix.needsUpdate=true;if(G3.box.instanceColor)G3.box.instanceColor.needsUpdate=true}}
   // while a wake horn sounds, a beam of light stands over the giant's head, seen from anywhere on the land
   {const on=!!S.waker&&!S.g.awake;G3.hornBeam.visible=on;if(on){const a=bodyWorld(16,198);G3.hornBeam.position.set(a.x,a.z+2500,a.y);G3.hornBeam.scale.set(1,5000,1);G3.hornBeam.material.opacity=.35+.25*Math.sin(t*5)}}
-  {const tg=goalTarget();G3.beacon.visible=!!tg&&tg.z==null;if(G3.beacon.visible){const z=groundH(tg.x,tg.y);G3.beacon.position.set(tg.x,z+900,tg.y);G3.beacon.scale.set(1,1800,1);G3.beacon.material.opacity=.5+.2*Math.sin(t*3)}}
+  {const tg=S.city?null:goalTarget();G3.beacon.visible=!!tg&&tg.z==null;if(G3.beacon.visible){const z=groundH(tg.x,tg.y);G3.beacon.position.set(tg.x,z+900,tg.y);G3.beacon.scale.set(1,1800,1);G3.beacon.material.opacity=.5+.2*Math.sin(t*3)}}
   // light and haze follow the opening's sky
   const ok=openingK();G3.hemi.color.set('#e4e8ff').lerp(_c.set('#c87048'),ok*.7);G3.sun.intensity=.9-.45*ok;S.fogC=S.fogC||new THREE.Color();G3.scene.fog.color.set('#cdbfa2').lerp(_c.set('#6a3a30'),ok*.8)}

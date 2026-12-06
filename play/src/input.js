@@ -24,6 +24,11 @@ addEventListener('keydown',e=>{if(e.code==='F11'||e.ctrlKey||e.metaKey||e.altKey
   if(sceneKeys.has(e.code)){e.preventDefault();return}
   if(menu){if(!e.repeat)menuKey(e.code);e.preventDefault();return}
   if(!S||S.over)return;
+  if(S.city&&['KeyJ','Space','Enter','KeyL','KeyK','Escape','KeyP','KeyH','Tab'].includes(e.code)){
+    if(!e.repeat)cityAction({KeyJ:'A',Space:'A',Enter:'A',KeyL:'X',KeyK:'B',Escape:'B',KeyP:'B',KeyH:'Y',Tab:'Y'}[e.code]);
+    e.preventDefault();return
+  }
+  if(S.city&&(['KeyU','KeyC','KeyB','KeyR','KeyT','KeyI','KeyN','KeyO','KeyV'].includes(e.code)||/^Digit[1-5]$/.test(e.code)))return;
   if(e.code==='Escape'&&!e.repeat&&S.you?.placing){cancelPlacing(S.you);e.preventDefault();return}
   if((e.code==='Escape'||e.code==='KeyP')&&!e.repeat){openPause();e.preventDefault();return}
   if(e.code==='KeyC'&&!e.repeat)camReset();
@@ -74,6 +79,7 @@ function pollPad(){const pads=navigator.getGamepads?navigator.getGamepads():[];l
     if(locked){if(i===9)sceneAction();continue}
     if(menu&&(i===4||i===5)){menuTab(i===4?-1:1)}
     else if(menu){const m={12:'ArrowUp',13:'ArrowDown',14:'ArrowLeft',15:'ArrowRight',0:'Enter',1:'Escape',9:'Escape'}[i];if(m)menuKey(m)}
+    else if(S?.city){const action={0:'A',1:'B',2:'X',3:'Y',8:'Y',9:'B'}[i];if(action)cityAction(action)}
     else if(S&&!S.over){if(townView&&i===0)inspectAt(townView);else if(townView&&i===2){if(S.you&&S.you.placing)confirmPlacing(S.you);else openBuild()}else if(i===8&&S.you)toggleTownView();else if(i===9||i===8)openPause();else if(i===11)camReset();else if(S.you&&i===10)toggleRide(S.you);else if(S.you&&i>=12&&i<=15)useSkill(S.you,{12:'cry',15:'whirl',13:'mend',14:'spear'}[i]);else{const s={0:'A',1:'B',2:'X',3:'Y',4:'D',5:'D'}[i];if(s)presses.push(s)}}}
   for(const i of padLatch)if(!now.has(i))padLatch.delete(i);
   padHeld.clear();for(const i of now)padHeld.add(i)}
@@ -126,7 +132,7 @@ const padEl=document.getElementById('pad'),SLOTS=['A','B','X','Y'];
 const KEYNAMES={keys:{A:'J',B:'K',X:'L',Y:'H'},pad:{A:'A',B:'B',X:'X',Y:'Y'},touch:{A:'',B:'',X:'',Y:''}};
 padEl.innerHTML=SLOTS.map(s=>`<button class="ab" data-s="${s}"><span class="k"></span><span class="l"></span><small></small></button>`).join('');
 padEl.querySelectorAll('.ab').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();if(!S||S.over||menu||sceneLocked())return;presses.push(b.dataset.s)}));
-function slotInfo(){if(!S)return null;
+function slotInfo(){if(!S)return null;if(S.city)return citySlots();
   if(S.role==='giant'&&!S.g.awake&&!S.g.dead){const r=k=>canGiant(k),z=aimZone(),ch=strainTarget();
     return{A:{l:'Twitch '+ZONES[z],why:r('twitch'),sub:S.g.aim?null:device==='touch'?'Tap your body to pick a part':'Arrows or a click on your body pick a part'},B:{l:allWeak()?'Rise':'Strain',sub:ch&&!allWeak()?ch.name.replace(' chain',''):null,why:r('strain')},X:{l:'Nightmare',sub:(t=>t?'on '+t.name:null)(dreamTarget()),why:r('dream')},Y:{l:'Swipe',why:'Asleep'}}}
   if(S.role==='giant'&&S.g.fallen>0&&!S.g.dead){const w={l:'Struggle',sub:'Press fast to rise sooner ('+Math.ceil(S.g.fallen)+' s)',why:null};return{A:w,B:w,X:w,Y:w}}
@@ -134,7 +140,7 @@ function slotInfo(){if(!S)return null;
   return humanCtx(S.you)}
 let lastSig='';
 document.getElementById('stats-menu').addEventListener('click',()=>{if(canAutoPause())openPause()});
-function hintText(){const h=S&&S.you,cl=h&&h.mode==='climb';
+function hintText(){if(S?.city)return device==='keys'?'WASD or arrows pan. L opens Build. J inspects. H opens City.':'Pan to choose a tile, then use Build or Inspect.';const h=S&&S.you,cl=h&&h.mode==='climb';
   const tip=cl&&restful(cellT(h.cl.x,h.cl.y))?' On a ledge: grip refills.':cl?' Moss drains grip; orange stones crumble.':'';
   if(device==='touch')return cl?'Tap a hold to climb to it.'+tip:'Tap or drag to walk. Flick to dodge. Pinch to zoom.';
   if(device==='pad')return cl?'Left stick picks a hold.'+tip:'Left stick walks, right stick turns the camera. <kbd>RB</kbd> dodges. D-pad: skills. Press the left stick to ride.';

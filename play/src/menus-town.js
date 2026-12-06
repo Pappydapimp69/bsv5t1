@@ -58,7 +58,9 @@ function openTown(t,tab){const h=S.you;if(!t||!h)return;if(tab)townTab=tab;const
       ...(mine?aliveTowns().filter(o=>o.i===h.town&&o!==t).map(o=>({label:'Travel to '+o.name+' – 15 gold',sub:'A carter takes you by road ('+Math.round(Math.hypot(o.x-t.x,o.y-t.y)/10)+' paces)',why:h.gold<15?'Need '+(15-h.gold)+' more gold':h.job?'Finish your build first':null,act:()=>{h.gold-=15;h.x=o.x+rr(-40,40);h.y=o.y+rr(-40,40);h.tx=h.ty=null;if(h.hound&&h.hound.x!=null){h.hound.x=h.x+30;h.hound.y=h.y}S.cam.x=h.x;S.cam.y=h.y;closeMenu();toast('You arrive in '+o.name+'.');sfx('coin')}})):[]),
       ...(mine?[{label:'Withdraw crystals',sub:t.crystals+' in '+t.name+'’s stockpile',why:t.crystals?null:'Stockpile is empty',act:()=>{if(t.alive&&townAt(h)===t){h.crystals+=t.crystals;t.crystals=0;sfx('coin')}openTown(t)}}]:[]),...repairItems(h,t)]}
   openMenu({title:t.name,body,items:[...tabs,...items,{label:t.outpost?'Leave outpost':'Leave town',act:closeMenu}],grid:true,back:closeMenu});setFocus(Math.min(fi,menu.items.length-1))}
-function start(role,seed,first,town=0){feed=[];msgLog=[];cam.manualT=-99;document.body.classList.remove('titling');ov.classList.remove('title');newGame(role,seed==null?(Date.now()%1e9):seed,town);if(town)first=false;
+function start(role,seed,first,town=0){feed=[];msgLog=[];cam.manualT=-99;document.body.classList.remove('titling');ov.classList.remove('title');townView=null;
+  if(role==='city'){const record=first===true?readCitySave():null;return startCity(record?.seed??seed??Date.now()%1e9,record)}
+  newGame(role,seed==null?(Date.now()%1e9):seed,town);if(town)first=false;
   if(!(role==='human'&&!town&&(first||!save.firstDay))){applyOmen(drawOmen(S.seed));applyMemory()} /* the guided first day runs without an omen or memory */
   cam.pitch=-.55;S.introCam=true;S.opening=true;latchSceneInput();S.trumpetsDue=true;S.nextCall=24;if(role==='human'&&!town&&(first||!save.firstDay))S.tut=tutNewDay();farLand=null;closeMenu();lastSig='';
   if(S.memoryText)toast(S.memoryText);

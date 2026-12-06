@@ -14,13 +14,13 @@ function lakesNear(x,y,r){return S.prints.filter(p=>S.t-p.t>4&&Math.hypot(p.x-x,
 // every building takes time (owner, 2026-12-01: woodcutter, quarry, granary, carpenter and fire station had none and went up at once)
 const BUILD_TIME={farm:6,market:10,smithy:9,stable:8,well:4,taxoffice:6,house:6,tower:8,outpost:15,cannon:6,brace:6,ladder:5,platform:6,woodcutter:6,quarry:8,granary:8,carpenter:7,firehouse:7,storageyard:8};
 const buildTime=k=>BUILD_TIME[k]||6;
-const BUILD_TILE=80,BUILD_FOOTPRINT={granary:[3,2],woodcutter:[2,2],quarry:[2,2],storageyard:[2,2],waterdepot:[2,2]};
+const BUILD_TILE=80,BUILD_FOOTPRINT={granary:[3,2],woodcutter:[2,2],quarry:[2,2],storageyard:[2,2],waterdepot:[2,2],cityhall:[10,10]};
 function buildSite(k,p){
   const size=BUILD_FOOTPRINT[k]||[1,1];
   const snap=(n,tiles)=>Math.round(n/BUILD_TILE-tiles%2/2)*BUILD_TILE+(tiles%2)*BUILD_TILE/2;
   return{x:snap(p.x,size[0]),y:snap(p.y,size[1])}
 }
-function buildBounds(k,p){const [w,h]=BUILD_FOOTPRINT[k]||[1,1],dx=w*BUILD_TILE/2,dy=h*BUILD_TILE/2;
+function buildBounds(k,p){const [w,h]=p.size?[p.size,p.size]:BUILD_FOOTPRINT[k]||[1,1],dx=w*BUILD_TILE/2,dy=h*BUILD_TILE/2;
   return {left:p.x-dx,right:p.x+dx,top:p.y-dy,bottom:p.y+dy}}
 function buildOverlap(k,p,b){
   const a=buildBounds(k,p),c=buildBounds(b.k,b);

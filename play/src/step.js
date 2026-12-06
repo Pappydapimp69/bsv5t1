@@ -5,7 +5,7 @@
 // ================= game step =================
 let climbLatch=false;
 function climbInput(h,mv){return{x:G3.active&&h.cl.face===1?-mv.x:mv.x,y:-mv.y}}
-function step(dt){if(S.over)return;S.t+=dt;sndBudget=Math.max(0,sndBudget-dt*20);
+function step(dt){if(S.over)return;if(S.city){stepCity(dt);return}S.t+=dt;sndBudget=Math.max(0,sndBudget-dt*20);
   const mv=readMove(),wm=camRelative(mv);
   if(S.role==='giant'){if(S.autoplay)botGiant(dt);else if(!S.g.awake){const z=Math.abs(mv.x)>.5&&Math.abs(mv.x)>=Math.abs(mv.y)?(mv.x<0?'left':'right'):Math.abs(mv.y)>.5?(mv.y<0?'top':'legs'):null;if(z&&z!==S.g.aim){S.g.aim=z;S.g.aimT=S.t}}
     else{if(mv.x||mv.y){const g=S.g;g.tx=g.x+wm.x*500;g.ty=g.y+wm.y*500}trackGiantTarget()}}else botGiant(dt);

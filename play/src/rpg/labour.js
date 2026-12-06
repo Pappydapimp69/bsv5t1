@@ -138,7 +138,8 @@ function streetNetwork(i){
 }
 function streetEntries(i,p){
   const {tiles}=streetNetwork(i),q=housingTile(p);
-  const adjacent=p.k?footprintTiles(p.k,buildSite(p.k,p)).flatMap(adjacentTiles):[q,...adjacentTiles(q)];
+  if(S.city&&p.k==='cityhall'){const approach=tiles.get(streetKey(cityHallApproach(p)));return approach?[approach]:[]}
+  const adjacent=p.k?footprintTiles(p.k,p.size?p:buildSite(p.k,p)).flatMap(adjacentTiles):[q,...adjacentTiles(q)];
   return [...new Set(adjacent.map(a=>tiles.get(streetKey(a))).filter(Boolean))]
 }
 function streetAccess(t,p){return !!t&&streetEntries(t.i,p).length>0}
@@ -191,12 +192,12 @@ function streetTiles(a,b){
   for(let i=0;i<=Math.abs(step);i++)tiles.push({x:a.x+(alongX?i*Math.sign(step)*BUILD_TILE:0),y:a.y+(alongX?0:i*Math.sign(step)*BUILD_TILE)});
   return tiles
 }
-function addStreets(t,tiles){
+function addStreets(t,tiles,drawLine=true){
   const roads=townStreets(t);
   for(const p of tiles){roads.set(streetKey(p),p);if(S.land)S.land.road[landCell(p.x,p.y)]=1}
   S.streetRevision=(S.streetRevision||0)+1;
-  if(tiles.length>1){tiles.w=.68;S.roads.push(tiles)}
-  groundSeed=-1
+  if(drawLine&&!S.city&&tiles.length>1){tiles.w=.68;S.roads.push(tiles)}
+  if(!S.city)groundSeed=-1
 }
 // Rival towns extend their streets to new buildings. Player settlements use the build tool.
 function connectRivalBuilding(t,b){
@@ -263,7 +264,7 @@ function stepCanalPlan(h,dt){
   sfx('build',true);
   if(!plan.tiles.length){h.canalPlan=null;groundSeed=-1;toast('Canal complete. Build farms along its banks.')}
 }
-function placeSpot(h,k=h.placing){const p=townView||h;return ['road','canal','house'].includes(k)?housingTile(p):buildSite(k,p)}
+function placeSpot(h,k=h.placing){const p=townView||h;return ['road','royalroad','canal','house'].includes(k)?housingTile(p):buildSite(k,p)}
 function canBuildAt(h,k,x,y,planOnly=false){const hx=h.x,hy=h.y;h.x=x;h.y=y;try{return canBuild(h,k,undefined,planOnly)}finally{h.x=hx;h.y=hy}}
 function startPlacing(h,k){
   if(!h||h.dead||h.mode!=='ground')return;
@@ -273,7 +274,7 @@ function startPlacing(h,k){
 function cancelPlacing(h,quiet){
   if(!h||!h.placing)return;
   h.placing=null;h.zoneStart=null;placeGrid=null;
-  if(!quiet){leaveTownView();toast('Building cancelled.')}
+  if(!quiet){if(!S.city)leaveTownView();toast('Building cancelled.')}
 }
 function housingTiles(a,b){const tiles=[];for(let x=Math.min(a.x,b.x);x<=Math.max(a.x,b.x);x+=BUILD_TILE)
   for(let y=Math.min(a.y,b.y);y<=Math.max(a.y,b.y);y+=BUILD_TILE)tiles.push({x,y});return tiles}
@@ -305,7 +306,7 @@ function confirmHousing(h,p){
   return true
 }
 function confirmPlacing(h){
-  const k=h.placing;if(!k)return false;const p=placeSpot(h);
+  const k=h.placing;if(!k)return false;if(S.city)return cityConfirmPlacement(h);const p=placeSpot(h);
   if(k==='house')return confirmHousing(h,p);
   if(k==='road')return confirmStreet(h,p);
   if(k==='canal')return confirmCanal(h,p);
@@ -353,14 +354,30 @@ function drawServiceCoverage(p3,h,service){
     drawPlacementTile(p3,b,fill,stroke,2);lbl(mark,point.x,point.y,16,stroke)
   }
 }
+function drawHousingReservation(project,p,overview){
+  const point=project(p.x,p.y,overview?8:38);
+  if(!point)return;
+  const waiting=p.supply?.incoming>0,ink=waiting?'#f3b85e':'#fff0c7';
+  const size=clamp((point.s||.25)*52,11*UI,19*UI),x=point.x,y=point.y;
+  if(overview)drawPlacementTile(project,p,'rgba(247,199,104,.25)','rgba(255,222,152,.78)');
+  ctx.save();ctx.translate(x,y);ctx.scale(size,size);
+  ctx.beginPath();ctx.arc(0,0,.71,0,Math.PI*2);ctx.fillStyle='#292416';ctx.fill();
+  ctx.strokeStyle=ink;ctx.lineWidth=.1;ctx.stroke();
+  ctx.beginPath();ctx.moveTo(-.43,-.05);ctx.lineTo(0,-.44);ctx.lineTo(.43,-.05);
+  ctx.moveTo(-.3,-.13);ctx.lineTo(-.3,.34);ctx.lineTo(.3,.34);ctx.lineTo(.3,-.13);
+  ctx.moveTo(-.08,.34);ctx.lineTo(-.08,.1);ctx.lineTo(.08,.1);ctx.lineTo(.08,.34);
+  ctx.lineJoin='round';ctx.lineCap='round';ctx.stroke();ctx.restore()
+}
 function placeOverlay(p3){const h=S&&S.you;if(!h||S.role!=='human'||h.mode!=='ground'||typeof p3!=='function'||!ctx)return;
+  if(S.city){cityPlaceOverlay(p3);return}
   for(const p of S.canals?.values()||[])if(distSq(p,S.cam)<3000**2)drawPlacementTile(p3,p,'rgba(61,123,160,.84)','#75bdd7');
   for(const p of h.canalPlan?.tiles||[])if(distSq(p,S.cam)<3000**2)drawPlacementTile(p3,p,'rgba(85,181,235,.22)','#89d0ee');
+  if(!FILM)for(const t of aliveTowns().filter(t=>t.i===h.town))for(const p of t.housing||[])
+    if(distSq(p,townView||S.cam)<(townView?2600:1500)**2)drawHousingReservation(p3,p,!!townView);
   if(townView){
     for(const t of aliveTowns().filter(t=>t.i===h.town))for(const p of townStreets(t).values())
       if(distSq(p,townView)<2600**2)drawPlacementTile(p3,p,'rgba(180,151,108,.55)','rgba(223,190,140,.72)');
     if(townView.service&&!h.placing)drawServiceCoverage(p3,h,townView.service);
-    for(const t of aliveTowns().filter(t=>t.i===h.town))for(const p of t.housing||[])if(distSq(p,townView)<2600**2)drawPlacementTile(p3,p,'rgba(250,206,110,.22)','rgba(255,222,152,.76)');
     const pending=h.order||(h.job?.kind==='ground'?h.job:null);
     if(pending){
       drawFootprint(p3,pending.k,pending,'rgba(250,206,110,.3)','rgba(255,222,152,.95)');
@@ -415,4 +432,4 @@ function wirePlacing(){
   {const ha0=humanAct;humanAct=function(h,slot){if(h===S.you&&h?.canalPlan&&!h.placing&&!townView&&(slot==='A'||slot==='B')){if(slot==='A')h.canalPlan.tap=true;else{h.canalPlan=null;h.tx=h.ty=null}return true}
     if(h&&h===S.you&&h.placing){if(slot==='X')return confirmPlacing(h);if(slot==='B'){cancelPlacing(h);return true}}return ha0.apply(this,arguments)}}
   {const r0=ringsShown;ringsShown=function(){return r0()||!!(S&&S.you&&S.you.placing)}}
-  {const e0=econRings;econRings=function(){e0.apply(this,arguments);placeOverlay(typeof p3==='function'?p3:null)}}}
+  {const e0=econRings;econRings=function(){if(!S?.city)e0.apply(this,arguments);placeOverlay(typeof p3==='function'?p3:null)}}}

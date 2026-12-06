@@ -41,7 +41,7 @@ const {chromium} = require('playwright');
         S.land.wet.fill(0);
       };
       out.start = S.humans.length===1 && S.towns.length===1 && !S.tut && !S.opening &&
-        S.builds.length===0 && cityTown().gold===1000 && cityTown().wood===0 && cityTown().stone===0;
+        S.builds.length===0 && cityTown().gold===1000 && cityTown().wood===0 && cityTown().stone===0 && territory(S.you.town).length===0;
       clean();
       const point=tile(5,12);
       Object.assign(S.city.donkey,point);

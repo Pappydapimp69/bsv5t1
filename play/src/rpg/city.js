@@ -233,6 +233,10 @@ function cityConfirmPlacement(h) {
       if (!citySpend(tiles.length * CITY_BALANCE.plotPrice)) { toast('Not enough gold for those plots.'); return true; }
       cityTown().housing.push(...tiles.map(q => ({...q,owner:h.id,supply:{incoming:0}})));
     } else addStreets(cityTown(),tiles);
+    h.zoneStart=null;
+    h.roadFlip=false;
+    saveCity(true);
+    return true;
   } else {
     if (!citySpend(cityPrice(kind))) { toast('Not enough gold.'); return true; }
     cityMakeBuilding(kind,p);

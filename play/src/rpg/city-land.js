@@ -34,37 +34,87 @@ function citySpawnSites(random) {
       if (sites.length===4)return sites;
     }
   }
-  return [0,1,2,3].map(side=>onSide(side,C.MAP/2+BUILD_TILE/2,BUILD_TILE/2)).filter(p=>!cityGroundWhy(p));
+  return [0,1,2,3].map(side=>({...onSide(side,C.MAP/2+BUILD_TILE/2,BUILD_TILE/2),side})).filter(p=>!cityGroundWhy(p));
+}
+
+function cityRiverSamples(line) {
+  const samples=line.length?[line[0]]:[];
+  for(let i=1;i<line.length;i++){
+    const a=line[i-1],b=line[i],steps=Math.max(1,Math.ceil(dist(a,b)/32));
+    for(let j=1;j<=steps;j++)samples.push({x:a.x+(b.x-a.x)*j/steps,y:a.y+(b.y-a.y)*j/steps});
+  }
+  return samples;
+}
+
+function cityRiverNodes(lines) {
+  const nodes=new Map();
+  for(const line of lines)for(const p of cityRiverSamples(line))nodes.set(landCell(p.x,p.y),p);
+  return nodes;
+}
+
+function cityRiverComponents(nodes) {
+  const groups=[], seen=new Set(), n=LAND.N;
+  for(const cell of nodes.keys()){
+    if(seen.has(cell))continue;
+    const group=[cell];seen.add(cell);
+    for(const next of group){
+      const i=next%n,j=Math.floor(next/n);
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++){
+        if(i+dx<0||i+dx>=n||j+dy<0||j+dy>=n)continue;
+        const q=next+dy*n+dx;
+        if(!nodes.has(q)||seen.has(q))continue;
+        seen.add(q);group.push(q);
+      }
+    }
+    groups.push(group);
+  }
+  return groups;
 }
 
 function cityFrontierWater(sites,random) {
-  const rivers = [], offset = CITY_BALANCE.resources.frontierRiverOffset;
-  for (const site of sites) {
-    const side=site.side ?? 0, inland=[[0,1],[-1,0],[0,-1],[1,0]][side], tangent=[inland[1],-inland[0]];
-    let bank;
-    for (const delta of [0,300,-300,600,-600]) {
-      const point = {x:site.x+inland[0]*(offset+delta),y:site.y+inland[1]*(offset+delta)};
-      if (mapTile(point) && !inSolid(point.x,point.y,160)) {bank=point;break;}
-    }
-    if (!bank)continue;
-    const phase=random()*Math.PI*2;
-    const length=1600+Math.round(random()*800);
-    function sample(step){
-      const bend=Math.sin(step/410+phase)*130+Math.sin(step/880)*220+Math.abs(step)*.05;
-      const p={x:bank.x+tangent[0]*step+inland[0]*bend,y:bank.y+tangent[1]*step+inland[1]*bend};
-      return mapTile(p)&&!inSolid(p.x,p.y,30)?p:null;
-    }
-    const midpoint=sample(0);
-    if(!midpoint)continue;
-    const line=[midpoint];
-    for(const direction of [-1,1])for(let step=50;step<=length;step+=50){
-      const point=sample(step*direction);
-      if(!point)break;
-      if(direction<0)line.unshift(point);else line.push(point);
-    }
-    if(line.length<12)continue;
-    line.w=.85;
+  const rivers=[], offset=CITY_BALANCE.resources.frontierRiverOffset, {N,CS}=LAND;
+  const nodes=cityRiverNodes(S.rivers), groups=cityRiverComponents(nodes).sort((a,b)=>b.length-a.length);
+  const joined=new Map((groups[0]||[]).map(k=>[k,nodes.get(k)]));
+  const elevation=S.land.h, passable=new Uint8Array(N*N);
+  const x=k=>k%N*CS, y=k=>Math.floor(k/N)*CS;
+  const cost=(a,b,step)=>{
+    passable[b] ||= inSolid(x(b),y(b),36)?2:1;
+    if(passable[b]===2)return Infinity;
+    return step*(1+.8*Math.max(0,elevation[b])/260)+Math.max(0,elevation[b]-elevation[a])*.045;
+  };
+  function record(path,source){
+    const line=landLine(path), end=joined.get(path.at(-1));
+    if(source)line[0]=source;
+    if(end)line[line.length-1]=end;
     rivers.push(line);
+    for(const [key,p] of cityRiverNodes([line]))joined.set(key,p);
+  }
+  for(const group of groups.slice(1)){
+    const path=landSearch(N,cost,group,k=>joined.has(k));
+    if(!path)continue;
+    record(path,nodes.get(path[0]));
+    for(const k of group)joined.set(k,nodes.get(k));
+  }
+  if(!joined.size){const p={x:C.MAP/2,y:C.MAP/2};joined.set(landCell(p.x,p.y),p);}
+  for (const site of sites) {
+    const side=site.side, inland=[[0,1],[-1,0],[0,-1],[1,0]][side];
+    const tangent=[inland[1],-inland[0]], sign=random()<.5?-1:1;
+    const depth=[site.y,C.MAP-site.x,C.MAP-site.y,site.x][side];
+    for(const shift of [sign,-sign,1.5*sign,-1.5*sign]){
+      const lateral=(offset+random()*180)*shift;
+      const sx=site.x-inland[0]*depth+tangent[0]*lateral;
+      const sy=site.y-inland[1]*depth+tangent[1]*lateral;
+      const bx=sx+inland[0]*(depth+650), by=sy+inland[1]*(depth+650);
+      if(sx<0||sy<0||sx>C.MAP||sy>C.MAP||!mapTile({x:bx,y:by})||inSolid(bx,by,36))continue;
+      const edge=landCell(sx,sy), bank=landCell(bx,by);
+      const outer=landSearch(N,(a,b,step)=>joined.has(b)?Infinity:cost(a,b,step),[edge],k=>k===bank);
+      if(!outer)continue;
+      const used=new Set(outer.slice(0,-1));
+      const inner=landSearch(N,(a,b,step)=>used.has(b)?Infinity:cost(a,b,step),[bank],k=>joined.has(k));
+      if(!inner)continue;
+      record(outer.concat(inner.slice(1)));
+      break;
+    }
   }
   applyCityRivers(rivers);
   return rivers;
@@ -74,7 +124,7 @@ function applyCityRivers(rivers) {
   for (const line of rivers) {
     line.w=.85;
     S.rivers.push(line);
-    for(const p of line)S.land.wet[landCell(p.x,p.y)]=Math.max(1,S.land.wet[landCell(p.x,p.y)]);
+    for(const p of S.city.connectedRivers?cityRiverSamples(line):line){const cell=landCell(p.x,p.y);S.land.wet[cell]=Math.max(1,S.land.wet[cell]);}
   }
   S.cityRiverTiles=null;
   S.cityEdgePaths=null;
@@ -125,6 +175,7 @@ function createCityLand() {
   const random=mulberry32((S.seed ^ 0x519f843d) >>> 0);
   const sites=citySpawnSites(random);
   S.city.spawnSites=sites;
+  S.city.connectedRivers=true;
   S.city.frontierRivers=cityFrontierWater(sites,random);
   seedCityResources(sites,random);
   return sites[Math.floor(random()*sites.length)] || housingTile(S.you);

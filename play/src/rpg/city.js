@@ -114,7 +114,7 @@ function citySpend(gold) {
 function cityGroundWhy(p) {
   if (!S.cityRiverTiles) {
     const river = new Set();
-    for (const line of S.rivers) for (const point of line) {
+    for (const line of S.rivers) for (const point of S.city.connectedRivers?cityRiverSamples(line):line) {
       const tile = housingTile(point);
       for (const q of [tile,...adjacentTiles(tile)]) if (distSq(q,point)<38**2) river.add(streetKey(q));
     }

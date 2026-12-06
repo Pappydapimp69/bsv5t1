@@ -46,7 +46,16 @@ const {chromium} = require('playwright');
       out.noStartTerritory = territory(S.you.town).length === 0;
       const sites=S.city.spawnSites;
       out.resourceDensity=S.trees.length>=2400&&S.trees.length<=2550&&S.quarries.length===72;
-      out.frontierWater=S.city.frontierRivers.length===4;
+      const frontier=S.city.frontierRivers;
+      const edgeBranches=frontier.filter(([p])=>p.x===0||p.y===0||p.x===C.MAP||p.y===C.MAP);
+      const connected=cityRiverNodes(S.rivers.slice(0,S.rivers.length-frontier.length));
+      out.frontierWater=edgeBranches.length===4&&frontier.every(line=>{
+        const end=landCell(line.at(-1).x,line.at(-1).y);
+        const joins=connected.has(end);
+        for(const [key,p] of cityRiverNodes([line]))connected.set(key,p);
+        return joins;
+      })&&cityRiverComponents(connected).length===1;
+      out.royalRoadAccess=sites.every(site=>cityEdgeRoute(site)?.length);
       out.spawnSpacing=sites.length===4&&sites.every((p,i)=>{
         const along=q=>[q.x,q.y,C.MAP-q.x,C.MAP-q.y][q.side];
         return Math.min(p.x,p.y,C.MAP-p.x,C.MAP-p.y)<=C.MAP*.15&&

@@ -215,6 +215,33 @@ const {chromium} = require('playwright');
       citySendMigrant(cityBuildings('house'));
       out.firePlotRebuild=S.walkers.some(w=>w.role==='migrant'&&w.plot&&burnedTiles.some(tile=>streetKey(tile)===w.destination));
 
+      C.FIRE_P=.01;
+      granary.fireProtectedUntil=S.t;
+      const originalRisk=cityFireRisk(granary);
+      cityFirePatrol(tile(13,12),[granary]);
+      out.patrolReducesRisk=cityFireRisk(granary)<originalRisk;
+      C.FIRE_P=0;
+      S.walkers=S.walkers.filter(w=>w.role!=='firefighter');
+      cityIgnite(granary);
+      out.fullFootprintBurns=granary.fireTiles.length===16;
+      const beforeSpread=S.t;
+      S.t+=CITY_BALANCE.fireSpreadInterval;
+      cityFireStep([granary,bazaar]);
+      out.adjacentFireSpread=bazaar.fire&&bazaar.fireTiles.length===4&&bazaar.fireIncident===granary.fireIncident;
+      cityDispatchFirefighters([station,granary]);
+      const firefighter=S.walkers.find(w=>w.role==='firefighter'&&w.fireMode==='response');
+      if(firefighter){
+        Object.assign(firefighter,firefighter.route.at(-1));
+        cityFinishWalk(firefighter,[station,granary]);
+      }
+      out.threeTilesPerTrip=firefighter?.load===0&&granary.fireTiles.length===13;
+      cityExtinguish(granary,granary,16);
+      S.t+=CITY_BALANCE.fireSpreadInterval;
+      cityFireStep([granary,bazaar]);
+      out.extinguishedTilesStayOut=!granary.fire&&bazaar.fireTiles.length===4;
+      cityExtinguish(bazaar,bazaar,4);
+      S.t=beforeSpread;
+
       hall.goods={wood:CITY_BALANCE.hallMaterial,stone:CITY_BALANCE.hallMaterial};
       hall.upgrade={started:true,workers:3,arrived:3,progress:20,onSite:{[resident.id]:3}};
       resident.jobs.fill(null);
@@ -241,7 +268,8 @@ const {chromium} = require('playwright');
       if (restoredHall) {restoredHall.lvl=6;cityInspect(restoredHall);}
       return out;
     });
-    for (const [scenario, passed] of Object.entries(result)) assert.ok(passed,scenario);
+    const failed=Object.entries(result).filter(([,passed])=>!passed).map(([scenario])=>scenario);
+    assert.deepEqual(failed,[],'City scenarios');
     const portraits=page.locator('.city-hall-atlas');
     assert.equal(await portraits.count(),2);
     assert.equal(await portraits.first().getAttribute('aria-label'),'Town Hall at level 6');

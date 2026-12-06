@@ -271,7 +271,7 @@ function renderGround(){setCam();view.ox=view.oy=0;drawSky();drawGround();const 
       figure(p,hp*(h.sol?1.15:1),h.you?'#c0392b':T.col,T.shape,h.sol?'#fff':T.col,h.you||!!h.sol);ctx.globalAlpha=1;if(h.you)pbar(p.x,p.y-hp*1.6,36,h.hp/h.max,'#9be08a')})}
   for(const bd of S.builds){if(!(bd.staff>0)||bd.hp===0||bd.fire)continue;for(const[i,sp]of workerSpots(bd,S.t).entries()){const p=proj(sp.x,sp.y,0);if(!p||p.d>4500)continue;const T=TOWNS[bd.town],hp=Math.max(11,19*p.s),pose=sp.idle||sp.walk&&!sp.carry?null:sp.carry?'carry':sp.work||WORK_POSE2[bd.k]||'hammer';add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);drawWorker2d(p,hp,workerSkin(bd),T);if(pose)workTool2d(p,hp,pose,S.t+i*.37);ctx.globalAlpha=1})}}
   for(const w of S.walkers||[]){const p=proj(w.x,w.y,0);if(!p||p.d>5000)continue;const T=TOWNS[w.town],hp=Math.max(11,19*p.s);add(p.d-.5,()=>{ctx.globalAlpha=1-fogOf(p.d);drawWorker2d(p,hp,workerSkin(w),T);
-    if(w.k==='water'&&w.load>0){ctx.fillStyle='#76bbdf';ctx.beginPath();ctx.ellipse(p.x+hp*.32,p.y-hp*.45,hp*.13,hp*.18,0,0,7);ctx.fill()}
+    if((w.k==='water'||w.k==='fire')&&w.load>0){ctx.fillStyle='#76bbdf';ctx.beginPath();ctx.ellipse(p.x+hp*.32,p.y-hp*.45,hp*.13,hp*.18,0,0,7);ctx.fill()}
     if((w.k==='food'||w.k==='grain'||w.k==='harvest')&&w.load>0){ctx.fillStyle='#d7ad59';ctx.fillRect(p.x+hp*.19,p.y-hp*.58,hp*.23,hp*.21)}
     if(w.pose==='axe')workTool2d(p,hp,w.pose,S.t);
     if(w.k==='storage'&&w.load>0)workTool2d(p,hp,'carry',S.t);

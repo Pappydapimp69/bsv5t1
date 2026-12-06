@@ -255,7 +255,7 @@ function g3Update(){const g=S.g,t=S.t;
   for(const w of S.walkers||[]){
     if(!w.load||distSq(w,S.cam)>3000**2)continue;
     const z=groundH(w.x,w.y),a=w.fa||0,x=w.x-Math.sin(a)*13,y=w.y+Math.cos(a)*13;
-    if(w.k==='water'){XC(x,y,z+34,7,13,'#72b7dc');XC(x,y,z+42,4,4,'#c6e1ed')}
+    if(w.k==='water'||w.k==='fire'&&w.load>0){XC(x,y,z+34,7,13,'#72b7dc');XC(x,y,z+42,4,4,'#c6e1ed')}
     else if(['food','grain','harvest'].includes(w.k))B(x,y,z+32,13,11,13,'#d7ad59',a)
   }
     // bazaar traders carrying furniture wear a crate on their shoulders

@@ -11,6 +11,8 @@ const CITY_BALANCE = {
   farmGrowth: 300, farmClearing: 120, farmHarvest: 70,
   farmYieldPerInterval: 5, farmStorage: 70, granaryCapacity: 2000,
   granarySize: 4,
+  fireRange: 2, fireWater: 3, firePatrolProtection: 75, firePatrolRiskFactor: .25,
+  fireSpreadInterval: 12, fireDamagePerSecond: .015,
   walkSpeed: 170, donkeySpeed: 390, saveInterval: 15,
   migrantSpeedMultiplier: 2, donkeyMaxEdgeFraction: .15, donkeySpacingTolerance: .02,
   resources: {

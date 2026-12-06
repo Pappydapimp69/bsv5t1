@@ -13,7 +13,7 @@ const CITY_JOBS = ['water', 'food', 'industry', 'government'];
 const CITY_CATEGORY = {well:'water',waterdepot:'water',firehouse:'government',farm:'food',granary:'food',market:'food',
   woodcutter:'industry',quarry:'industry',carpenter:'industry',storageyard:'industry',taxoffice:'government'};
 const CITY_WALK_SKINS = {settler:'migrant',recruiter:'recruiter',food:'market',water:'waterdepot',tax:'taxoffice',
-  grain:'granary',wood:'woodcutter',storage:'storageyard',cityhall:'cityhall'};
+  grain:'granary',wood:'woodcutter',storage:'storageyard',cityhall:'cityhall',fire:'firehouse'};
 const CITY_CAPACITY = [5, 7, 9, 12, 16, 20];
 const cityTown = () => S.towns[0];
 const cityBuildings = kind => S.builds.filter(b => b.hp > 0 && (!kind || b.k === kind));
@@ -625,6 +625,7 @@ function cityServe(w, tile, houses) {
 function cityFinishWalk(w, buildings) {
   const source = buildings.find(b => b.id === w.source);
   const destination = buildings.find(b => b.id === w.destination);
+  if(w.role==='firefighter')return cityFinishFirefighter(w,source,buildings);
   if (w.role === 'buyer' && !w.returning && source && destination) {
     w.load = Math.min(w.order,cityStock(source,w.material));
     source.goods[w.material] = cityStock(source,w.material) - w.load;
@@ -679,6 +680,7 @@ function stepCityWalkers(dt, buildings, houses) {
     const w = S.walkers[i], tile = w.route[w.index];
     const speed = CITY_BALANCE.walkSpeed * (w.role === 'migrant' ? CITY_BALANCE.migrantSpeedMultiplier : 1);
     if (tile && !cityMove(w,tile,speed*dt)) continue;
+    if(tile&&w.role==='firefighter'&&cityTown().streets.has(streetKey(tile)))cityFirePatrol(tile,buildings);
     if (tile && w.role === 'seller' && !w.returning) {
       cityServe(w,tile,houses);
       if (w.k !== 'tax' && !w.load && !w.furn) {
@@ -818,35 +820,6 @@ function cityRehouse(from,count) {
   return moved;
 }
 
-function cityFireStep(buildings) {
-  for (const b of buildings) {
-    if (!burnable(b)) continue;
-    const safe = covered(b);
-    if (b.fire) {
-      b.douse = safe ? (b.douse||0)+1 : 0;
-      if (b.douse >= 3) {b.fire=0;b.risk=0;b.douse=0;continue;}
-      b.hp=Math.max(0,b.hp-b.max*.03);
-      if (!b.hp) {
-        cityRemoveBuilding(b);
-        if(b.k==='house'){
-          const housing=cityTown().housing;
-          const reserved=new Set(housing.map(streetKey));
-          for(const tile of footprintTiles('house',b))if(!reserved.has(streetKey(tile))){
-            housing.push({...tile,owner:b.owner??S.you.id,supply:{incoming:0}});
-          }
-          toast('A house burned down. Its plots are open for rebuilding.');
-        }else toast(cityName(b.k)+' burned down.');
-      }
-      continue;
-    }
-    b.risk = safe ? 0 : (b.risk||0)+1;
-    if (b.risk > C.FIRE_SAFE && rnd() < C.FIRE_P) {
-      b.fire=S.t;
-      toast('Fire at '+cityName(b.k)+'.');
-    }
-  }
-}
-
 function cityHasWell(h, wells) {
   const radius = CITY_BALANCE.wellRange * BUILD_TILE;
   return wells.some(w => !w.fire && distSq(w,h) <= radius ** 2);
@@ -864,6 +837,7 @@ function cityHouseUpkeep(houses,wells) {
   const cfg = CITY_BALANCE;
   for (const h of houses) {
     if (!h.occ || !S.builds.includes(h)) continue;
+    if(h.fire){h.growSince=null;continue;}
     const well = cityHasWell(h,wells);
     if (h.nextMeal == null) h.nextMeal = S.t + cfg.mealInterval;
     if (h.nextFurniture == null) h.nextFurniture = S.t + cfg.furnitureInterval;
@@ -937,7 +911,7 @@ function cityAbsorbHouse(h, target, others) {
 }
 
 function cityMergeHouses(houses) {
-  const map = new Map(houses.filter(h => S.builds.includes(h) && (!h.size || h.size === 1) && h.occ && h.lvl >= 3).map(h => [streetKey(h),h]));
+  const map = new Map(houses.filter(h => !h.fire && S.builds.includes(h) && (!h.size || h.size === 1) && h.occ && h.lvl >= 3).map(h => [streetKey(h),h]));
   for (const h of map.values()) {
     const group = [h,map.get(streetKey({x:h.x+BUILD_TILE,y:h.y})),map.get(streetKey({x:h.x,y:h.y+BUILD_TILE})),
       map.get(streetKey({x:h.x+BUILD_TILE,y:h.y+BUILD_TILE}))];
@@ -957,7 +931,7 @@ function cityExpandHouse(h,size) {
     const occupied = cityBuildings().filter(b => b !== h && buildOverlap('house',target,b));
     const limit = buildBounds('house',target);
     if (occupied.some(b => {
-      if (b.k !== 'house' || b.lvl > h.lvl) return true;
+      if (b.k !== 'house' || b.fire || b.lvl > h.lvl) return true;
       const bounds = buildBounds('house',b);
       return bounds.left<limit.left || bounds.right>limit.right || bounds.top<limit.top || bounds.bottom>limit.bottom;
     })) continue;
@@ -973,7 +947,7 @@ function cityExpandHouse(h,size) {
 
 function cityHallStep(hall, houses, buildings, dt) {
   const work = hall?.upgrade;
-  if (!work) return;
+  if (!work||hall.fire) return;
   for (const key of ['wood','stone']) {
     for (const yard of buildings.filter(b => b.k === 'storageyard' && b.staff && cityStock(b,key))) {
       if (cityStock(hall,key)+cityIncoming(hall,key)>=CITY_BALANCE.hallMaterial) break;
@@ -1162,12 +1136,18 @@ function cityInspect(p) {
     }
     if(b.k==='granary')detail+='<p>'+cityStock(b,'food')+' / '+CITY_BALANCE.granaryCapacity+' food</p>';
     if(b.k==='waterdepot')detail+='<p>On-site water source · '+CITY_BALANCE.waterLoad+' water per carrier load</p>';
+    if(b.k==='firehouse'){
+      const crew=S.walkers.filter(w=>w.role==='firefighter'&&w.source===b.id);
+      const patrols=crew.filter(w=>w.fireMode==='patrol').length;
+      detail+='<p>'+patrols+' patrolling · '+(crew.length-patrols)+' responding or returning</p>';
+      detail+='<p>Each firefighter carries enough water for '+CITY_BALANCE.fireWater+' burning tiles.</p>';
+    }
     if(b.k==='market'&&!cityStock(b,'food')&&b.staff&&cityStarts(b).length){
       const incoming=cityIncoming(b,'food');
       detail+='<p>'+(incoming?'Food delivery in progress.':cityFreightStatus(b,'granary','food'))+'</p>';
     }
-    if(['market','waterdepot','taxoffice'].includes(b.k)){
-      detail+=cityServiceStatus(b);
+    if(['market','waterdepot','taxoffice','firehouse'].includes(b.k)){
+      if(b.k!=='firehouse')detail+=cityServiceStatus(b);
       if(cityStarts(b).length)items.unshift({label:'Show road route',act:()=>{
         cancelPlacing(S.you,true);townView.serviceBuilding=b.id;closeMenu();
       }});
@@ -1175,6 +1155,8 @@ function cityInspect(p) {
     const stocks = Object.entries(b.goods).filter(([,value]) => value > 0).map(([key,value]) => Math.floor(value)+' '+key);
     if (stocks.length && !['farm','granary','waterdepot'].includes(b.k)) detail += '<p>'+stocks.join(' · ')+'</p>';
   }
+  if(b.fire)detail+='<p>'+(b.fireTiles?.length||footprintTiles(b.k,b).length)+' burning tiles.</p>';
+  else if(S.t<(b.fireProtectedUntil||0))detail+='<p>Recently checked by a firefighter.</p>';
   if (b.k !== 'cityhall') items.splice(items.length-1,0,{label:'Demolish',act:() => openMenu({title:'Demolish '+cityName(b.k)+'?',
     body:'<p>Stored goods and construction costs are lost.</p>'+(b.k==='house'?'<p>Residents move to reachable homes with room or leave the city.</p>':''),items:[{label:'Cancel',act:() => cityInspect(p)},
       {label:'Demolish',cls:'danger',act:() => {cityRemoveBuilding(b);saveCity(true);closeMenu();}}],back:() => cityInspect(p)})});
@@ -1238,11 +1220,12 @@ function cityPlaceOverlay(project) {
   for (const p of t.streets.values()) if (distSq(p,focus)<3500**2) drawPlacementTile(project,p,'rgba(180,151,108,.62)','#dfbe8c');
   for (const p of S.canals?.values() || []) if (distSq(p,focus)<3500**2) drawPlacementTile(project,p,'rgba(61,123,160,.84)','#75bdd7');
   for (const p of t.housing) if (distSq(p,focus)<3500**2) drawHousingReservation(project,p,true);
+  drawCityFire(project,focus);
   if(S.city.entered)drawPlacementTile(project,cityFocusTile(),'rgba(255,219,125,.21)','#ffe29c',2.5);
   if (!h.placing) {
     const source=townView?.serviceBuilding&&S.builds.find(b=>b.id===townView.serviceBuilding);
     if(source){
-      const worker=S.walkers.find(w=>w.role==='seller'&&w.source===source.id&&!w.returning);
+      const worker=S.walkers.find(w=>w.source===source.id&&(w.role==='seller'&&!w.returning||w.role==='firefighter'&&w.fireMode!=='return'));
       const route=worker?.route||cityPatrol(source,CITY_BALANCE.patrolRange);
       const tiles=new Map(route.map(p=>[streetKey(p),p]));
       for(const p of tiles.values())if(distSq(p,focus)<3500**2)drawPlacementTile(project,p,'rgba(113,222,255,.28)','#a8e7ff');
@@ -1278,7 +1261,7 @@ function cityLabels(project) {
     if (at) lbl('Stone outcrop',at.x,at.y,11,'#d8d2c2');
   }
   for (const b of cityBuildings()) if (distSq(b,focus)<1050**2) {
-    const status = b.fire?'Fire':b.k==='cityhall'?'Town Hall · Level '+b.lvl:
+    const status = b.fire?'Fire · '+(b.fireTiles?.length||footprintTiles(b.k,b).length)+' tiles':b.k==='cityhall'?'Town Hall · Level '+b.lvl:
       b.k==='house'&&b.growWhy?b.growWhy:cityJobsFor(b.k)&&!cityStarts(b).length?'Needs a road':'';
     const at=status&&project(b.x,b.y,b.k==='cityhall'?240:100);
     if (at) lbl(status,at.x,at.y,11,b.fire?'#ff8a3a':'#ffe5ad');

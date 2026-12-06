@@ -148,25 +148,27 @@ const {chromium} = require('playwright');
       out.exclusiveJobs=cityBuildings().filter(b=>C.JOBS[b.k]).every(b=>jobs.filter(id=>id===b.id).length===b.staff) &&
         jobs.length<=S.city.population;
 
-      const whole={goods:{},farmUpdated:0},half={goods:{},farmUpdated:210};
-      advanceCityFarm(whole,419.9,1);
+      const {farmGrowth,farmClearing}=CITY_BALANCE;
+      const nextGrowth=farmGrowth+farmClearing;
+      const whole={goods:{},farmUpdated:0},half={goods:{},farmUpdated:farmGrowth/2};
+      advanceCityFarm(whole,farmGrowth-.1,1);
       const noEarlyHarvest=cityStock(whole,'food')===0;
-      advanceCityFarm(whole,420,1);advanceCityFarm(half,420,1);
-      out.sharedHarvest=noEarlyHarvest&&cityStock(whole,'food')===70&&cityStock(half,'food')===35;
-      advanceCityFarm(whole,719.9,1);
+      advanceCityFarm(whole,farmGrowth,1);advanceCityFarm(half,farmGrowth,1);
+      out.sharedHarvest=farmGrowth===300&&farmClearing===120&&noEarlyHarvest&&cityStock(whole,'food')===70&&cityStock(half,'food')===35;
+      advanceCityFarm(whole,nextGrowth-.1,1);
       const retained=cityStock(whole,'food')===70&&whole.harvests===1;
-      advanceCityFarm(whole,720,1);
+      advanceCityFarm(whole,nextGrowth,1);
       const expired=cityStock(whole,'food')===0&&whole.farmWorked===0;
-      advanceCityFarm(whole,1140,1);
+      advanceCityFarm(whole,nextGrowth+farmGrowth,1);
       out.farmExpiry=retained&&expired&&cityStock(whole,'food')===70&&whole.harvests===2;
 
       const shipping=cityMakeBuilding('farm',tile(12,13));
-      Object.assign(shipping,{staff:C.JOBS.farm,present:C.JOBS.farm,farmUpdated:419,farmWorked:419});
+      Object.assign(shipping,{staff:C.JOBS.farm,present:C.JOBS.farm,farmUpdated:farmGrowth-1,farmWorked:farmGrowth-1});
       const previousTime=S.t;
-      S.t=420;granary.goods.food=2000;
+      S.t=farmGrowth;granary.goods.food=2000;
       cityProduce([shipping,granary],1);
       const backedUp=cityStock(shipping,'food')===70;
-      granary.goods.food=1950;S.t=421;
+      granary.goods.food=1950;S.t=farmGrowth+1;
       cityProduce([shipping,granary],1);
       const shipment=S.walkers.find(w=>w.role==='cargo'&&w.source===shipping.id);
       if(shipment){cityFinishWalk(shipment,[shipping,granary]);S.walkers=S.walkers.filter(w=>w!==shipment);}

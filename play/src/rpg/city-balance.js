@@ -8,7 +8,7 @@ const CITY_BALANCE = {
   hallPrice: 300, hallMax: 7, hallMaterial: 50, hallCrew: 3, hallTime: 60,
   migrantInterval: 8, recruitRange: 14, recruitRefresh: 35, patrolRange: 14,
   wagonLoad: 80, foodLoad: 100, waterLoad: 100, furnitureLoad: 20,
-  farmGrowth: 420, farmClearing: 300, farmYieldInterval: 30,
+  farmGrowth: 300, farmClearing: 120, farmHarvest: 70,
   farmYieldPerInterval: 5, farmStorage: 70, granaryCapacity: 2000,
   granarySize: 4,
   walkSpeed: 170, donkeySpeed: 390, saveInterval: 15,

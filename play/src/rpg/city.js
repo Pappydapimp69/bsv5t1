@@ -28,7 +28,8 @@ function startCity(seed, saved) {
   newGame('human', seed, 0);
   cityPreviewPath = null;
   const t = cityTown(), h = S.you;
-  S.city = {entered: false, loanTaken: false, population: 0, nextArrival: 0, marketFootprint: 2, granaryFootprint: 4};
+  S.city = {entered: false, loanTaken: false, population: 0, nextArrival: 0, marketFootprint: 2, granaryFootprint: 4,
+    farmGrowth:CITY_BALANCE.farmGrowth};
   S.humans = [h];
   S.towns = [t];
   S.roads = [];
@@ -87,14 +88,21 @@ function restoreCity(record) {
   S.city.marketFootprint=2;
   if(!S.city.granaryFootprint)for(const b of S.builds)if(b.k==='granary')b.footprint=[3,2];
   S.city.granaryFootprint=4;
+  const previousFarmGrowth=S.city.farmGrowth??420;
+  const farmPhase=cityFarmPhase();
   for(const b of S.builds){
     if(b.k==='waterdepot'&&b.goods)delete b.goods.water;
     if(b.k==='farm'&&b.farmUpdated==null){
       b.goods.food=Math.min(CITY_BALANCE.farmStorage,cityStock(b,'food'));
       b.farmUpdated=S.t;
       b.farmWorked=0;
+    }else if(b.k==='farm' && previousFarmGrowth!==CITY_BALANCE.farmGrowth){
+      const carriedWork=(b.farmWorked||0)*CITY_BALANCE.farmGrowth/previousFarmGrowth;
+      b.farmWorked=farmPhase.growing?Math.min(carriedWork,S.t-farmPhase.start):0;
+      b.farmUpdated=S.t;
     }
   }
+  S.city.farmGrowth=CITY_BALANCE.farmGrowth;
   const wells=new Set(S.builds.filter(b=>b.k==='well').map(w=>{w.staff=w.present=0;return w.id;}));
   S.walkers = (record.walkers || []).filter(w=>!(w.role==='recruiter'&&wells.has(w.source))&&w.material!=='water');
   S.trees = record.trees || S.trees;
@@ -700,8 +708,10 @@ function cityFarmPhase(time=S.t) {
 }
 
 function cityFarmYield(worked) {
-  const {farmYieldInterval,farmYieldPerInterval,farmStorage}=CITY_BALANCE;
-  return Math.min(farmStorage,Math.floor((worked+1e-6)/farmYieldInterval)*farmYieldPerInterval);
+  const {farmGrowth,farmHarvest,farmYieldPerInterval,farmStorage}=CITY_BALANCE;
+  const yieldSteps=(worked+1e-6)*farmHarvest/(farmGrowth*farmYieldPerInterval);
+  const food=worked>=farmGrowth?farmHarvest:Math.floor(yieldSteps)*farmYieldPerInterval;
+  return Math.min(farmStorage,food);
 }
 
 function advanceCityFarm(b,time,rate) {

@@ -28,7 +28,7 @@ function startCity(seed, saved) {
   newGame('human', seed, 0);
   cityPreviewPath = null;
   const t = cityTown(), h = S.you;
-  S.city = {entered: false, loanTaken: false, population: 0, nextArrival: 0, marketFootprint: 2};
+  S.city = {entered: false, loanTaken: false, population: 0, nextArrival: 0, marketFootprint: 2, granaryFootprint: 4};
   S.humans = [h];
   S.towns = [t];
   S.roads = [];
@@ -80,8 +80,18 @@ function restoreCity(record) {
   S.builds = record.buildings;
   if(!S.city.marketFootprint)for(const b of S.builds)if(b.k==='market')b.footprint=[1,1];
   S.city.marketFootprint=2;
+  if(!S.city.granaryFootprint)for(const b of S.builds)if(b.k==='granary')b.footprint=[3,2];
+  S.city.granaryFootprint=4;
+  for(const b of S.builds){
+    if(b.k==='waterdepot'&&b.goods)delete b.goods.water;
+    if(b.k==='farm'&&b.farmUpdated==null){
+      b.goods.food=Math.min(CITY_BALANCE.farmStorage,cityStock(b,'food'));
+      b.farmUpdated=S.t;
+      b.farmWorked=0;
+    }
+  }
   const wells=new Set(S.builds.filter(b=>b.k==='well').map(w=>{w.staff=w.present=0;return w.id;}));
-  S.walkers = (record.walkers || []).filter(w=>w.role!=='recruiter'||!wells.has(w.source));
+  S.walkers = (record.walkers || []).filter(w=>!(w.role==='recruiter'&&wells.has(w.source))&&w.material!=='water');
   S.trees = record.trees || S.trees;
   S.quarries = record.quarry || S.quarries;
   S.canals = new Map((record.canals || []).map(p => [streetKey(p), p]));
@@ -188,6 +198,7 @@ function cityPlacementWhy(kind, p) {
 function cityMakeBuilding(kind, p) {
   const building = {id:S.nextId++, k:kind, x:p.x, y:p.y, owner:S.you.id, town:0, settlementId:0,
     hp:300,max:300,lvl:1,staff:0,present:0,goods:{},occ:0,inc:0,food:0,water:0,furn:0};
+  if(kind==='farm'){building.farmUpdated=S.t;building.farmWorked=0;}
   S.builds.push(building);
   return building;
 }
@@ -516,9 +527,8 @@ function cityFindStore(from, candidates, amount, key, taking = false) {
 
 function cityStorageLimit(b,key) {
   if (b.k === 'cityhall') return CITY_BALANCE.hallMaterial;
-  if (b.k === 'granary') return C.GRANARY_CAP;
+  if (b.k === 'granary') return CITY_BALANCE.granaryCapacity;
   if (b.k === 'market') return key === 'furniture' ? 2 * CITY_BALANCE.furnitureLoad : C.BAZAAR_MAX;
-  if (b.k === 'waterdepot') return CITY_BALANCE.waterLoad * 2;
   return 250;
 }
 
@@ -541,16 +551,7 @@ function citySendStock(b, destinations, key, kind) {
 function cityBuyStock(b,sources,key,kind) {
   const room = cityStorageLimit(b,key) - cityStock(b,key) - cityIncoming(b,key);
   if (room <= 0 || S.walkers.some(w => ['cargo','buyer'].includes(w.role) && w.destination === b.id && w.material === key)) return;
-  let best;
-  if (key === 'water') {
-    for (const well of sources) {
-      const route = cityPath(well,b);
-      if (route.length && (!best || route.length < best.route.length)) best={dest:well,route,amount:Math.min(room,CITY_BALANCE.waterLoad)};
-    }
-  } else {
-    best = cityFindStore(b,sources,Math.min(room,CITY_BALANCE.wagonLoad),key,true);
-    if (best) best.route.reverse();
-  }
+  const best=cityFindStore(b,sources,Math.min(room,CITY_BALANCE.wagonLoad),key,true);
   if (!best) return;
   cityWalk(kind,'buyer',best.route.slice().reverse(),{source:best.dest.id,destination:b.id,material:key,order:best.amount,load:0});
 }
@@ -562,10 +563,10 @@ function cityService(b) {
   if (S.walkers.some(w => w.role === 'seller' && w.source === b.id)) return;
   const patrol = cityPatrol(b,CITY_BALANCE.patrolRange);
   if (!patrol.length) return;
-  const load = Math.min(cityStock(b,kind),kind === 'water' ? CITY_BALANCE.waterLoad : CITY_BALANCE.foodLoad);
+  const load = kind === 'water' ? CITY_BALANCE.waterLoad : Math.min(cityStock(b,kind),CITY_BALANCE.foodLoad);
   const furn = kind === 'food' ? Math.min(cityStock(b,'furniture'),CITY_BALANCE.furnitureLoad) : 0;
   if (kind !== 'tax' && !(load || furn)) return;
-  if (kind !== 'tax') b.goods[kind] = cityStock(b,kind) - load;
+  if (kind === 'food') b.goods.food = cityStock(b,'food') - load;
   if (furn) b.goods.furniture -= furn;
   b.routeTurn = (b.routeTurn || 0) + 1;
   b.nextSale = S.t + 5;
@@ -598,8 +599,8 @@ function cityFinishWalk(w, buildings) {
   const source = buildings.find(b => b.id === w.source);
   const destination = buildings.find(b => b.id === w.destination);
   if (w.role === 'buyer' && !w.returning && source && destination) {
-    w.load = source.k === 'well' ? !source.fire?w.order:0 : Math.min(w.order,cityStock(source,w.material));
-    if (source.k !== 'well') source.goods[w.material] -= w.load;
+    w.load = Math.min(w.order,cityStock(source,w.material));
+    source.goods[w.material] = cityStock(source,w.material) - w.load;
     w.order = 0;
     w.route.reverse();
     w.index = 0;
@@ -610,7 +611,7 @@ function cityFinishWalk(w, buildings) {
     destination.goods[w.material] = cityStock(destination,w.material) + w.load;
   } else if (w.role === 'seller' && source) {
     if (w.k === 'tax') cityTown().gold += w.gold;
-    else {
+    else if(w.k==='food'){
       source.goods[w.k] = cityStock(source,w.k) + w.load;
       if (w.furn) source.goods.furniture = cityStock(source,'furniture') + w.furn;
     }
@@ -662,25 +663,54 @@ function stepCityWalkers(dt, buildings, houses) {
   }
 }
 
+function cityFarmPhase(time=S.t) {
+  const {farmGrowth,farmClearing}=CITY_BALANCE, period=farmGrowth+farmClearing;
+  const start=Math.floor(time/period)*period;
+  return {start,harvest:start+farmGrowth,next:start+period,growing:time<start+farmGrowth};
+}
+
+function cityFarmYield(worked) {
+  const {farmYieldInterval,farmYieldPerInterval,farmStorage}=CITY_BALANCE;
+  return Math.min(farmStorage,Math.floor((worked+1e-6)/farmYieldInterval)*farmYieldPerInterval);
+}
+
+function advanceCityFarm(b,time,rate) {
+  let cursor=b.farmUpdated??time;
+  b.farmWorked ??= 0;
+  while(cursor<time){
+    const phase=cityFarmPhase(cursor);
+    const boundary=phase.growing?phase.harvest:phase.next;
+    const through=Math.min(boundary,time);
+    if(phase.growing){
+      b.farmWorked=Math.min(CITY_BALANCE.farmGrowth,b.farmWorked+(through-cursor)*rate);
+      if(through===boundary){
+        b.lastHarvest=cityFarmYield(b.farmWorked);
+        b.goods.food=Math.min(CITY_BALANCE.farmStorage,cityStock(b,'food')+b.lastHarvest);
+        if(b.lastHarvest)b.harvests=(b.harvests||0)+1;
+      }
+    }else if(through===boundary){
+      b.goods.food=0;
+      b.farmWorked=0;
+    }
+    cursor=through;
+  }
+  b.farmUpdated=time;
+}
+
 function cityProduce(buildings,dt) {
-  const farms = buildings.filter(b => b.k === 'granary' && b.staff);
+  const granaries = buildings.filter(b => b.k === 'granary' && b.staff && !b.fire);
   const yards = buildings.filter(b => b.k === 'storageyard' && b.staff);
   for (const b of buildings) {
+    if(b.k==='farm'){
+      const active=b.staff&&!b.fire&&cityStarts(b).length;
+      advanceCityFarm(b,S.t,active?staffK(b):0);
+      if(active&&cityStock(b,'food')&&!cityFarmPhase().growing)citySendStock(b,granaries,'food','grain');
+      continue;
+    }
     if (!b.staff || b.fire) continue;
     const previous = b.production || 0;
     b.production = previous + dt * staffK(b);
     switch (b.k) {
-      case 'farm': {
-        const duration = C.FARM_GROW + C.FARM_HARVEST;
-        b.grow = Math.min(C.FARM_GROW,b.production);
-        b.harvT = b.production > C.FARM_GROW ? b.production - C.FARM_GROW : null;
-        if (b.production >= duration && cityStock(b,'food') < C.GRANARY_CAP) {
-          b.production = 0;
-          b.goods.food = cityStock(b,'food') + C.FARM_YIELD;
-        }
-        if (cityStock(b,'food')) citySendStock(b,farms,'food','grain');
-        break;
-      }
       case 'woodcutter': {
         if (!S.walkers.some(w => w.source === b.id && w.role === 'logger') && cityStock(b,'wood') < 250) {
           const claimed = new Set(S.walkers.filter(w => w.role === 'logger').map(w => w.treeIndex));
@@ -704,15 +734,12 @@ function cityProduce(buildings,dt) {
         if (cityStock(b,'furniture')) citySendStock(b,yards,'furniture','storage');
         break;
       case 'market':
-        cityBuyStock(b,farms,'food','grain');
+        cityBuyStock(b,granaries,'food','grain');
         cityBuyStock(b,yards,'furniture','storage');
         cityService(b);
         break;
       case 'waterdepot':
-        if (b.staff === C.JOBS.waterdepot) {
-          cityBuyStock(b,buildings.filter(w => w.k === 'well' && !w.fire),'water','water');
-          cityService(b);
-        }
+        cityService(b);
         break;
       case 'taxoffice': cityService(b); break;
     }
@@ -986,10 +1013,20 @@ function cityInspect(p) {
     detail = (b.staff||0)+' / '+cityJobsFor(b.k)+' workers';
     if (!cityStarts(b).length) detail += '<p>Needs road access.</p>';
     else if (b.staff === 0) detail += '<p>Waiting for labor access or available workers.</p>';
+    if(b.k==='farm'){
+      const phase=cityFarmPhase(),remaining=Math.ceil((phase.growing?phase.harvest:phase.next)-S.t);
+      const clock=Math.floor(remaining/60)+':'+String(remaining%60).padStart(2,'0');
+      if(phase.growing){
+        const projected=cityFarmYield((b.farmWorked||0)+(phase.harvest-S.t)*(b.staff&&!b.fire?staffK(b):0));
+        detail+='<p>Harvest in '+clock+' · '+projected+' projected food</p>';
+      }else{
+        detail+='<p>Next growth in '+clock+' · '+cityStock(b,'food')+' food awaiting pickup</p>';
+      }
+    }
+    if(b.k==='granary')detail+='<p>'+cityStock(b,'food')+' / '+CITY_BALANCE.granaryCapacity+' food</p>';
+    if(b.k==='waterdepot')detail+='<p>On-site water source · '+CITY_BALANCE.waterLoad+' water per carrier load</p>';
     const stocks = Object.entries(b.goods).filter(([,value]) => value > 0).map(([key,value]) => Math.floor(value)+' '+key);
-    if (stocks.length && b.k !== 'cityhall') detail += '<p>'+stocks.join(' · ')+'</p>';
-    if(b.k==='waterdepot'&&b.staff===C.JOBS.waterdepot&&!cityBuildings('well').some(w=>!w.fire&&shareStreets(0,w,b)))
-      detail+='<p>Connect the depot by road to a well.</p>';
+    if (stocks.length && !['farm','granary','waterdepot'].includes(b.k)) detail += '<p>'+stocks.join(' · ')+'</p>';
   }
   if (b.k !== 'cityhall') items.splice(items.length-1,0,{label:'Demolish',act:() => openMenu({title:'Demolish '+cityName(b.k)+'?',
     body:'<p>Stored goods and construction costs are lost.</p>',items:[{label:'Cancel',act:() => cityInspect(p)},

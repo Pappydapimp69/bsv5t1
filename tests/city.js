@@ -90,10 +90,9 @@ const {chromium} = require('playwright');
       }finally{rangeRing=originalRing;cancelPlacing(S.you,true);}
       out.wellPlacementRadius=previewRadius===4*BUILD_TILE;
       place('well',tile(4,9));
-      place('well',tile(6,11));
       place('firehouse',tile(7,11));
       tick(45);
-      const [standaloneWell,well]=cityBuildings('well'), station=cityBuildings('firehouse')[0];
+      const [standaloneWell]=cityBuildings('well'), station=cityBuildings('firehouse')[0];
       out.wellWithoutRoadOrWorkers=standaloneWell.staff===0&&!cityStarts(standaloneWell).length&&cityHasWell(resident,[standaloneWell]);
       out.staffing=station?.staff===C.JOBS.firehouse && resident?.lvl>=2 && S.city.population>0;
       const staffedHome=cityBuildings('house').find(h=>h.jobs.includes(station.id));
@@ -106,7 +105,8 @@ const {chromium} = require('playwright');
 
       // Set up independent production inputs, then let the regular route and delivery systems run.
       const yard=cityMakeBuilding('storageyard',{x:10*BUILD_TILE,y:11*BUILD_TILE});
-      const granary=cityMakeBuilding('granary',{x:13.5*BUILD_TILE,y:11*BUILD_TILE});
+      const granary=cityMakeBuilding('granary',{x:13*BUILD_TILE,y:10*BUILD_TILE});
+      out.granarySize=footprintTiles('granary',granary).length===16&&cityStorageLimit(granary,'food')===2000;
       const bazaar=cityMakeBuilding('market',{x:16*BUILD_TILE,y:11*BUILD_TILE});
       out.bazaarFootprint=footprintTiles('market',bazaar).length===4&&cityPlacementWhy('well',tile(15,11));
       const water=cityMakeBuilding('waterdepot',{x:19*BUILD_TILE,y:11*BUILD_TILE});
@@ -125,11 +125,37 @@ const {chromium} = require('playwright');
       out.freight=(farHome.food>0 || extraHome.food>0) && (farHome.water>0 || extraHome.water>0) &&
         granary.goods.food<400;
       out.waterDepot=water.staff===4 && (farHome.water>0||extraHome.water>0) &&
-        !cityHasWell(farHome,[well]) && !cityHasWell(extraHome,[well]);
+        !cityStarts(standaloneWell).length && !cityHasWell(farHome,[standaloneWell]) && !cityHasWell(extraHome,[standaloneWell]) &&
+        !S.walkers.some(w=>w.role==='buyer'&&w.material==='water');
       out.hall=hall.lvl>=2 && cityStock(yard,'wood')<=30 && cityStock(yard,'stone')<=30;
       const jobs=cityBuildings('house').flatMap(h=>h.jobs).filter(id=>id!=null);
       out.exclusiveJobs=cityBuildings().filter(b=>C.JOBS[b.k]).every(b=>jobs.filter(id=>id===b.id).length===b.staff) &&
         jobs.length<=S.city.population;
+
+      const whole={goods:{},farmUpdated:0},half={goods:{},farmUpdated:210};
+      advanceCityFarm(whole,419.9,1);
+      const noEarlyHarvest=cityStock(whole,'food')===0;
+      advanceCityFarm(whole,420,1);advanceCityFarm(half,420,1);
+      out.sharedHarvest=noEarlyHarvest&&cityStock(whole,'food')===70&&cityStock(half,'food')===35;
+      advanceCityFarm(whole,719.9,1);
+      const retained=cityStock(whole,'food')===70&&whole.harvests===1;
+      advanceCityFarm(whole,720,1);
+      const expired=cityStock(whole,'food')===0&&whole.farmWorked===0;
+      advanceCityFarm(whole,1140,1);
+      out.farmExpiry=retained&&expired&&cityStock(whole,'food')===70&&whole.harvests===2;
+
+      const shipping=cityMakeBuilding('farm',tile(12,13));
+      Object.assign(shipping,{staff:C.JOBS.farm,present:C.JOBS.farm,farmUpdated:419,farmWorked:419});
+      const previousTime=S.t;
+      S.t=420;granary.goods.food=2000;
+      cityProduce([shipping,granary],1);
+      const backedUp=cityStock(shipping,'food')===70;
+      granary.goods.food=1950;S.t=421;
+      cityProduce([shipping,granary],1);
+      const shipment=S.walkers.find(w=>w.role==='cargo'&&w.source===shipping.id);
+      if(shipment){cityFinishWalk(shipment,[shipping,granary]);S.walkers=S.walkers.filter(w=>w!==shipment);}
+      out.granaryHauling=backedUp&&cityStock(granary,'food')===2000&&cityStock(shipping,'food')===20;
+      cityRemoveBuilding(shipping);S.t=previousTime;
 
       const square=[tile(6,17),tile(7,17),tile(6,18),tile(7,18)].map(p => cityMakeBuilding('house',p));
       for (const h of square) Object.assign(h,{lvl:3,occ:2,food:3,water:4});

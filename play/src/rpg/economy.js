@@ -744,7 +744,14 @@ function hallEconomy(h,t,reopen){const ws=workplaces(t),by={};for(const b of ws)
   return{body,items}}
 // ---- drawing: workers stand at their workplace and work (no wandering); farm rows grow from bare soil to golden wheat, then are cut
 const lerpCol=(a,b,k)=>{const p=s=>[1,3,5].map(i=>parseInt(s.slice(i,i+2),16)),A=p(a),B=p(b);return'#'+A.map((v,i)=>Math.round(v+(B[i]-v)*clamp(k,0,1)).toString(16).padStart(2,'0')).join('')};
-function farmStage(b){if(b.harvT!=null)return{g:1,cut:b.harvT/C.FARM_HARVEST};return{g:(b.grow||0)/C.FARM_GROW,cut:0}}
+function farmStage(b){
+  if(S.city){
+    const phase=cityFarmPhase();
+    const g=clamp((b.farmWorked||0)/CITY_BALANCE.farmGrowth,0,1);
+    return {g,cut:phase.growing?0:clamp((S.t-phase.harvest)/C.FARM_HARVEST,0,1)};
+  }
+  if(b.harvT!=null)return{g:1,cut:b.harvT/C.FARM_HARVEST};return{g:(b.grow||0)/C.FARM_GROW,cut:0}
+}
 function drawFarm(b,z,B,RF,near){const{g,cut}=farmStage(b);for(let r=0;r<4;r++){const x=b.x-36+r*24,gone=cut>(r+1)/4;B(x,b.y,z+2,18,4,92,'#6b5034');
     if(gone){B(x,b.y,z+5,14,3,86,'#c8b070');continue}const h=3+30*g,col=g<.55?lerpCol('#5a8a3a','#8db04a',g/.55):lerpCol('#8db04a','#e0bc48',(g-.55)/.45);B(x,b.y,z+4+h/2,14,h,86,col);
     if(near&&g>.6)for(let k=0;k<3;k++)B(x,b.y-30+k*30,z+6+h,10,6,10,'#f0d060')}
@@ -793,8 +800,25 @@ function drawHouse(b,z,B,RF,col){const L=lv(b),x=b.x,y=b.y;houseInit(b);
 // what a house shows by its door: water jars (two when over half full) and a grain basket sized by its food
 function houseShows(b){houseInit(b);return{jars:b.water>0?(b.water>houseMax(b)*.5?2:1):0,basket:b.food>0?(b.food>houseMax(b)*.5?6:3.5):0}}
 // the granary: a walled yard of six open bins that fill one after another as the town's food store fills
-function granaryFill(b){if(S.city)return clamp(cityStock(b,'food')/C.GRANARY_CAP,0,1);const t=settleOf(b);return t?clamp(stockOf(t,'food')/Math.max(1,foodCap(t)),0,1):0}
-function drawGranary(b,z,B,RF,col){const x=b.x,y=b.y,f=granaryFill(b);for(const[dx,dy,w,d]of[[0,-36,84,4],[0,36,84,4],[-42,0,4,72],[42,0,4,72]])B(x+dx,y+dy,z+7,w,14,d,MUD2);
+function granaryFill(b){if(S.city)return clamp(cityStock(b,'food')/CITY_BALANCE.granaryCapacity,0,1);const t=settleOf(b);return t?clamp(stockOf(t,'food')/Math.max(1,foodCap(t)),0,1):0}
+function drawGranary(b,z,B,RF,col){const x=b.x,y=b.y,f=granaryFill(b);
+  if(S.city){
+    const {left,right,top,bottom}=buildBounds(b.k,b), width=right-left-16,depth=bottom-top-16;
+    B(x,y,z+1,width,2,depth,'#c7b08c');
+    for(const side of [-1,1]){
+      B(x+side*width/2,y,z+8,6,16,depth,MUD2);
+      B(x,y+side*depth/2,z+8,width,16,6,MUD2);
+    }
+    for(let i=0;i<6;i++){
+      const bx=x+(i%3-1)*width*.27,by=y+(Math.floor(i/3)-.5)*depth*.42;
+      const fill=clamp(f*6-i,0,1),r=Math.min(width,depth)*.105;
+      XC(bx,by,z+15,r,30,MUD);XC(bx,by,z+30,r*.84,.6,'#6b5034');
+      if(fill)XD(bx,by,z+30,r*.84,2+15*fill,'#e8c84a');
+    }
+    B(x,y+depth*.43,z+12,30,24,20,MUD);B(x,y+depth*.43,z+25,34,3,22,ROOFC);
+    return;
+  }
+  for(const[dx,dy,w,d]of[[0,-36,84,4],[0,36,84,4],[-42,0,4,72],[42,0,4,72]])B(x+dx,y+dy,z+7,w,14,d,MUD2);
   for(let i=0;i<6;i++){const bx=x-26+(i%3)*26,by=y-12+Math.floor(i/3)*24,k=clamp(f*6-i,0,1);XC(bx,by,z+11,10,22,MUD);XC(bx,by,z+22.2,8.5,.6,'#6b5034');if(k>0)XD(bx,by,z+22,8.5,2+12*k,'#e8c84a')}
   B(x+34,y+30,z+12,18,24,14,MUD);B(x+34,y+30,z+25,20,3,16,ROOFC);B(x,y-36,z+18,8,8,8,col)}
 // the bazaar: a paved square of striped stalls; the heaps on the counters follow its food

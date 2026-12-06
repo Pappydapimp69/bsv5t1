@@ -203,6 +203,16 @@ const {chromium} = require('playwright');
       cityAction('B');
       out.taxInspector=hasTotals&&hasRoute&&!townView.serviceBuilding;
 
+      const burned=cityMakeBuilding('house',{x:26*BUILD_TILE,y:14*BUILD_TILE});
+      Object.assign(burned,{size:2,hp:1,fire:S.t});
+      const burnedTiles=footprintTiles('house',burned), beforeFire=cityTown().gold;
+      cityFireStep([burned]);
+      out.fireRestoresPlots=!S.builds.includes(burned)&&cityTown().gold===beforeFire&&
+        burnedTiles.every(tile=>cityTown().housing.some(plot=>streetKey(plot)===streetKey(tile)));
+      S.city.nextArrival=S.t;
+      citySendMigrant(cityBuildings('house'));
+      out.firePlotRebuild=S.walkers.some(w=>w.role==='migrant'&&w.plot&&burnedTiles.some(tile=>streetKey(tile)===w.destination));
+
       hall.goods={wood:CITY_BALANCE.hallMaterial,stone:CITY_BALANCE.hallMaterial};
       hall.upgrade={started:true,workers:3,arrived:3,progress:20,onSite:{[resident.id]:3}};
       resident.jobs.fill(null);

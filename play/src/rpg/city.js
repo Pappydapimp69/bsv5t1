@@ -816,7 +816,17 @@ function cityFireStep(buildings) {
       b.douse = safe ? (b.douse||0)+1 : 0;
       if (b.douse >= 3) {b.fire=0;b.risk=0;b.douse=0;continue;}
       b.hp=Math.max(0,b.hp-b.max*.03);
-      if (!b.hp) {cityRemoveBuilding(b);toast(cityName(b.k)+' burned down.');}
+      if (!b.hp) {
+        cityRemoveBuilding(b);
+        if(b.k==='house'){
+          const housing=cityTown().housing;
+          const reserved=new Set(housing.map(streetKey));
+          for(const tile of footprintTiles('house',b))if(!reserved.has(streetKey(tile))){
+            housing.push({...tile,owner:b.owner??S.you.id,supply:{incoming:0}});
+          }
+          toast('A house burned down. Its plots are open for rebuilding.');
+        }else toast(cityName(b.k)+' burned down.');
+      }
       continue;
     }
     b.risk = safe ? 0 : (b.risk||0)+1;

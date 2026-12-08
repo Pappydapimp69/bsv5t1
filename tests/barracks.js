@@ -169,21 +169,18 @@ async function main() {
         const returnsWithPartialPack = pickGoalFolk(villager)?.k === 'shop';
         unloadPack(villager);
         botFolkShop(villager);
-        const waitsForHero = lv(town) === 1;
+        // owner's note: foragers raise their town with the town's crystals (it used to wait for the hero)
+        const foragersRaiseTown = lv(town) === 2;
         hero.x = town.x;
         hero.y = town.y;
         botHeroShop(hero, town);
-        const caravan = state.events.find(e => e.k === 'caravan' && e.i === i && e.site);
+        // owner's rule: raising a town sends a trade caravan; only heroes found outposts (by staking a site)
+        const caravan = state.events.find(e => e.k === 'caravan' && e.i === i);
         stepEvents(0);
         const assignedEscort = caravan?.escort === villager;
-        const raisedAndSentSettlers = lv(town) === 2 && Boolean(caravan);
-        if (caravan) {
-          caravan.x = caravan.site.x;
-          caravan.y = caravan.site.y;
-          stepEvents(0);
-        }
-        const foundedVillage = state.towns.some(t => t.i === i && t.outpost);
-        return {name: town.name, savedCrystals, returnsWithPartialPack, waitsForHero, assignedEscort, raisedAndSentSettlers, foundedVillage};
+        const raisedAndSentSettlers = lv(town) === 2 && Boolean(caravan) && !caravan.site;
+        const foundedVillage = !state.towns.some(t => t.i === i && t.outpost);
+        return {name: town.name, savedCrystals, returnsWithPartialPack, foragersRaiseTown, assignedEscort, raisedAndSentSettlers, foundedVillage};
       });
       return {startingTown, rivals};
     });
@@ -204,7 +201,12 @@ async function main() {
       player.y = capital.y;
       build(player, 'outpost');
       stepJob(player, 15);
+      // owner's rule: the hero stakes the site and settlers walk there from the first town
+      const settlers = state.events.find(e => e.k === 'caravan' && e.site);
+      const staked = !!settlers && settlers.from === capital.id && state.towns.length === 3;
+      settlers.x = settlers.site.x; settlers.y = settlers.site.y; state.monsters = []; stepEvents(C.DT);
       const outpost = state.towns.at(-1);
+      if (!staked) throw new Error('outpost did not send settlers from the first town');
       const oneNewForager = outpost.outpost && state.humans.filter(h => isForager(h) && h.homeId === outpost.id).length === 1;
       forager.x = outpost.x + 220;
       forager.y = outpost.y;
@@ -251,8 +253,8 @@ async function main() {
       forager.goal = null;
       botHuman(forager, C.DT);
       const paysFromLocalForager = player.gold === before && forager.gold === 120 && barracks.q === 1;
-      const trainingStep = {i: FIRST_DAY.findIndex(step => step.id === 'soldier')};
-      state.tut = trainingStep;
+      // the first day reserves the first recruit for the player's training goal (Your town chapter, soldier not done)
+      state.tut = Object.assign(tutNewDay(), {ch: 2, chT: 1});
       const reservesTutorialTraining = !tendBarracks(forager, barracks) && barracks.q === 1;
       state.tut = null;
       const outpostForager = foragersIn(outpost)[0];
@@ -351,31 +353,26 @@ async function main() {
       const barracks = tutBarracks(player);
       trainSoldier(barracks);
       state.t = OPENING.len + 2;
-      state.tut = {i: FIRST_DAY.findIndex(step => step.id === 'rivals'), t: 0, shown: false};
-      openTutorialCard();
-      const namesBothRivals = menu.body.includes('Brindle') && menu.body.includes('Corvel');
-      menu.holdUntil = 0;
-      activate(0);
-      const showsRivalOnMap = state.fly?.to.x === state.towns[1].x;
-      state.fly = null;
-      stepTutorial(C.DT);
-      openTutorialCard();
-      const teachesAttack = menu.body.includes('Attack Brindle') && menu.body.includes('Stand down');
-      menu.holdUntil = 0;
-      activate(0);
+      // the first day's goals (open chapters): the map goal names both rivals and completes when the map opens;
+      // Defend giant completes the order goal, an attack order neither completes nor breaks it
+      state.tut = Object.assign(tutNewDay(), {ch: 2, chT: state.t});
+      const mapGoal = tutGoal('map');
+      const namesBothRivals = mapGoal.hint.includes('Brindle') && mapGoal.hint.includes('Corvel');
+      tutOpenGoal(mapGoal, player, true); state.tut.mapOpened = true; stepTutorial(C.DT);
+      const showsRivalOnMap = tutDone('map');
+      state.tut.ch = 3; tutOpenGoal(tutGoal('order'), player, true);
+      const teachesAttack = tutOpen('order') && tutGoal('order').hint.includes('Defend giant');
       openBarracks(barracks);
       activate(menu.items.findIndex(item => item.label === 'Attack Brindle'));
       stepTutorial(C.DT);
-      const attackAdvancesLesson = tutStep().id === 'order' && soldiersOf(barracks)[0].ord?.k === 'attack';
+      const attackAdvancesLesson = tutOpen('order') && soldiersOf(barracks)[0].ord?.k === 'attack';
       openBarracks(barracks);
       activate(menu.items.findIndex(item => item.label === 'Defend giant'));
-      const acceptsQueuedDefense = tutStep().check(player);
-      state.tut.i--;
-      openTutorialCard();
-      menu.holdUntil = 0;
-      activate(menu.items.findIndex(item => item.label === 'Skip this order'));
       stepTutorial(C.DT);
-      const attackCanBeSkipped = tutStep().id === 'order' && barracks.order.k === 'giant';
+      const acceptsQueuedDefense = tutDone('order');
+      const noBarracksNoOrderGoal = !tutGoal('order').only({...player, id: -1});
+      const attackCanBeSkipped = noBarracksNoOrderGoal && barracks.order.k === 'giant';
+      state.tut = null;
 
       player.x = town.x + 300;
       build(player, 'house');
@@ -422,6 +419,7 @@ async function main() {
       const capacityIncreasesOnCompletion = foragersIn(town).length === 2 && foragerCapacity(town) === 2;
       upgrade(player, 'house', state.builds[0]);
       const upgradingKeepsSameForagerCount = foragersIn(town).length === 2;
+      town.lvl = 2; // owner's rule: three houses at level 1 and two more per level
       for (const offset of [310, 370, 430]) { startHouse(town, offset); stepJob(player, 6); }
       const cappedAtFour = town.houses === 4 && foragersIn(town).length === 4;
       startHouse(outpost, 250);
@@ -491,7 +489,12 @@ async function main() {
       state.t = RENT_INTERVAL * 2 + .01;
       stepBuilds(C.DT);
       const upgradedRentPaysMore = player.gold === goldBefore + 8;
-      return {buildMenuShowsRent, noEarlyRent, heroGetsRent, playerSeesPayout, requiresLocalHeroHouse, foragerUpgradesHouse, upgradedRentPaysMore};
+      // owner's rule: a house a forager built in the player's town pays the player, not the forager
+      const fHouse = {k: 'house', x: town.x - 300, y: town.y, town: town.i, owner: forager.id, cd: 0, hp: C.HOUSE_HP, max: C.HOUSE_HP};
+      state.builds.push(fHouse); const pg = player.gold, fg = forager.gold;
+      state.t = RENT_INTERVAL * 3 + .01; stepBuilds(C.DT);
+      const foragerHousePaysPlayer = player.gold === pg + 4 + Math.round(HOUSE_RENT * .5) && forager.gold === fg; // houses you did not build pay half
+      return {foragerHousePaysPlayer, buildMenuShowsRent, noEarlyRent, heroGetsRent, playerSeesPayout, requiresLocalHeroHouse, foragerUpgradesHouse, upgradedRentPaysMore};
     });
     for (const [check, passed] of Object.entries(rent)) assert.ok(passed, check);
 
